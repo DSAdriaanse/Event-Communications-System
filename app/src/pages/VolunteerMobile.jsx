@@ -1,3 +1,4 @@
+import { useList } from "@/lib/site";
 import Logo, { BrandName } from "@/components/Logo";
 import EventClock from "@/components/EventClock";
 import Copyright from "@/components/Copyright";
@@ -21,7 +22,6 @@ const TABS = [
   { id: "lookup",   label: "Lookup",     icon: Search },
 ];
 
-const REQ_TYPES = ["SAG", "Food", "Water", "Medical", "Logistics", "Personnel", "Equipment", "Information", "Other"];
 const REQ_PRIORITIES = ["Routine", "Urgent", "Emergency"];
 
 const STATUS_COLOR = {
@@ -142,9 +142,10 @@ function BibEntryTab({ event, stations, participants, activeEventId, setParticip
 
 // ─── RESOURCE REQUEST TAB ─────────────────────────────────────────────────────
 function ResourceRequestTab({ stations, operators, activeEventId, lockedStationId, lockedCallsign }) {
+  const types = useList("request_type");
   const lockedStationName = lockedStationId ? stations.find(s => s.id === lockedStationId)?.name || "" : "";
   const [form, setForm] = useState({
-    type: "SAG", item: "", priority: "Routine",
+    type: "", item: "", priority: "Routine",
     station_name: lockedStationName || "",
     requested_by: lockedCallsign || localStorage.getItem("ecs_callsign") || "",
     notes: "",
@@ -160,7 +161,7 @@ function ResourceRequestTab({ stations, operators, activeEventId, lockedStationI
     if (!form.station_name) { setError("Please select your station before submitting."); return; }
     setSubmitting(true); setFlash(false);
     try { await db.resourceRequests.create({
-      event_id: activeEventId, type: form.type, item: form.item.trim(),
+      event_id: activeEventId, type: form.type || types[0], item: form.item.trim(),
       priority: form.priority, status: "Pending",
       station_name: form.station_name || undefined,
       requested_by: form.requested_by || undefined,
@@ -185,9 +186,9 @@ function ResourceRequestTab({ stations, operators, activeEventId, lockedStationI
       <div>
         <label className="text-xs text-gray-500 mb-2 block">Type</label>
         <div className="flex flex-wrap gap-2">
-          {REQ_TYPES.map(t => (
+          {types.map(t => (
             <button key={t} onClick={() => setForm(f => ({...f, type: t}))}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${form.type === t ? "bg-cyan-500 text-gray-950" : "bg-gray-800 text-gray-400"}`}>{t}</button>
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${(form.type || types[0]) === t ? "bg-cyan-500 text-gray-950" : "bg-gray-800 text-gray-400"}`}>{t}</button>
           ))}
         </div>
       </div>

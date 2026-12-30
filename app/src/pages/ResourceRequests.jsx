@@ -1,3 +1,5 @@
+import { useList } from "@/lib/site";
+import ListSelect from "@/components/ListSelect";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { db } from "@/api/ecs";
@@ -45,7 +47,7 @@ const STATUS_ICONS = {
 };
 
 const EMPTY = {
-  type: "SAG",
+  type: "",
   item: "",
   quantity: "",
   unit: "",
@@ -101,6 +103,7 @@ function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz, b
 }
 
 export default function ResourceRequests() {
+  const types = useList("request_type");
   const { activeEvent, activeEventId } = useEvent();
   const tz = activeEvent?.timezone || "America/Phoenix";
   const [requests, setRequests] = useState([]);
@@ -160,7 +163,7 @@ export default function ResourceRequests() {
   useEffect(() => {
     if (!location.state?.draft) return;
     setEditing(null);
-    setForm({ ...EMPTY, ...location.state.draft });
+    setForm({ ...EMPTY, type: types[0] || "", ...location.state.draft });
     setShowForm(true);
     navigate(".", { replace: true, state: null });
   }, [location.state]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -168,7 +171,7 @@ export default function ResourceRequests() {
   const openNew = () => {
     setEditing(null);
     setForm({
-      ...EMPTY,
+      ...EMPTY, type: types[0] || "",
       event_id: activeEventId,
       station_name: localStorage.getItem("ecs_station_name") || "",
       requested_by: localStorage.getItem("ecs_callsign") || "",
@@ -356,7 +359,7 @@ export default function ResourceRequests() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-gray-500">Type:</span>
-            {["All", "SAG", "Food", "Water", "Medical", "Logistics", "Personnel", "Equipment", "Information", "Other"].map(t => (
+            {["All", ...types].map(t => (
               <button key={t} onClick={() => setFilterType(t)}
                 className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${filterType === t ? "bg-cyan-500 text-gray-950" : "bg-gray-800 text-gray-400 hover:bg-gray-700"}`}>
                 {t}
@@ -450,10 +453,8 @@ export default function ResourceRequests() {
               </div>
               <div>
                 <label className="text-xs text-gray-500 mb-1 block">Type</label>
-                <select value={form.type} onChange={e => setForm(p => ({...p, type: e.target.value}))}
-                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50">
-                  {["SAG", "Food", "Water", "Medical", "Logistics", "Personnel", "Equipment", "Information", "Other"].map(t => <option key={t}>{t}</option>)}
-                </select>
+                <ListSelect list="request_type" aria-label="Request type" value={form.type} onChange={v => setForm(f => ({ ...f, type: v }))}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50" />
               </div>
               <div>
                 <label className="text-xs text-gray-500 mb-1 block">Priority</label>

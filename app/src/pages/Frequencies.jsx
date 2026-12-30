@@ -1,3 +1,5 @@
+import { useList } from "@/lib/site";
+import ListSelect from "@/components/ListSelect";
 import { suite } from "@/lib/site";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
@@ -16,7 +18,7 @@ const USE_COLORS = {
   "Other": "text-gray-400",
 };
 
-const empty = { name: "", frequency_mhz: "", tone: "", mode: "FM", use: "Primary Net", repeater_offset: "", remarks: "", notes: "" };
+const empty = { name: "", frequency_mhz: "", tone: "", mode: "", use: "Primary Net", repeater_offset: "", remarks: "", notes: "" };
 
 function exportICS205A(freqs, event) {
   const date = event?.date || new Date().toISOString().split("T")[0];
@@ -66,6 +68,7 @@ function exportICS205A(freqs, event) {
 }
 
 export default function Frequencies() {
+  const modes = useList("frequency_mode");
   const [freqs, setFreqs] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -93,7 +96,7 @@ export default function Frequencies() {
     await Promise.all(reordered.map((f, i) => db.frequencies.update(f.id, { sort_order: i })));
   };
 
-  const openNew = () => { setForm(empty); setEditing(null); setShowForm(true); };
+  const openNew = () => { setForm({ ...empty, mode: modes[0] || "" }); setEditing(null); setShowForm(true); };
   const openEdit = (f) => { setForm({ ...f }); setEditing(f.id); setShowForm(true); };
   const del = async (id) => { if (confirm("Delete?")) { await db.frequencies.delete(id); load(); } };
 
@@ -199,17 +202,13 @@ export default function Frequencies() {
                 ))}
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Mode</label>
-                  <select value={form.mode} onChange={e => setForm(f => ({ ...f, mode: e.target.value }))}
-                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-                    {["FM","AM","SSB","DMR","P25","FRS","GMRS","Other"].map(v => <option key={v}>{v}</option>)}
-                  </select>
+                  <ListSelect list="frequency_mode" aria-label="Frequency mode" value={form.mode} onChange={v => setForm(f => ({ ...f, mode: v }))}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none" />
                 </div>
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Use</label>
-                  <select value={form.use} onChange={e => setForm(f => ({ ...f, use: e.target.value }))}
-                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-                    {["Primary Net","Tactical","Emergency","Simplex","Repeater","Interop","Other"].map(v => <option key={v}>{v}</option>)}
-                  </select>
+                  <ListSelect list="frequency_use" aria-label="Frequency use" value={form.use} onChange={v => setForm(f => ({ ...f, use: v }))}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none" />
                 </div>
               </div>
               <div>

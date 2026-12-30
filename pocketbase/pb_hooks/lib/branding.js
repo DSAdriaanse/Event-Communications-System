@@ -21,6 +21,6 @@ const suite = () => { const b = get(); return esc(`${b.short} ${b.app}`.trim());
 const who = () => { const b = get(); return b.short || b.org || b.app || "ECS"; };
 
 /** What everybody may know, also before signing in: names, logo, and the sections of the sidebar. */
-const site = () => ({ branding: get(), sidebar: stored("sidebar") });
+const site = () => ({ branding: get(), sidebar: stored("sidebar"), lists: require(`${__hooks}/lib/lists.js`).all() });
 
 module.exports = { get, suite, who, esc, site };

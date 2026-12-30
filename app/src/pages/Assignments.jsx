@@ -1,3 +1,5 @@
+import { useList } from "@/lib/site";
+import ListSelect from "@/components/ListSelect";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
@@ -12,16 +14,17 @@ const STATUS_COLORS = {
 };
 
 const ROLE_COLORS = {
-  "Net Control": "text-cyan-400",
+  "Net Control Operator": "text-cyan-400",
   "Station Operator": "text-emerald-400",
   "Liaison": "text-violet-400",
   "Floater": "text-amber-400",
   "Backup": "text-gray-400",
 };
 
-const empty = { operator_callsign: "", station_name: "", role: "Station Operator", start_time: "", end_time: "", status: "Scheduled", notes: "" };
+const empty = { operator_callsign: "", station_name: "", role: "", start_time: "", end_time: "", status: "Scheduled", notes: "" };
 
 export default function Assignments() {
+  const roles = useList("role");
   const [assignments, setAssignments] = useState([]);
   const [operators, setOperators] = useState([]);
   const [stations, setStations] = useState([]);
@@ -91,7 +94,7 @@ export default function Assignments() {
     return new Date(naiveMs - offsetMs).toISOString();
   };
 
-  const openNew = () => { setForm(empty); setEditing(null); setShowForm(true); setCopyTimes(false); };
+  const openNew = () => { setForm({ ...empty, role: roles[0] || "" }); setEditing(null); setShowForm(true); setCopyTimes(false); };
   const openEdit = (a) => {
     setForm({ ...a, start_time: toEventLocalInput(a.start_time), end_time: toEventLocalInput(a.end_time) });
     setEditing(a.id);
@@ -352,10 +355,8 @@ export default function Assignments() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Role</label>
-                  <select value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))}
-                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-                    {["Net Control","Station Operator","Liaison","Floater","Backup"].map(v => <option key={v}>{v}</option>)}
-                  </select>
+                  <ListSelect list="role" aria-label="Role" value={form.role} onChange={v => setForm(f => ({ ...f, role: v }))}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none" />
                 </div>
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Status</label>

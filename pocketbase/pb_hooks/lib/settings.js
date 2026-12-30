@@ -31,6 +31,8 @@ function check(record) {
     if (b.logo && (typeof b.logo !== "string" || b.logo.length > 400000 || !/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(b.logo))) throw new BadRequestError("The logo must be a PNG of at most 300 kB.");
   }
 
+  if (key === "lists") throw new BadRequestError("Lists are saved with /api/ecs/lists.");
+
   if (key === "sidebar" && value) {
     let list;
     try { list = JSON.parse(value); } catch (_) { list = null; }

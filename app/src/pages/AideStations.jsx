@@ -1,3 +1,4 @@
+import ListSelect from "@/components/ListSelect";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
@@ -189,7 +190,7 @@ export default function AideStations() {
                                 );
                               })() : "—"}
                             </div>
-                            <span className={`inline-block px-2 py-0.5 rounded-full text-xs border w-fit ${STATUS_COLORS[st.status]}`}>{st.status}</span>
+                            <span className={`inline-block px-2 py-0.5 rounded-full text-xs border w-fit ${STATUS_COLORS[st.status] || "bg-gray-700 text-gray-300 border-gray-600"}`}>{st.status}</span>
                             </div>
                             <div className="flex items-center justify-end gap-2">
                               <button onClick={() => openEdit(st)} className="p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>
@@ -343,17 +344,13 @@ export default function AideStations() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Type</label>
-                  <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}
-                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-                    {["Aide Station","Net Control","Command Post","Staging","Water Point","Start Line","Finish Line","Other"].map(v => <option key={v}>{v}</option>)}
-                  </select>
+                  <ListSelect list="station_type" aria-label="Station type" value={form.type} onChange={v => setForm(f => ({ ...f, type: v }))}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none" />
                 </div>
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Status</label>
-                  <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
-                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-                    {["Active","Standby","Closed","Requested"].map(v => <option key={v}>{v}</option>)}
-                  </select>
+                  <ListSelect list="station_status" aria-label="Station status" value={form.status} onChange={v => setForm(f => ({ ...f, status: v }))}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none" />
                 </div>
               </div>
 

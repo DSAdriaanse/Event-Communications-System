@@ -27,6 +27,11 @@ routerAdd("GET", "/api/ecs/public-events", (e) => {
 // names, logo and sidebar sections, needed before anybody signed in
 routerAdd("GET", "/api/ecs/site", (e) => e.json(200, require(`${__hooks}/lib/branding.js`).site()));
 
+routerAdd("POST", "/api/ecs/lists", (e) => {
+  if (!e.auth || e.auth.getString("role") !== "admin") throw new ForbiddenError("Admins only.");
+  return require(`${__hooks}/lib/lists.js`).save(e);
+});
+
 routerAdd("POST", "/api/ecs/login", (e) => require(`${__hooks}/lib/auth.js`).login(e));
 
 // The app itself runs only its own script files. Reports and PocketBase's admin UI (/_/) are left alone.
@@ -126,19 +131,19 @@ onRecordUpdateRequest((e) => {
 onRecordCreate((e) => {
   const D = {
     events: { status: "Planning", timezone: "America/Phoenix" },
-    aide_stations: { type: "Aide Station", status: "Standby", sort_order: 0, position_source: "None" },
-    frequencies: { mode: "FM", use: "Primary Net", sort_order: 0 },
-    operators: { status: "Available", position_source: "None" },
-    assignments: { role: "Station Operator", status: "Scheduled" },
+    aide_stations: { type: "=station_type", status: "=station_status", sort_order: 0, position_source: "None" },
+    frequencies: { mode: "=frequency_mode", use: "=frequency_use", sort_order: 0 },
+    operators: { status: "=operator_status", position_source: "None" },
+    assignments: { role: "=role", status: "Scheduled" },
     event_logs: { type: "communication", priority: "Routine", message_type: "General" },
-    resource_requests: { type: "SAG", status: "Pending", priority: "Routine" },
+    resource_requests: { type: "=request_type", status: "Pending", priority: "Routine" },
     participants: { status: "Active" },
     participant_status_updates: { update_type: "Seen" },
     bulletins: { priority: "Routine" },
   }[e.record.collection().name] || {};
   Object.keys(D).forEach((k) => {
     const v = e.record.get(k);
-    if (v === "" || v === null || v === undefined) e.record.set(k, D[k]);
+    if (v === "" || v === null || v === undefined) e.record.set(k, String(D[k])[0] === "=" ? require(`${__hooks}/lib/lists.js`).first(D[k].slice(1)) : D[k]);      // "=": first of that list
   });
   const now = new Date().toISOString();
   if (!e.record.getString("created_date")) e.record.set("created_date", now);
