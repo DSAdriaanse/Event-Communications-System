@@ -6,7 +6,9 @@ import { db } from "@/api/ecs";
 import { pb, ecsLogin, fetchPublicEvents } from "@/api/pb";
 import RaceTag from "@/components/RaceTag";
 import SightingResult from "@/components/bibtracker/SightingResult";
-import { tracksInOut, typeLabel, usualType, useSightings } from "@/lib/sightings";
+import Outbox from "@/components/bibtracker/Outbox";
+import { useOutbox } from "@/lib/outbox";
+import { tracksInOut, typeLabel, usualType, useSightings, withWaiting } from "@/lib/sightings";
 import { isModuleEnabled } from "@/lib/modules";
 import { Radio, MapPin, Hash, Loader2, Plus, List, Search, Lock, LogOut, Eye, EyeOff, ChevronDown } from "lucide-react";
 
@@ -35,6 +37,7 @@ function BibEntryTab({ event, stations, participants, activeEventId, setParticip
   const [comment, setComment] = useState("");
   const [station, setStation] = useState(lockedStationId || localStorage.getItem("ecs_bib_station") || "");
   const entry = useSightings(activeEventId, lockedCallsign);
+  const outbox = useOutbox();
   const submitting = entry.busy;
   const [needStation, setNeedStation] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null);
@@ -46,10 +49,10 @@ function BibEntryTab({ event, stations, participants, activeEventId, setParticip
   const press = async (type) => {
     if (!station) { setNeedStation(true); return; }
     setNeedStation(false);
-    if (await entry.submit({ bib, type, stationId: station, comment })) { setBib(""); setComment(""); reload(); }
+    if (await entry.submit({ bib, type, stationId: station, stationName: stations.find(s => s.id === station)?.name, comment })) { setBib(""); setComment(""); reload(); }
     setConfirmAction(null);
   };
-  const usual = usualType(event, matched, station);
+  const usual = usualType(event, withWaiting(matched, bib, outbox.entries, activeEventId), station);
 
   return (
     <div className="flex flex-col gap-3">
@@ -102,7 +105,7 @@ function BibEntryTab({ event, stations, participants, activeEventId, setParticip
       <div className={`grid gap-2 ${inOut ? "grid-cols-2" : ""}`}>
         {(inOut ? ["In", "Out"] : ["Seen"]).map(type => (
           <button key={type} onPointerDown={() => press(type)} disabled={!bib.trim() || submitting}
-            className={`w-full h-16 rounded-2xl text-white text-xl font-black tracking-wide transition-all disabled:opacity-30 flex items-center justify-center ${type === "Out" ? "bg-blue-600 active:bg-blue-500" : "bg-emerald-600 active:bg-emerald-500"} ${inOut && matched && usual === type ? "ring-2 ring-white/70" : ""}`}>
+            className={`w-full h-16 rounded-2xl text-white text-xl font-black tracking-wide transition-all disabled:opacity-30 flex items-center justify-center ${type === "Out" ? "bg-blue-600 active:bg-blue-500" : "bg-emerald-600 active:bg-emerald-500"} ${inOut && bib && usual === type ? "ring-2 ring-white/70" : ""}`}>
             {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : type === "Seen" ? "✓ SEEN" : type.toUpperCase()}
           </button>
         ))}
@@ -147,20 +150,25 @@ function ResourceRequestTab({ stations, operators, activeEventId, lockedStationI
   });
   const [submitting, setSubmitting] = useState(false);
   const [flash, setFlash] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [error, setError] = useState("");
 
   const submit = async () => {
-    setError("");
+    setError(""); setFailed(false);
     if (!form.item.trim()) return;
     if (!form.station_name) { setError("Please select your station before submitting."); return; }
-    setSubmitting(true);
-    await db.resourceRequests.create({
+    setSubmitting(true); setFlash(false);
+    try { await db.resourceRequests.create({
       event_id: activeEventId, type: form.type, item: form.item.trim(),
       priority: form.priority, status: "Pending",
       station_name: form.station_name || undefined,
       requested_by: form.requested_by || undefined,
       notes: form.notes.trim() || undefined,
-    });
+    }); } catch (e) {
+      setSubmitting(false); setFailed(true);
+      setError(`NOT SENT${form.priority === "Emergency" ? ". Use the radio now" : ""}. ${e?.status ? e?.response?.message || "The server refused it." : "No connection to the server."} ${form.priority === "Emergency" ? "" : "Try again, or use the radio."}`);
+      return;
+    }
     setForm(f => ({ ...f, item: "", notes: "" }));
     setSubmitting(false); setFlash(true);
     setTimeout(() => setFlash(false), 2500);
@@ -214,7 +222,7 @@ function ResourceRequestTab({ stations, operators, activeEventId, lockedStationI
             {stations.map(s => <option key={s.id} value={s.name}>{s.station_id} – {s.name}</option>)}
           </select>
         )}
-        {error && <p className="text-red-400 text-xs mt-1">{error}</p>}
+        {error && !failed && <p className="text-red-400 text-xs mt-1">{error}</p>}
       </div>
       <div>
         <label className="text-xs text-gray-500 mb-1.5 block">Your Callsign (optional)</label>
@@ -235,6 +243,7 @@ function ResourceRequestTab({ stations, operators, activeEventId, lockedStationI
         <textarea value={form.notes} onChange={e => setForm(f => ({...f, notes: e.target.value}))}
           placeholder="Any extra context..." rows={2} className={`${field} resize-none`} />
       </div>
+      {error && failed && <div role="alert" className="px-4 py-3 rounded-xl bg-red-500/15 border border-red-500/40 text-sm font-semibold text-red-400">{error}</div>}
       <button onClick={submit} disabled={!form.item.trim() || submitting}
         className="w-full py-4 rounded-2xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-gray-950 font-black text-lg tracking-wide transition-all flex items-center justify-center gap-2">
         {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Plus className="w-5 h-5" /> Submit Request</>}
@@ -471,6 +480,13 @@ function MobileApp({ session, onLogout }) {
     return unsub;
   }, [session.eventId]);
 
+  const { entries } = useOutbox();
+  const leave = () => {
+    const n = entries.filter(e => !e.refused).length;
+    if (n && !confirm(`${n} ${n === 1 ? "entry has" : "entries have"} not been sent. They stay on this phone and are sent the next time somebody signs in to this event on it. Leave anyway?`)) return;
+    onLogout();
+  };
+
   const visibleTabs = TABS.filter(t => isModuleEnabled(event, TAB_MODULE[t.id]));
   const mobileOff = !isModuleEnabled(event, "VolunteerMobile");
   const tabOk = (id) => !mobileOff && visibleTabs.some(t => t.id === id);
@@ -516,7 +532,7 @@ function MobileApp({ session, onLogout }) {
           {session.callsign && <p className="text-xs text-gray-500">{session.callsign}{session.stationName ? ` · ${session.stationName}` : ""}</p>}
         </div>
         <EventClock tz={event?.timezone} className="ml-auto mr-3 text-base text-white" />
-        <button onClick={onLogout} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 text-gray-400 text-xs hover:text-red-400 transition-colors">
+        <button onClick={leave} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 text-gray-400 text-xs hover:text-red-400 transition-colors">
           <LogOut className="w-3.5 h-3.5" /> Leave
         </button>
       </div>
@@ -530,6 +546,7 @@ function MobileApp({ session, onLogout }) {
         ))}
       </div>
       <div className="flex-1 overflow-y-auto px-4 py-4 pb-10">
+        <Outbox tz={event?.timezone} className="mb-3" />
         {(mobileOff || visibleTabs.length === 0) && (
           <p className="text-center text-sm text-gray-500 py-10">{mobileOff ? "Mobile entry is not enabled for this event." : "No mobile entry features are enabled for this event."}</p>
         )}
@@ -624,6 +641,7 @@ function MobileLogin({ onSession, notice }) {
           <p className="text-gray-500 text-sm mt-1">SWCRS Event Communications</p>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5 space-y-4">
+          <Outbox />
           {notice && <p data-signed-out className="text-amber-300 text-xs bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">{notice}</p>}
           <div>
             <label className="text-xs text-gray-400 mb-1 block">Select Event</label>

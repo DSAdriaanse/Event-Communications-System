@@ -146,7 +146,9 @@ async function post(path, body, failed) {
     });
   } catch { throw new Error('No connection to the server.'); }
   const out = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(out?.message || `${failed} (${res.status})`);
+  if (!res.ok) throw Object.assign(new Error(out?.message || `${failed} (${res.status})`), { status: res.status });
+  // a login page of a hotspot answers "200 OK" too: that is no connection
+  if (!out) throw new Error('No connection to the server.');
   return out;
 }
 
