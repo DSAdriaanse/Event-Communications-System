@@ -89,6 +89,7 @@ bash bootstrap.sh --domain ecs.apps.swcrs.org --mode proxy --listen 10.0.0.9 --p
 At the end setup prints a ready-to-paste Nginx site and saves it as `/etc/ecs/nginx-proxy.conf`; a Caddy site block is saved as
 `/etc/ecs/Caddyfile-proxy.conf`. Copy the one you need to the proxy, get the certificate there, and reload. Keep these two things:
 - `proxy_buffering off` and the long read timeout on `/api/realtime` (Caddy: `flush_interval -1`), or live updates stop;
+- request bodies of at least 8 MB (`client_max_body_size 20m;` in the supplied Nginx config), because map overlay uploads (GPX/KML) can be several MB;
 - `X-Forwarded-For` set to the connecting address, never appended to. ECS trusts the leftmost entry for its PIN-login rate limit, so a client must not be able to send its own.
 
 The app uses a single SQLite database, so run exactly one app server behind the proxy. The proxy can be shared, but the app cannot be load balanced.

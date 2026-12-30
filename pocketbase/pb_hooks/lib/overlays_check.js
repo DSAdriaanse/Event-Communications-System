@@ -1,0 +1,26 @@
+// Validation for map overlays (event_overlays): GPX/KML files the browser converted to GeoJSON.
+// Called from main.pb.js on create/update requests; throws a 400 the UI shows as a message.
+
+const GEOMETRIES = ["Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon"];
+
+/** Throws BadRequestError when a map overlay record is not drawable GeoJSON. */
+function check(record) {
+  const color = record.getString("color");
+  if (color && !/^#[0-9a-fA-F]{6}$/.test(color)) throw new BadRequestError("Overlay color must look like #22c55e.");
+  const raw = record.getString("geojson");
+  if (!raw || raw === "null") return;
+  let gj;
+  try { gj = JSON.parse(raw); } catch (_) { throw new BadRequestError("Overlay data is not valid JSON."); }
+  if (!gj || gj.type !== "FeatureCollection" || !Array.isArray(gj.features)) {
+    throw new BadRequestError("Overlay data must be a GeoJSON FeatureCollection.");
+  }
+  if (gj.features.length > 20000) throw new BadRequestError("Overlay has too many features (limit 20000).");
+  for (let i = 0; i < gj.features.length; i++) {
+    const g = gj.features[i] && gj.features[i].geometry;
+    if (!g || GEOMETRIES.indexOf(g.type) === -1 || !Array.isArray(g.coordinates)) {
+      throw new BadRequestError("Overlay feature " + (i + 1) + " has a geometry the map cannot draw.");
+    }
+  }
+}
+
+module.exports = { check };

@@ -86,7 +86,7 @@ cronAdd("ecs_orphan_cleanup", "30 3 * * *", () => {
 const ECS_COLLECTIONS = [
   "events", "aide_stations", "frequencies", "operators", "assignments", "event_logs",
   "resource_requests", "participants", "participant_status_updates", "event_documents",
-  "bulletins", "app_config",
+  "bulletins", "app_config", "event_overlays",
 ];
 
 // Browser requests can never forge audit fields.
@@ -137,6 +137,10 @@ onRecordUpdate((e) => {
   e.record.set("updated_date", new Date().toISOString());
   e.next();
 }, ...ECS_COLLECTIONS);
+
+// Map overlays (GPX/KML converted to GeoJSON by the browser): refuse anything the map could not draw.
+onRecordCreateRequest((e) => { require(`${__hooks}/lib/overlays_check.js`).check(e.record); e.next(); }, "event_overlays");
+onRecordUpdateRequest((e) => { require(`${__hooks}/lib/overlays_check.js`).check(e.record); e.next(); }, "event_overlays");
 
 // ----------------------------------------------------------------------- secrets hygiene
 // Event PINs and other events' briefing text are only visible to admins / their own event.

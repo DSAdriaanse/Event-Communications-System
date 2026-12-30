@@ -10,6 +10,8 @@ import markerShadow from "leaflet/dist/images/marker-shadow.png";
 
 // Basemap tiles need internet access. Point VITE_TILE_URL at a local tile server for offline events.
 const TILE_URL = import.meta.env.VITE_TILE_URL || "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+import OverlayLayers from "@/components/map/OverlayLayers";
+import OverlayPanel from "@/components/map/OverlayPanel";
 import { Radio, Users, Layers, Info, UserCircle, Download } from "lucide-react";
 
 // Fix default marker icons
@@ -130,6 +132,20 @@ export default function IncidentMap() {
   const fittedRef = useRef(false);
   const { activeEventId } = useEvent();
 
+  // GPX/KML overlays: shared per event; "hidden" is a per-browser preference
+  const [overlays, setOverlays] = useState([]);
+  const [hidden, setHidden] = useState(() => {
+    try { return new Set(JSON.parse(localStorage.getItem("ecs_overlay_hidden") || "[]")); } catch { return new Set(); }
+  });
+  const [focus, setFocus] = useState(null);
+  const toggleHidden = (id) => setHidden((h) => {
+    const n = new Set(h);
+    n.has(id) ? n.delete(id) : n.add(id);
+    try { localStorage.setItem("ecs_overlay_hidden", JSON.stringify([...n])); } catch { /* private mode */ }
+    return n;
+  });
+  const focusOverlay = (id) => setFocus({ id, n: Date.now() });
+
   const getChannelName = (id) => {
     if (!id) return null;
     const freq = frequencies.find(f => f.id === id);
@@ -148,6 +164,7 @@ export default function IncidentMap() {
     setAssignments(activeEventId ? asgn.filter(a => a.event_id === activeEventId) : asgn);
     setOperators(ops);
     setFrequencies(freqs);
+    try { setOverlays(activeEventId ? await db.eventOverlays.filter({ event_id: activeEventId }) : []); } catch { setOverlays([]); }
     setResourceRequests(reqs.filter(r => r.status === "Pending" || r.status === "Approved" || r.status === "En Route"));
     setLoading(false);
   };
@@ -163,6 +180,7 @@ export default function IncidentMap() {
       db.operators.subscribe(() => loadData()),
       db.resourceRequests.subscribe(() => loadData()),
       db.frequencies.subscribe(() => loadData()),
+      db.eventOverlays.subscribe(() => loadData()),
     ];
     return () => unsubs.forEach(u => u());
   }, [activeEventId]);
@@ -242,11 +260,12 @@ ${wpts}
           {loading ? (
             <div className="absolute inset-0 flex items-center justify-center bg-gray-900 text-gray-600">Loading map...</div>
           ) : (
-            <MapContainer center={center} zoom={13} style={{ height: "100%", width: "100%", background: "#111827" }} zoomControl={true}>
+            <MapContainer preferCanvas center={center} zoom={13} style={{ height: "100%", width: "100%", background: "#111827" }} zoomControl={true}>
               <TileLayer
                 attribution='&copy; OpenStreetMap'
                 url={TILE_URL}
               />
+              <OverlayLayers overlays={overlays} hidden={hidden} focus={focus} />
               {validStations.length > 1 && <MapBoundsController stations={validStations} fittedRef={fittedRef} />}
               {showOperators && operators.filter(o => o.latitude && o.longitude).map(op => (
                 <Marker key={op.id} position={[op.latitude, op.longitude]} icon={makeOperatorIcon(op.callsign, op.full_name)}>
@@ -363,6 +382,7 @@ ${wpts}
               ))}
             </div>
 
+            <OverlayPanel eventId={activeEventId} overlays={overlays} hidden={hidden} toggleHidden={toggleHidden} onFocus={focusOverlay} onChanged={loadData} />
             <div className="px-4 py-3 border-t border-b border-gray-800 mt-2">
               <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Positions</h2>
             </div>
