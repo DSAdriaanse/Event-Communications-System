@@ -2,7 +2,9 @@ import { useState, useRef } from "react";
 import { Zap, MapPin, XCircle, CheckCircle, Clock, LogIn, LogOut, MessageSquare } from "lucide-react";
 import SightingResult from "@/components/bibtracker/SightingResult";
 import { fromEventLocalInput, getTzAbbr } from "@/lib/eventTime";
-import { tracksInOut, usualType, useSightings } from "@/lib/sightings";
+import Outbox from "@/components/bibtracker/Outbox";
+import { useOutbox } from "@/lib/outbox";
+import { tracksInOut, usualType, useSightings, withWaiting } from "@/lib/sightings";
 
 /** Bib + Enter. Logs a sighting at the chosen station, now or at a typed time. */
 export default function BibQuickEntry({ event, stations, participants, onSaved }) {
@@ -18,10 +20,11 @@ export default function BibQuickEntry({ event, stations, participants, onSaved }
 
   const matched = participants.find(p => p.bib_number.toUpperCase() === bibInput.trim().toUpperCase());
   const station = stations.some(s => s.id === selectedStation) ? selectedStation : "";
-  const usual = usualType(event, matched, station);
+  const { entries } = useOutbox();
+  const usual = usualType(event, withWaiting(matched, bibInput, entries, event.id), station);
 
   const submit = async (type) => {
-    if (await entry.submit({ bib: bibInput, type, stationId: station, comment, at: time ? fromEventLocalInput(time, tz) : undefined })) {
+    if (await entry.submit({ bib: bibInput, type, stationId: station, stationName: stations.find(s => s.id === station)?.name, comment, at: time ? fromEventLocalInput(time, tz) : undefined })) {
       setBibInput("");
       setComment("");
       onSaved();
@@ -110,6 +113,7 @@ export default function BibQuickEntry({ event, stations, participants, onSaved }
       </div>
 
       {inOut && !station && <p className="text-xs text-amber-400">Choose a station to log in and out times.</p>}
+      <Outbox tz={tz} />
       <SightingResult entry={entry} tz={tz} onUndone={onSaved} />
     </div>
   );

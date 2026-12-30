@@ -1,12 +1,23 @@
 import { FLAG_TEXT, typeLabel } from "@/lib/sightings";
 import { formatEventTime } from "@/lib/eventTime";
+import { useOutbox } from "@/lib/outbox";
 
 /** What happened to the last entry, with anything that looks wrong about it. */
 export default function SightingResult({ entry, tz, onUndone }) {
   const { result: r, error, undo, accept } = entry;
+  const { entries } = useOutbox();
   if (error) return <div role="alert" className="px-4 py-3 rounded-xl bg-red-500/15 border border-red-500/30 text-sm font-semibold text-red-400">{error}</div>;
   if (!r) return null;
   if (r.undone) return <div className="px-4 py-2.5 rounded-xl bg-gray-800 border border-gray-700 text-sm text-gray-400">Bib {r.bib}: entry removed.</div>;
+  // sent later: the full answer went by unseen, so only say that it arrived. If the server refused it, the list above says so.
+  if (r.waiting && !entries.some((e) => e.clientId === r.clientId)) return <div data-sighting className="px-4 py-2.5 rounded-xl border text-sm font-semibold bg-emerald-500/10 border-emerald-500/30 text-emerald-400">✓ Bib <span className="font-mono">{r.bib}</span> → {typeLabel(r.type)} {formatEventTime(r.timestamp, tz, false)}, sent</div>;
+  if (r.waiting && entries.find((e) => e.clientId === r.clientId).refused) return null;
+  if (r.waiting) return (
+    <div data-sighting className="px-4 py-2.5 rounded-xl border text-sm bg-amber-500/10 border-amber-500/30 text-amber-400 flex items-center justify-between gap-3">
+      <span><b>Bib <span className="font-mono">{r.bib}</span> → {typeLabel(r.type)} {formatEventTime(r.timestamp, tz, false)}</b><span className="block text-xs">Saved on this phone, not sent yet.</span></span>
+      <button type="button" onClick={async () => { if (await undo()) onUndone?.(); }} className="px-2 py-1 text-xs text-gray-400 hover:text-white underline">Undo</button>
+    </div>
+  );
   const ended = ["DNF", "DNS", "Withdrawn", "Completed"].includes(r.status) && r.status !== r.type;
   const warnings = [FLAG_TEXT[r.flag], ended && `Bib ${r.bib} is already marked ${typeLabel(r.status)}. Wrong bib?`].filter(Boolean);
   return (

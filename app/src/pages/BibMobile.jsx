@@ -5,7 +5,9 @@ import { useEvent } from "@/components/EventContext";
 import { MapPin, Hash, Loader2, ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import SightingResult from "@/components/bibtracker/SightingResult";
-import { tracksInOut, usualType, useSightings } from "@/lib/sightings";
+import Outbox from "@/components/bibtracker/Outbox";
+import { useOutbox } from "@/lib/outbox";
+import { tracksInOut, usualType, useSightings, withWaiting } from "@/lib/sightings";
 
 const IN_OUT = [
   { type: "In",        label: "IN",     bg: "bg-emerald-600 active:bg-emerald-500" },
@@ -26,6 +28,7 @@ export default function BibMobile() {
   const [stations, setStations] = useState([]);
   const [participants, setParticipants] = useState([]);
   const entry = useSightings(activeEventId);
+  const outbox = useOutbox();
   const submitting = entry.busy;
   const reload = () => db.participants.filter({ event_id: activeEventId }).then(setParticipants).catch(() => {});
 
@@ -37,17 +40,17 @@ export default function BibMobile() {
     ]).then(([sts, ps]) => {
       setStations(sts.filter(s => s.status !== "Closed"));
       setParticipants(ps);
-    });
+    }).catch(() => {});
   }, [activeEventId]);
 
   const matched = participants.find(p => p.bib_number === bib.trim());
 
   const inOut = tracksInOut(activeEvent);
   const stationId = stations.some(s => s.id === station) ? station : "";
-  const usual = usualType(activeEvent, matched, stationId);
+  const usual = usualType(activeEvent, withWaiting(matched, bib, outbox.entries, activeEventId), stationId);
   const press = async (type) => {
     if (inOut && !stationId && (type === "In" || type === "Out")) return;
-    if (await entry.submit({ bib, type, stationId })) { setBib(""); reload(); }
+    if (await entry.submit({ bib, type, stationId, stationName: stations.find(s => s.id === stationId)?.name })) { setBib(""); reload(); }
   };
 
   if (!activeEventId) {
@@ -107,6 +110,7 @@ export default function BibMobile() {
         </div>
       </div>
 
+      <div className="mx-4 mb-3 empty:hidden"><Outbox tz={activeEvent?.timezone} /></div>
       <div className="mx-4 mb-3 empty:hidden"><SightingResult entry={entry} tz={activeEvent?.timezone} onUndone={reload} /></div>
       {inOut && !stationId && <p className="mx-4 mb-3 text-center text-sm text-amber-400">Choose a station to log in and out times.</p>}
 

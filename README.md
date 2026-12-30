@@ -94,6 +94,10 @@ entry never moves anybody back, and correcting or deleting one puts the runner r
 - With a course, each entry is matched to a visit ("visit 2 of 3, mile 61"). A second entry at the same station is the same visit unless there was
   time to go round at the race's **too fast** pace. Without one that is 2.5 times the speed of the expected pace, or 5:00 per mile. Set it for bike races.
 - Entries that cannot be right are saved with a warning: a station that is not on the course, one already passed, or one reached impossibly fast.
+- **No connection:** every entry is stored on the phone with its time the moment it is tapped, and sent when the phone is back in range. A counter
+  shows how many are waiting. The page has to be open to send, and without HTTPS it cannot be opened or reloaded out of range, so keep it open.
+  Requests are not stored: they say **NOT SENT**, and for an emergency to use the radio.
+  Until a phone has sent its entries, the bibs in them can look late on Bib Watch.
 - Mistakes: **Undo** right after an entry, or open the bib and edit its history (type, station, time, visit).
 - A bib exists once per event. Bibs that were already double can be merged on the Bib Tracker.
 - The clock shown on every page runs on the server's time, in the event's time zone, and entries are stamped with it, so a phone with a wrong clock
