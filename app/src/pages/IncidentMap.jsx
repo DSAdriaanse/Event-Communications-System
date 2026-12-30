@@ -175,15 +175,18 @@ export default function IncidentMap() {
     fittedRef.current = false;
     loadData();
 
+    // one refetch per burst of changes (an APRS poll updates many positions at once)
+    let t = null;
+    const refresh = () => { clearTimeout(t); t = setTimeout(loadData, 500); };
     const unsubs = [
-      db.aideStations.subscribe(() => loadData()),
-      db.assignments.subscribe(() => loadData()),
-      db.operators.subscribe(() => loadData()),
-      db.resourceRequests.subscribe(() => loadData()),
-      db.frequencies.subscribe(() => loadData()),
-      db.eventOverlays.subscribe(() => loadData()),
+      db.aideStations.subscribe(refresh),
+      db.assignments.subscribe(refresh),
+      db.operators.subscribe(refresh),
+      db.resourceRequests.subscribe(refresh),
+      db.frequencies.subscribe(refresh),
+      db.eventOverlays.subscribe(refresh),
     ];
-    return () => unsubs.forEach(u => u());
+    return () => { clearTimeout(t); unsubs.forEach(u => u()); };
   }, [activeEventId]);
 
   // APRS.fi heartbeat — fires while this page is open; backend enforces 5-min cooldown

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { SIGNED_OUT } from "@/components/PinGate";
 import { db } from "@/api/ecs";
 import { pb, ecsLogin, fetchPublicEvents } from "@/api/pb";
 import { isModuleEnabled } from "@/lib/modules";
@@ -489,7 +490,7 @@ function MobileApp({ session, onLogout }) {
   useEffect(() => {
     const fetchEvent = () => db.events.get(session.eventId).then(setEvent).catch(() => {});
     fetchEvent();
-    const unsub = db.events.subscribe((e) => { if (e.id === session.eventId) fetchEvent(); });
+    const unsub = db.events.subscribe((e) => { if (e.type === "resync" || e.id === session.eventId) fetchEvent(); });
     return unsub;
   }, [session.eventId]);
 
@@ -560,7 +561,7 @@ function MobileApp({ session, onLogout }) {
 }
 
 // ─── STANDALONE LOGIN ─────────────────────────────────────────────────────────
-function MobileLogin({ onSession }) {
+function MobileLogin({ onSession, notice }) {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedEventId, setSelectedEventId] = useState("");
@@ -639,6 +640,7 @@ function MobileLogin({ onSession }) {
           <p className="text-gray-500 text-sm mt-1">SWCRS Event Communications</p>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5 space-y-4">
+          {notice && <p data-signed-out className="text-amber-300 text-xs bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">{notice}</p>}
           <div>
             <label className="text-xs text-gray-400 mb-1 block">Select Event</label>
             <div className="relative">
@@ -755,7 +757,16 @@ export default function VolunteerMobile() {
     }
   }, []);
 
-  const handleLogout = () => { pb.authStore.clear(); setSession(null); };
+  // Session cancelled (PIN changed) or expired: back to the login screen, saying why
+  const [notice, setNotice] = useState("");
+  const leaving = useRef(false);
+  useEffect(() => pb.authStore.onChange((token) => {
+    if (token) return;
+    setSession(cur => { if (cur && !leaving.current) setNotice(SIGNED_OUT); return null; });
+  }), []);
+
+  const handleLogout = () => { leaving.current = true; pb.authStore.clear(); setSession(null); setNotice(""); };
+  const enter = (s) => { leaving.current = false; setNotice(""); setSession(s); };
 
   if (resolving) {
     return (
@@ -765,6 +776,6 @@ export default function VolunteerMobile() {
     );
   }
 
-  if (!session) return <MobileLogin onSession={setSession} />;
+  if (!session) return <MobileLogin onSession={enter} notice={notice} />;
   return <MobileApp session={session} onLogout={handleLogout} />;
 }

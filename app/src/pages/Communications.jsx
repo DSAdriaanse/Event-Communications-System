@@ -74,9 +74,11 @@ export default function Communications() {
 
   useEffect(() => {
     const unsub = db.eventLogs.subscribe((event) => {
-      if (event.type === "create") {
+      if (event.type === "resync") {
+        load();
+      } else if (event.type === "create") {
         if (!activeEventId || event.data.event_id === activeEventId)
-          setEntries(prev => [...prev, event.data]);
+          setEntries(prev => prev.some(e => e.id === event.id) ? prev : [...prev, event.data]);
       } else if (event.type === "update") {
         setEntries(prev => prev.map(e => e.id === event.id ? event.data : e));
       } else if (event.type === "delete") {

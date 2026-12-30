@@ -46,7 +46,9 @@ function saveUnlocked(ids) {
 }
 
 // ─── LOGIN SCREEN ─────────────────────────────────────────────────────────────
-function LoginScreen({ events, onAuth }) {
+export const SIGNED_OUT = "You were signed out because the PIN changed or the session expired. Please sign in again.";
+
+function LoginScreen({ events, onAuth, notice }) {
   const [mode, setMode] = useState("event");
   const [selectedEventId, setSelectedEventId] = useState(() => {
     const active = events.find(e => e.status === "Active") || events[0];
@@ -137,6 +139,7 @@ function LoginScreen({ events, onAuth }) {
         </div>
 
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 space-y-4">
+          {notice && <p data-signed-out className="text-amber-300 text-xs bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">{notice}</p>}
           {/* Mode tabs */}
           <div className="flex rounded-lg bg-gray-800 p-1 gap-1">
             <button onClick={() => { setMode("event"); setError(""); setPin(""); setPinValidated(false); }}
@@ -274,19 +277,21 @@ export function PinGateProvider({ children }) {
   }, [auth]);
 
   // Token expired / revoked (e.g. the PIN was changed) -> back to the login screen.
+  const [notice, setNotice] = useState("");
   useEffect(() => pb.authStore.onChange((token) => {
-    if (!token) { clearSession(); setAuth(null); }
+    if (!token) { if (loadSession()) setNotice(SIGNED_OUT); clearSession(); setAuth(null); }
   }), []);
 
   const handleAuth = (session, eventId) => {
     saveSession(session);
+    setNotice("");
     setAuth(session);
     if (eventId) selectEvent(eventId);
   };
 
   const logout = () => {
+    clearSession();       // first, so this is not mistaken for a cancelled session
     pb.authStore.clear();
-    clearSession();
     setAuth(null);
   };
 
@@ -299,7 +304,7 @@ export function PinGateProvider({ children }) {
   }
 
   if (!auth) {
-    return <LoginScreen events={events} onAuth={handleAuth} />;
+    return <LoginScreen events={events} onAuth={handleAuth} notice={notice} />;
   }
 
   return (

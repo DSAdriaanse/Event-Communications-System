@@ -256,7 +256,8 @@ function LayoutInner({ children, currentPageName }) {
         setUnackedMsgs(0);
         return;
       }
-      const msgs = await db.eventLogs.filter({ event_id: activeEventId });
+      let msgs;
+      try { msgs = await db.eventLogs.filter({ event_id: activeEventId }); } catch { return; }   // offline: keep the last count
       const msgArray = Array.isArray(msgs) ? msgs : (msgs?.data || []);
       const unacked = msgArray.filter(m => m.type === "communication" && !m.acknowledged).length;
       setUnackedMsgs(unacked);

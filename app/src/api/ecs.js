@@ -3,6 +3,7 @@
 //   callFunction(name, params)  -> POST /api/functions/<name>
 // Records are returned as plain objects with ISO "T...Z" timestamps.
 import pb from './pb';
+import { onResync } from './live';
 
 const COLLECTIONS = {
   events: 'events',
@@ -76,14 +77,18 @@ function entity(name) {
     update: async (id, data) => norm(await c().update(id, cleanBody(data, false))),
     delete: async (id) => { await c().delete(id); return { success: true }; },
     bulkCreate: async (rows) => Promise.all((rows || []).map((r) => c().create(cleanBody(r, true)).then(norm))),
-    /** Realtime: returns an unsubscribe function synchronously. callback({type, id, data}) */
+    /**
+     * Realtime: returns an unsubscribe function synchronously. callback({type, id, data}).
+     * type is create | update | delete, or "resync" (no id, no data) when changes may have been missed: fetch again.
+     */
     subscribe(callback) {
       let off = null;
       let dead = false;
       c().subscribe('*', (e) => {
         try { callback({ type: e.action, id: e.record?.id, data: norm(e.record) }); } catch (err) { console.error(err); }
-      }).then((fn) => { if (dead) fn(); else off = fn; }).catch((err) => console.warn('realtime subscribe failed', err));
-      return () => { dead = true; if (off) off(); };
+      }).then((fn) => { off = () => fn().catch(() => {}); if (dead) off(); }).catch((err) => console.warn('realtime subscribe failed', err));
+      const offResync = onResync(() => callback({ type: 'resync', id: null, data: null }));
+      return () => { dead = true; offResync(); if (off) off(); };
     },
   };
 }

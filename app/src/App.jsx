@@ -6,6 +6,7 @@ import PageNotFound from './lib/PageNotFound';
 import Layout from './Layout.jsx';
 import { EventProvider } from '@/components/EventContext';
 import { PinGateProvider } from '@/components/PinGate';
+import LiveStatus from '@/components/LiveStatus';
 
 // Pages
 import Landing from './pages/Landing';
@@ -72,6 +73,7 @@ function App() {
       <Router>
         <AppRoutes />
       </Router>
+      <LiveStatus />
       <Toaster />
     </QueryClientProvider>
   )
