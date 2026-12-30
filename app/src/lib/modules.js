@@ -18,6 +18,7 @@ export const MODULES = [
   { page: "Discussion", label: "Briefing" },
   { page: "ConOps", label: "ConOps" },
   { page: "Documents", label: "Documents" },
+  { page: "PaperForms", label: "Paper Forms" },
   { page: "NetControl", label: "NCO Task Assistant" },
   { page: "VolunteerMobile", label: "Mobile Entry" },
 ];

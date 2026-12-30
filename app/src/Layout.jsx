@@ -1,4 +1,4 @@
-import { Rows3 } from "lucide-react";
+import { Printer, Rows3 } from "lucide-react";
 import TaskAlerts from "@/components/nco/TaskAlerts";
 import EventClock from "@/components/EventClock";
 import Copyright from "@/components/Copyright";
@@ -38,6 +38,7 @@ const DEFAULT_NAV_GROUPS = [
       { label: "Briefing", page: "Discussion", icon: MessageSquare },
       { label: "ConOps", page: "ConOps", icon: BookOpen },
       { label: "Documents", page: "Documents", icon: FolderOpen },
+      { label: "Paper Forms", page: "PaperForms", icon: Printer },
     ],
   },
   {

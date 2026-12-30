@@ -140,8 +140,10 @@ happened. Enter goes to the next row and Ctrl+Enter saves everything. A time lat
 already there (the same bib and entry within 10 minutes, or the same request code or type) are pointed out and left out, unless you tick **Save it anyway**.
 Rows that could not be saved stay on the sheet, and saving again does not make anything twice.
 
-**Print blank form** makes the paper that goes with it, the Station Relay Form, with the same parts in the same order: for one station, one page for each
-station that is not closed, or without a station. Print them before the event and leave them at the stations.
+### Paper Forms
+Blank forms to print before the event: the **Station Relay Form** (same parts and order as Bulk Entry), a **Bib Log**, **Resource Requests** and a **Radio Log**.
+Each page has the event, dates, net control callsign and time zone on it, and for a station its name, frequencies, miles and closing times. Print them again
+after changing any of that. Choose the forms, the stations and the number of copies; a station that is closed is left out unless you tick it.
 
 ### Working together
 - **Offline:** a red bar across the top says when the server cannot be reached. What is on the screen may then be out of date. It checks every 15 seconds, so

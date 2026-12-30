@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Check, Clock, Loader2, Printer, X } from "lucide-react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
@@ -8,8 +9,6 @@ import { now, startClock } from "@/lib/clock";
 import { formatEventDateTime, formatEventTime } from "@/lib/eventTime";
 import { discard, enter } from "@/lib/outbox";
 import { FLAG_TEXT, newId, tracksInOut, typeLabel } from "@/lib/sightings";
-import { relayForms } from "@/lib/relayForm";
-import { openPrint } from "@/lib/safeHtml";
 import { myCallsign } from "@/lib/useNcoTasks";
 
 const field = "bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50 disabled:opacity-60";
@@ -136,7 +135,6 @@ function Sheet({ event }) {
     setBusy(false);
     setMessage(failed ? `${failed} not saved. Press Save again when the connection is back.` : "");
   };
-  const print = (which) => { if (which) openPrint(relayForms(event, which === "this" ? [station] : which === "all" ? data.stations.filter((s) => s.status !== "Closed") : [], inOut)); };
   const clear = () => {
     if (open.length && !confirm(`${open.length} ${open.length === 1 ? "row is" : "rows are"} not saved. Clear everything?`)) return;
     setSheet(fresh()); setMessage("");
@@ -176,12 +174,7 @@ function Sheet({ event }) {
       <div className="max-w-5xl mx-auto space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex-1 min-w-[13rem]"><h1 className="text-2xl font-bold text-white">Bulk Entry</h1><p className="text-gray-500 text-sm mt-1">For a station that reads its list over the radio</p></div>
-          <select aria-label="Print blank forms" value="" onChange={(e) => print(e.target.value)} className={`${field} w-44`}>
-            <option value="">Print blank form</option>
-            {station && <option value="this">For {station.name}</option>}
-            <option value="all">One for each station</option>
-            <option value="blank">Without a station</option>
-          </select>
+          <Link to="/PaperForms" className="flex items-center gap-1.5 px-3 py-2 text-sm text-gray-400 hover:text-white"><Printer className="w-4 h-4" /> Paper forms</Link>
           <button onClick={clear} disabled={busy} className="px-3 py-2 text-sm text-gray-400 hover:text-white">Clear</button>{button}
         </div>
         <Outbox tz={tz} />
