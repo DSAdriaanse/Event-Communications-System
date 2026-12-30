@@ -143,7 +143,7 @@ function importEventData(e) {
         records.forEach((src) => {
           const rec = new Record(col);
           Object.keys(src).forEach((k) => {
-            if (["id", "created_date", "updated_date", "created_by", "event_id", "file", "race_id"].indexOf(k) !== -1) return;
+            if (["id", "created_date", "updated_date", "created_by", "event_id", "file", "race_id", "current_stop_id", "stop_id", "stop_fixed", "client_id"].indexOf(k) !== -1) return;
             if (known.indexOf(k) === -1) return;
             if (src[k] === null || src[k] === undefined) return;
             rec.set(k, src[k]);
@@ -260,7 +260,8 @@ function sender() {
 }
 
 /** Send one HTML mail per recipient (no address leakage between operators). */
-function sendToAll(recipients, subject, html) {
+function sendToAll(recipients, subject, page) {
+  const html = require(`${__hooks}/lib/copyright.js`).withCopyright(page);
   if (!$app.settings().smtp.enabled) {
     const msg = "Email is not configured: enable SMTP in the PocketBase admin (Settings > Mail settings).";
     return { sent: 0, recipients: recipients.map((o) => o.email), errors: [{ error: msg }], success: false, error: msg };
@@ -438,7 +439,7 @@ function generatePrintableReport(e) {
   e.response.header().set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data: https: http:; font-src data:");
   e.response.header().set("X-Content-Type-Options", "nosniff");
   e.response.header().set("Cache-Control", "no-store");
-  return e.html(200, html);
+  return e.html(200, require(`${__hooks}/lib/copyright.js`).withCopyright(html));
 }
 
 module.exports = {

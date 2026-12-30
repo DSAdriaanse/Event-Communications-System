@@ -11,12 +11,12 @@ const field = "w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 te
 
 function RaceForm({ race, count, eventId, tz, onDone }) {
   const [form, setForm] = useState(() => race
-    ? { name: race.name, label: race.label, color: race.color || RACE_COLORS[0], start_time: toEventLocalInput(race.start_time, tz) }
-    : { name: "", label: "", color: RACE_COLORS[count % RACE_COLORS.length], start_time: "" });
+    ? { name: race.name, label: race.label, color: race.color || RACE_COLORS[0], start_time: toEventLocalInput(race.start_time, tz), baseline_mph: race.baseline_mph || "" }
+    : { name: "", label: "", color: RACE_COLORS[count % RACE_COLORS.length], start_time: "", baseline_mph: "" });
   const [error, setError] = useState("");
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const save = async () => {
-    const data = { ...form, name: form.name.trim(), label: form.label.trim(), start_time: fromEventLocalInput(form.start_time, tz) };
+    const data = { ...form, name: form.name.trim(), label: form.label.trim(), start_time: fromEventLocalInput(form.start_time, tz), baseline_mph: Number(form.baseline_mph) || 0 };
     try {
       if (race) await db.races.update(race.id, data);
       else await db.races.create({ ...data, event_id: eventId, sort_order: count });
@@ -29,6 +29,8 @@ function RaceForm({ race, count, eventId, tz, onDone }) {
         <div><label className="text-xs text-gray-400 mb-1 block">Race name *</label><input autoFocus value={form.name} onChange={set("name")} placeholder="Half Marathon" className={field} /></div>
         <div><label className="text-xs text-gray-400 mb-1 block">Short label <span className="text-gray-600">(shown next to bibs)</span></label><input value={form.label} maxLength={12} onChange={set("label")} placeholder="HALF" className={field} /></div>
         <div><label className="text-xs text-gray-400 mb-1 block">Start <span className="text-gray-600">({getTzAbbr(tz, form.start_time ? new Date(fromEventLocalInput(form.start_time, tz)) : new Date())})</span></label><input type="datetime-local" value={form.start_time} onChange={set("start_time")} className={field} /></div>
+        <div><label className="text-xs text-gray-400 mb-1 block">Expected pace in mph <span className="text-gray-600">(optional)</span></label><input type="number" min="0" max="100" step="0.1" aria-label="Expected pace" value={form.baseline_mph} onChange={set("baseline_mph")} placeholder="3.5" className={field} />
+          {Number(form.baseline_mph) > 0 && <p className="text-xs text-gray-600 mt-1">{`${Math.floor(60 / form.baseline_mph)}:${String(Math.floor((3600 / form.baseline_mph) % 60)).padStart(2, "0")} per mile`}</p>}</div>
         <div><label className="text-xs text-gray-400 mb-1 block">Color</label>
           <div className="flex gap-2 pt-1.5">{RACE_COLORS.map((c) => <button key={c} type="button" title={c} onClick={() => setForm((f) => ({ ...f, color: c }))} className={`w-6 h-6 rounded-full border ${form.color === c ? "ring-2 ring-white border-gray-900" : "border-gray-600"}`} style={{ background: c }} />)}</div>
         </div>
@@ -113,7 +115,7 @@ export default function Races() {
                 <div>
                   <div className="flex items-center gap-2.5 flex-wrap"><h2 className="text-lg font-semibold text-white">{race.name}</h2><RaceTag race={race} /></div>
                   <p className="text-xs text-gray-500 mt-1">
-                    {race.start_time ? `Starts ${formatEventDateTime(race.start_time, tz)}` : "No start time"} · {course.length} stop{course.length === 1 ? "" : "s"}{course.length > 1 ? `, ${course[course.length - 1].mile} mi` : ""} · {n} bib{n === 1 ? "" : "s"}
+                    {race.start_time ? `Starts ${formatEventDateTime(race.start_time, tz)}` : "No start time"} · {course.length} stop{course.length === 1 ? "" : "s"}{course.length > 1 ? `, ${course[course.length - 1].mile} mi` : ""}{race.baseline_mph > 0 ? ` · ${race.baseline_mph} mph` : ""} · {n} bib{n === 1 ? "" : "s"}
                   </p>
                 </div>
                 {isAdmin && <div className="flex gap-3 text-gray-500">

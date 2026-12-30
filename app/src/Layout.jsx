@@ -1,3 +1,5 @@
+import EventClock from "@/components/EventClock";
+import Copyright from "@/components/Copyright";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { useState, useEffect } from "react";
@@ -316,6 +318,10 @@ function LayoutInner({ children, currentPageName }) {
           </button>
         </div>
 
+        <div className={`border-b border-gray-800 py-2 text-center text-white ${sidebarCollapsed ? "text-[11px]" : "text-xl"}`}>
+          <EventClock tz={activeEvent?.timezone} seconds={!sidebarCollapsed} />
+        </div>
+
         {!sidebarCollapsed && isAdmin && <EventSelector />}
         {!sidebarCollapsed && !isAdmin && activeEvent && (
           <div className="px-3 py-2 border-b border-gray-800">
@@ -403,8 +409,9 @@ function LayoutInner({ children, currentPageName }) {
       <div style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingLeft: "max(1rem, env(safe-area-inset-left, 0px))", paddingRight: "max(0.5rem, env(safe-area-inset-right, 0px))" }} className={`lg:hidden fixed top-0 left-0 right-0 z-50 bg-gray-900 border-b border-gray-800 h-auto flex items-center justify-between ${currentPageName === "BibMobile" ? "hidden" : ""}`}>
         <div className="flex items-center gap-2">
           <Radio className="w-5 h-5 text-cyan-400" />
-          <span className="text-sm font-bold text-white">SWCRS ECS</span>
+          <span className="text-sm font-bold text-white whitespace-nowrap">SWCRS ECS</span>
         </div>
+        <EventClock tz={activeEvent?.timezone} className="ml-auto mr-1 text-sm text-white" />
         <button onClick={() => setMobileOpen(!mobileOpen)} aria-label={mobileOpen ? "Close menu" : "Open menu"} className="w-12 h-12 flex items-center justify-center text-gray-400 hover:text-white touch-manipulation">
           {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
@@ -447,6 +454,8 @@ function LayoutInner({ children, currentPageName }) {
               </div>
             </div>
           ) : children}
+          {/* sits in the page's own bottom margin, so it adds no scrolling */}
+          <Copyright className="relative -mt-7" />
         </div>
       </main>
     </div>

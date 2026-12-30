@@ -45,6 +45,7 @@ function saveCourse(e) {
       out.push({ id: rec.id, station_id: s.station_id, position: i + 1, mile: s.mile, cutoff: rec.getString("cutoff") });
     });
     Object.keys(old).forEach((id) => tx.delete(old[id]));
+    require(`${__hooks}/lib/tracking.js`).recomputeRace(tx, race.id);   // sightings may belong to other stops now
   });
   return e.json(200, { stops: out });
 }

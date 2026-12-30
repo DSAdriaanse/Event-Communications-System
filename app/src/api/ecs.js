@@ -135,6 +135,30 @@ export async function saveCourse(raceId, stops) {
   return body.stops;
 }
 
+async function post(path, body, failed) {
+  let res;
+  try {
+    res = await fetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: pb.authStore.token },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined,
+    });
+  } catch { throw new Error('No connection to the server.'); }
+  const out = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(out?.message || `${failed} (${res.status})`);
+  return out;
+}
+
+/**
+ * "Bib 42 is in at Freeman": { eventId, bib, type, stationId, at, comment, callsign, clientId }. The server adds the bib if
+ * it is new and works out visit, location and status. Sending the same clientId again does not record it twice.
+ */
+export const recordSighting = (entry) => post('/api/ecs/sighting', entry, 'Could not save the entry');
+
+/** One record out of several with the same bib, keeping all their sightings. */
+export const mergeBib = (eventId, bib) => post('/api/ecs/merge-bib', { eventId, bib }, 'Could not merge the bib');
+
 /** The key that makes an event's report links work without a login. */
 export async function fetchReportKey(eventId) {
   const res = await fetch(`/api/ecs/report-key?eventId=${encodeURIComponent(eventId)}`, { headers: { authorization: pb.authStore.token } });

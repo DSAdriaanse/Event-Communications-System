@@ -186,7 +186,7 @@ const SCHEMA_DOCS = [
     desc: "Participant / bib tracker records.",
     fields: [
       { name: "event_id", type: "string", desc: "Auto-overwritten to target event on import" },
-      { name: "bib_number", type: "string *", desc: "Unique bib number" },
+      { name: "bib_number", type: "string *", desc: "Bib number, once per event" },
       { name: "runner_name", type: "string *", desc: "Full name" },
       { name: "status", type: "enum", desc: "Active | DNS | DNF | Completed | Withdrawn" },
       { name: "current_location_station_id", type: "string", desc: "Last seen station ID (loose ref)" },
@@ -203,7 +203,7 @@ const SCHEMA_DOCS = [
       { name: "event_id", type: "string", desc: "Auto-overwritten to target event on import" },
       { name: "participant_id", type: "string *", desc: "Reference to Participant (loose — may differ after import)" },
       { name: "bib_number", type: "string *", desc: "Bib number at time of update" },
-      { name: "update_type", type: "enum *", desc: "Seen | DNS | DNF | Completed | Comment | Withdrawn" },
+      { name: "update_type", type: "enum *", desc: "Seen | In | Out | DNS | DNF | Completed | Comment | Withdrawn" },
       { name: "timestamp", type: "date-time *", desc: "When the update occurred" },
       { name: "aide_station_id", type: "string", desc: "Station ID (loose ref)" },
       { name: "aide_station_name", type: "string", desc: "Station name" },

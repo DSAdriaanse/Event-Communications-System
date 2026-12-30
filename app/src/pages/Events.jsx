@@ -107,6 +107,7 @@ export default function Events() {
       status: "Planning",
       timezone: ev.timezone || "America/Phoenix",
       pin: String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000),   // never an open copy
+      tracking: ev.tracking,
       notes: ev.notes,
       discussion: ev.discussion,
       conops_comms: ev.conops_comms,
@@ -276,6 +277,14 @@ export default function Events() {
                     />
                   </div>
                 ))}
+                <div className="col-span-2">
+                  <label className="text-xs text-gray-400 mb-1 block">Bib tracking</label>
+                  <select aria-label="Bib tracking" value={form.tracking || "Seen"} onChange={e => setForm(f => ({ ...f, tracking: e.target.value }))}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50">
+                    <option value="Seen">Seen only: one tap when a runner passes a station</option>
+                    <option value="InOut">In and out: a time for arriving and one for leaving</option>
+                  </select>
+                </div>
                 <div className="col-span-2">
                   <label className="text-xs text-gray-400 mb-1 block">Timezone</label>
                   <select value={form.timezone || "America/Phoenix"} onChange={e => setForm(f => ({ ...f, timezone: e.target.value }))}

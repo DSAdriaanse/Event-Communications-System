@@ -1,8 +1,10 @@
 import RaceTag from "@/components/RaceTag";
 import { useState } from "react";
 import { db } from "@/api/ecs";
-import { X, Edit2, Save, Trash2, MapPin, XCircle, CheckCircle, Clock, AlertTriangle } from "lucide-react";
-import { formatEventDateTime, formatEventTime } from "@/lib/eventTime";
+import { FLAG_TEXT, typeLabel, tracksInOut } from "@/lib/sightings";
+import { visitNumbers } from "@/lib/course";
+import { X, Edit2, LogIn, LogOut, Save, Trash2, MapPin, XCircle, CheckCircle, Clock, AlertTriangle } from "lucide-react";
+import { formatEventDateTime, fromEventLocalInput, toEventLocalInput } from "@/lib/eventTime";
 
 const STATUS_STYLE = {
   Active: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
@@ -13,6 +15,8 @@ const STATUS_STYLE = {
 };
 
 const UPDATE_ICON = {
+  In: <LogIn className="w-3.5 h-3.5 text-emerald-400" />,
+  Out: <LogOut className="w-3.5 h-3.5 text-blue-400" />,
   Seen: <MapPin className="w-3.5 h-3.5 text-emerald-400" />,
   DNS: <XCircle className="w-3.5 h-3.5 text-amber-400" />,
   DNF: <XCircle className="w-3.5 h-3.5 text-red-400" />,
@@ -21,17 +25,27 @@ const UPDATE_ICON = {
   Withdrawn: <XCircle className="w-3.5 h-3.5 text-gray-400" />,
 };
 
-export default function BibParticipantDetail({ participant, updates, races = [], onClose, onRefresh, onDelete, tz = "America/Phoenix" }) {
+export default function BibParticipantDetail({ participant, event, updates, stations = [], stops = [], races = [], onClose, onRefresh, onDelete, tz = "America/Phoenix" }) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ bib_number: participant.bib_number, runner_name: participant.runner_name, notes: participant.notes || "", race_id: participant.race_id || "" });
   const [editingUpdate, setEditingUpdate] = useState(null);
   const [editUpdateForm, setEditUpdateForm] = useState({});
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  const [error, setError] = useState("");
+  const course = stops.filter(s => s.race_id === participant.race_id);
+  const visits = visitNumbers(course);
+  const visitText = (id) => {
+    const i = course.findIndex(s => s.id === id);
+    return i < 0 ? "" : `${visits[i].visits > 1 ? `visit ${visits[i].visit} of ${visits[i].visits}, ` : ""}mile ${course[i].mile}`;
+  };
+  const types = [...(tracksInOut(event) || updates.some(u => ["In", "Out"].includes(u.update_type)) ? ["In", "Out"] : []), "Seen", "DNS", "DNF", "Completed", "Comment", "Withdrawn"];
+
   const sorted = [...updates].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
   const saveParticipant = async () => {
-    await db.participants.update(participant.id, form);
+    try { await db.participants.update(participant.id, form); } catch (e) { setError(e?.response?.message || "Could not save the bib."); return; }
+    setError("");
     setEditing(false);
     onRefresh();
   };
@@ -44,11 +58,16 @@ export default function BibParticipantDetail({ participant, updates, races = [],
 
   const startEditUpdate = (upd) => {
     setEditingUpdate(upd.id);
-    setEditUpdateForm({ comment: upd.comment || "", aide_station_name: upd.aide_station_name || "", update_type: upd.update_type });
+    setEditUpdateForm({ comment: upd.comment || "", aide_station_id: upd.aide_station_id || "", update_type: upd.update_type, time: toEventLocalInput(upd.timestamp, tz), stop_id: upd.stop_fixed ? upd.stop_id : "" });
   };
 
   const saveUpdate = async (upd) => {
-    await db.participantStatusUpdates.update(upd.id, editUpdateForm);
+    const f = editUpdateForm, data = { comment: f.comment, update_type: f.update_type };
+    if (f.aide_station_id !== (upd.aide_station_id || "")) Object.assign(data, { aide_station_id: f.aide_station_id, aide_station_name: stations.find(s => s.id === f.aide_station_id)?.name || "" });
+    if (f.time && f.time !== toEventLocalInput(upd.timestamp, tz)) data.timestamp = fromEventLocalInput(f.time, tz);
+    if (f.stop_id !== (upd.stop_fixed ? upd.stop_id : "")) Object.assign(data, { stop_id: f.stop_id, stop_fixed: !!f.stop_id });
+    try { await db.participantStatusUpdates.update(upd.id, data); } catch (e) { setError(e?.response?.message || "Could not save the entry."); return; }
+    setError("");
     setEditingUpdate(null);
     onRefresh();
   };
@@ -134,7 +153,7 @@ export default function BibParticipantDetail({ participant, updates, races = [],
                   <p className="text-white font-semibold text-lg">{participant.runner_name}</p>
                   {participant.current_location_name && (
                     <p className="text-sm text-gray-400 mt-1">
-                      <MapPin className="inline w-3.5 h-3.5 mr-1.5 align-[-2px]" />Last seen at <span className="text-gray-300 font-medium">{participant.current_location_name}</span>
+                      <MapPin className="inline w-3.5 h-3.5 mr-1.5 align-[-2px]" />{{ In: "In at", Out: "Left" }[participant.last_sighting_type] || "Last seen at"} <span className="text-gray-300 font-medium">{participant.current_location_name}</span>{course.find(s => s.id === participant.current_stop_id)?.station_id === participant.current_location_station_id && visitText(participant.current_stop_id) && <span className="text-gray-500"> · {visitText(participant.current_stop_id)}</span>}
                     </p>
                   )}
                   {participant.last_update_date && (
@@ -147,7 +166,7 @@ export default function BibParticipantDetail({ participant, updates, races = [],
                   )}
                 </div>
                 <button
-                  onClick={() => { setEditing(true); setForm({ bib_number: participant.bib_number, runner_name: participant.runner_name, notes: participant.notes || "" }); }}
+                  onClick={() => { setEditing(true); setForm({ bib_number: participant.bib_number, runner_name: participant.runner_name, notes: participant.notes || "", race_id: participant.race_id || "" }); }}
                   className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-gray-400 hover:text-cyan-400 hover:bg-gray-800 rounded-lg transition-all flex-shrink-0"
                 >
                   <Edit2 className="w-3.5 h-3.5" /> Edit
@@ -159,6 +178,7 @@ export default function BibParticipantDetail({ participant, updates, races = [],
           {/* History */}
           <div className="px-6 py-4">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">History ({updates.length})</p>
+            {error && <p role="alert" className="text-sm text-red-400 mb-3">{error}</p>}
             {sorted.length === 0 ? (
               <p className="text-sm text-gray-600 italic">No updates recorded.</p>
             ) : (
@@ -169,12 +189,21 @@ export default function BibParticipantDetail({ participant, updates, races = [],
                       <div className="space-y-2">
                         <select value={editUpdateForm.update_type} onChange={e => setEditUpdateForm(f => ({ ...f, update_type: e.target.value }))}
                           className="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1.5 text-sm text-white focus:outline-none">
-                          {["Seen","DNS","DNF","Completed","Comment","Withdrawn"].map(v => <option key={v}>{v}</option>)}
+                          {types.map(v => <option key={v} value={v}>{typeLabel(v)}</option>)}
                         </select>
-                        {editUpdateForm.update_type === "Seen" && (
-                          <input value={editUpdateForm.aide_station_name} onChange={e => setEditUpdateForm(f => ({ ...f, aide_station_name: e.target.value }))}
-                            placeholder="Station name"
-                            className="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1.5 text-sm text-white focus:outline-none" />
+                        <select aria-label="Station" value={editUpdateForm.aide_station_id} onChange={e => setEditUpdateForm(f => ({ ...f, aide_station_id: e.target.value, stop_id: "" }))}
+                          className="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1.5 text-sm text-white focus:outline-none">
+                          <option value="">{!upd.aide_station_id && upd.aide_station_name ? `${upd.aide_station_name} (deleted)` : "— No station —"}</option>
+                          {stations.map(s => <option key={s.id} value={s.id}>{s.station_id ? `${s.station_id} – ` : ""}{s.name}</option>)}
+                        </select>
+                        <input type="datetime-local" aria-label="Time of this entry" value={editUpdateForm.time} onChange={e => setEditUpdateForm(f => ({ ...f, time: e.target.value }))}
+                          className="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1.5 text-sm text-white focus:outline-none" />
+                        {(course.filter(s => s.station_id === editUpdateForm.aide_station_id).length > 1 || editUpdateForm.stop_id) && (
+                          <select aria-label="Visit" value={editUpdateForm.stop_id} onChange={e => setEditUpdateForm(f => ({ ...f, stop_id: e.target.value }))}
+                            className="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1.5 text-sm text-white focus:outline-none">
+                            <option value="">Work out the visit</option>
+                            {course.filter(s => s.station_id === editUpdateForm.aide_station_id).map(s => <option key={s.id} value={s.id}>{visitText(s.id)}</option>)}
+                          </select>
                         )}
                         <input value={editUpdateForm.comment} onChange={e => setEditUpdateForm(f => ({ ...f, comment: e.target.value }))}
                           placeholder="Comment"
@@ -189,10 +218,12 @@ export default function BibParticipantDetail({ participant, updates, races = [],
                         <div className="flex items-start gap-2.5 min-w-0">
                           <span className="mt-0.5 flex-shrink-0">{UPDATE_ICON[upd.update_type] || UPDATE_ICON["Comment"]}</span>
                           <div className="min-w-0">
-                            <span className="font-semibold text-white">{upd.update_type}</span>
+                            <span className="font-semibold text-white">{typeLabel(upd.update_type)}</span>
                             {upd.aide_station_name && <span className="text-gray-400"> @ {upd.aide_station_name}</span>}
+                            {visitText(upd.stop_id) && <span className="text-gray-500 text-xs"> · {visitText(upd.stop_id)}{upd.stop_fixed ? " (set by hand)" : ""}</span>}
+                            {FLAG_TEXT[upd.flag] && <p className="text-amber-400 text-xs mt-0.5">⚠ {FLAG_TEXT[upd.flag]}</p>}
                             {upd.comment && <p className="text-gray-400 mt-0.5 italic text-sm">{upd.comment}</p>}
-                            <p className="text-gray-600 text-xs mt-0.5">{formatEventDateTime(upd.timestamp, tz)}</p>
+                            <p className="text-gray-600 text-xs mt-0.5">{formatEventDateTime(upd.timestamp, tz)}{upd.recorded_by ? ` · ${upd.recorded_by}` : ""}</p>
                           </div>
                         </div>
                         <div className="flex gap-1.5 flex-shrink-0">

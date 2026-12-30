@@ -1,3 +1,4 @@
+import { withCopyright } from "@/lib/copyright";
 import { useEffect, useState } from "react";
 import { db, callFunction } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
@@ -270,7 +271,7 @@ function downloadOfflineSnapshot(event, data) {
 </body></html>`;
 
   // Download as HTML file
-  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const blob = new Blob([withCopyright(html)], { type: "text/html;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   const safeName = (event?.name || "event").replace(/[^a-z0-9]/gi, "_").toLowerCase();
