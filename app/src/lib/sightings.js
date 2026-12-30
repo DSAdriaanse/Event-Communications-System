@@ -1,6 +1,7 @@
 // Entering bibs: shared by the Bib Tracker, the bib keypad and the volunteer page.
 import { useRef, useState } from "react";
 import { db, recordSighting } from "@/api/ecs";
+import { now } from "@/lib/clock";
 
 export const tracksInOut = (event) => event?.tracking === "InOut";
 export const TYPE_LABEL = { Completed: "Finish" };
@@ -37,7 +38,7 @@ export function useSightings(eventId, callsign) {
     working.current = true;
     setBusy(true); setError(""); setResult(null);
     const key = [bib.trim(), type, stationId, at].join("|");
-    if (unsent.current?.key !== key) unsent.current = { key, clientId: newId(), at: at || new Date().toISOString() };
+    if (unsent.current?.key !== key) unsent.current = { key, clientId: newId(), at: at || now().toISOString() };
     try {
       setResult(await recordSighting({ eventId, callsign, bib: bib.trim(), type, stationId: stationId || "", comment: comment?.trim() || "", at: unsent.current.at, clientId: unsent.current.clientId }));
       unsent.current = null;

@@ -96,6 +96,8 @@ entry never moves anybody back, and correcting or deleting one puts the runner r
 - Entries that cannot be right are saved with a warning: a station that is not on the course, one already passed, or one reached impossibly fast.
 - Mistakes: **Undo** right after an entry, or open the bib and edit its history (type, station, time, visit).
 - A bib exists once per event. Bibs that were already double can be merged on the Bib Tracker.
+- The clock shown on every page runs on the server's time, in the event's time zone, and entries are stamped with it, so a phone with a wrong clock
+  does no harm. Keep the server's own clock right (NTP).
 - An entry that fails to save says so and can be sent again without being recorded twice. There is no offline storage yet.
 
 ### Map overlays (GPX / KML / KMZ)

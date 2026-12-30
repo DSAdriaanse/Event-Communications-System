@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { useAuth } from "@/components/PinGate";
-import { formatEventTime } from "@/lib/eventTime";
 import {
   CheckCircle2, Circle, Clock, AlertTriangle, RefreshCw, Radio, Users,
   Zap, MessageSquare, MapPin, ClipboardList, Plus, Pencil, Trash2, X, Save
@@ -277,9 +276,6 @@ export default function NetControl() {
           <div>
             <h1 className="text-2xl font-bold text-white">NCO Task Assistant</h1>
             <p className="text-gray-500 text-sm mt-1">{activeEvent?.name} · NCS: {activeEvent?.net_control_callsign || "—"}</p>
-          </div>
-          <div className="text-right text-xs text-gray-600">
-            <div className="text-gray-400 font-mono text-lg whitespace-nowrap">{formatEventTime(new Date().toISOString(), tz)}</div>
           </div>
         </div>
 

@@ -1,3 +1,4 @@
+import EventClock from "@/components/EventClock";
 import Copyright from "@/components/Copyright";
 import { useEffect, useRef, useState } from "react";
 import { SIGNED_OUT } from "@/components/PinGate";
@@ -514,6 +515,7 @@ function MobileApp({ session, onLogout }) {
           <h1 className="text-sm font-bold text-cyan-400 leading-tight">{session.eventName}</h1>
           {session.callsign && <p className="text-xs text-gray-500">{session.callsign}{session.stationName ? ` · ${session.stationName}` : ""}</p>}
         </div>
+        <EventClock tz={event?.timezone} className="ml-auto mr-3 text-base text-white" />
         <button onClick={onLogout} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 text-gray-400 text-xs hover:text-red-400 transition-colors">
           <LogOut className="w-3.5 h-3.5" /> Leave
         </button>

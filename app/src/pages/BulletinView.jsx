@@ -1,3 +1,4 @@
+import EventClock from "@/components/EventClock";
 import Copyright from "@/components/Copyright";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
@@ -65,7 +66,8 @@ export default function BulletinView() {
           <ArrowLeft className="w-4 h-4" /> Close
         </button>
         <div className="flex items-center gap-2 text-xs text-gray-500">
-          <FileText className="w-3.5 h-3.5" /> ICS 213 General Message
+          <FileText className="hidden sm:block w-3.5 h-3.5" /> <span className="hidden sm:inline">ICS 213 General Message</span>
+          <EventClock tz={event?.timezone} className="text-sm text-gray-300" />
         </div>
         <button onClick={handlePrint} className="flex items-center gap-2 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white rounded-lg text-xs font-medium transition-all">
           <Printer className="w-3.5 h-3.5" /> Print

@@ -1,3 +1,4 @@
+import EventClock from "@/components/EventClock";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
@@ -67,10 +68,11 @@ export default function BibMobile() {
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <div className="flex-1 text-center pr-9">
+        <div className="flex-1 min-w-0 text-center">
           <p className="text-xs text-gray-600 uppercase tracking-widest">{activeEvent?.name}</p>
           <h1 className="text-base font-bold text-cyan-400">Bib Entry</h1>
         </div>
+        <EventClock tz={activeEvent?.timezone} className="text-sm text-white" />
       </div>
 
       {/* Station picker */}
