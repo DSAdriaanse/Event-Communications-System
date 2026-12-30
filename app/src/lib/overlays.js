@@ -10,6 +10,25 @@ import { unzipSync, strFromU8 } from "fflate";
 import { db } from "@/api/ecs";
 
 export const OVERLAY_COLORS = ["#f59e0b", "#38bdf8", "#f472b6", "#a3e635", "#c084fc", "#fb7185", "#2dd4bf", "#facc15"];
+export const WAYPOINT_COLORS = ["#ffffff", "#111827", "#facc15", "#ef4444", "#22c55e", "#38bdf8"];
+export const WAYPOINT_SHAPES = ["diamond", "circle", "square", "triangle"];
+
+// Perceived brightness 0..1 of "#rrggbb"
+export function brightness(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return 0.5;
+  const n = parseInt(m[1], 16);
+  return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+}
+
+/** How an overlay is drawn. Waypoints default to a symbol that contrasts with the track color. */
+export function overlayStyle(o) {
+  const track = /^#[0-9a-f]{6}$/i.test(o?.color || "") ? o.color : OVERLAY_COLORS[0];
+  const auto = brightness(track) > 0.6 ? "#111827" : "#ffffff";
+  const wp = /^#[0-9a-f]{6}$/i.test(o?.waypoint_color || "") ? o.waypoint_color : auto;
+  const shape = WAYPOINT_SHAPES.includes(o?.waypoint_shape) ? o.waypoint_shape : "diamond";
+  return { track, waypoint: wp, shape, outline: brightness(wp) > 0.5 ? "#111827" : "#ffffff" };
+}
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;     // what we are willing to read
 const MAX_GEOJSON_BYTES = 4 * 1024 * 1024;          // what we store (the server field allows 6 MB)
 const MAX_WAYPOINTS = 5000;

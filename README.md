@@ -71,8 +71,13 @@ public by event id, so printed and emailed report links work without a login.
 ### Map overlays (GPX / KML / KMZ)
 On the **Event Map**, **Upload** adds a course, route or area file (GPX, KML, or zipped KML/KMZ) as an overlay: tracks, routes, areas
 and waypoints are drawn on the map. The browser converts the file to small GeoJSON (no elevation or time; long tracks are simplified
-to fit, 25 MB file limit) and stores it with the event. Each person can hide an overlay for themselves; recoloring, zooming and
+to fit, 25 MB file limit) and stores it with the event. Each person can hide an overlay for themselves; styling, zooming and
 deleting are shared. Uploading a file with the same file name replaces that overlay.
+
+The palette button on an overlay opens its style: track and area color (8 presets or any color), waypoint color, and waypoint symbol
+(diamond, circle, square or triangle). Waypoint color is **Auto** by default: a dark symbol on a bright track and a white one on a dark
+track, each with a contrasting outline, so waypoints stand out from the line. Pick a color to override it, or press Auto to go back.
+Overlays with more than 1000 waypoints draw them as plain dots for speed.
 
 A **position** can take its location from a waypoint instead of typed GPS: in Positions, set *Position Source* to
 *Map waypoint (GPX/KML)* and pick the waypoint. When the file is re-uploaded the position moves with the waypoint (matched by name).
