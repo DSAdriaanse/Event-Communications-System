@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { GeoJSON, useMap } from "react-leaflet";
 import L from "leaflet";
-import { overlayStyle } from "@/lib/overlays";
+import { overlayStyle, trackColor, trackItems } from "@/lib/overlays";
 
 // Draws the event's GPX/KML overlays on the Event Map (must be rendered inside <MapContainer>).
 // Names and descriptions come from files anyone can upload, so they are only ever put in the page as TEXT
@@ -45,12 +45,15 @@ const MANY_WAYPOINTS = 1000;   // beyond this, plain canvas dots keep the map fa
 function OverlayLayer({ overlay }) {
   const st = overlayStyle(overlay);
   const color = st.track;
+  const tcJson = JSON.stringify(overlay.track_colors || {});
+  const keyOf = new Map(trackItems(overlay.geojson).map((t) => [t.feature, t.key]));
+  const colorOf = (f) => { const k = keyOf.get(f); return k ? trackColor(overlay, k) : color; };
   const many = (overlay.geojson?.features || []).filter((f) => f.properties?.kind === "waypoint").length > MANY_WAYPOINTS;
   return (
     <GeoJSON
-      key={`${overlay.id}:${overlay.updated_date}:${color}:${st.waypoint}:${st.shape}`}
+      key={`${overlay.id}:${overlay.updated_date}:${color}:${st.waypoint}:${st.shape}:${tcJson}`}
       data={overlay.geojson}
-      style={() => ({ color, weight: 3, opacity: 0.85, fillColor: color, fillOpacity: 0.12 })}
+      style={(f) => { const c = colorOf(f); return { color: c, weight: 3, opacity: 0.85, fillColor: c, fillOpacity: 0.12 }; }}
       pointToLayer={(f, latlng) => many
         ? L.circleMarker(latlng, { radius: 4, color: st.outline, weight: 1.5, fillColor: st.waypoint, fillOpacity: 1 })
         : L.marker(latlng, { icon: waypointIcon(st.shape, st.waypoint, st.outline), keyboard: false })}

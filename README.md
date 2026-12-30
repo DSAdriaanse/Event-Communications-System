@@ -79,6 +79,11 @@ The palette button on an overlay opens its style: track and area color (8 preset
 track, each with a contrasting outline, so waypoints stand out from the line. Pick a color to override it, or press Auto to go back.
 Overlays with more than 1000 waypoints draw them as plain dots for speed.
 
+Every track, route and area in a file can also have its own color. Open the palette and use **Individual tracks**: each one uses the overlay
+color until you pick another, **Reset** puts it back, and **Reset all** clears every override. Tracks are matched by name, so colors survive
+replacing the file with a newer version that keeps the names. Tracks with no name, or with a name used more than once in the file, are matched by
+their position in the file instead.
+
 A **position** can take its location from a waypoint instead of typed GPS: in Positions, set *Position Source* to
 *Map waypoint (GPX/KML)* and pick the waypoint. When the file is re-uploaded the position moves with the waypoint (matched by name).
 Waypoints are not turned into positions on their own, so a course file that also lists the aid stations does not create duplicates.
