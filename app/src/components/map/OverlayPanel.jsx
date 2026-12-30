@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { db } from "@/api/ecs";
-import { OVERLAY_COLORS, WAYPOINT_COLORS, WAYPOINT_SHAPES, overlayStats, overlayStyle, parseOverlayFile, syncWaypointPositions, trackColor, trackItems } from "@/lib/overlays";
+import { OVERLAY_COLORS, WAYPOINT_COLORS, WAYPOINT_SHAPES, hiddenTrackSet, overlayStats, overlayStyle, parseOverlayFile, syncWaypointPositions, trackColor, trackItems } from "@/lib/overlays";
 import { Eye, EyeOff, Maximize2, Palette, Trash2, Upload } from "lucide-react";
 
 // Side-panel section on the Event Map: upload GPX / KML / KMZ, show or hide (just for you), zoom, style, delete.
@@ -14,12 +14,22 @@ const SHAPE_PATH = {
 /** A custom color picker that saves once you stop dragging, not on every pixel. */
 function ColorPick({ value, onCommit, title }) {
   const [v, setV] = useState(value);
-  const timer = useRef(null);
-  useEffect(() => setV(value), [value]);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const el = useRef(null);
+  const editing = useRef(false);      // true from the first movement until the picker is closed
+  const commit = useRef(onCommit);
+  commit.current = onCommit;
+  // follow saved changes, but never while the picker is open (a reload would snap it back under your finger)
+  useEffect(() => { if (!editing.current) setV(value); }, [value]);
+  useEffect(() => {
+    const node = el.current;
+    const done = () => { if (!editing.current) return; editing.current = false; commit.current(node.value); };
+    node.addEventListener("change", done);   // fires when the picker is closed
+    node.addEventListener("blur", done);
+    return () => { node.removeEventListener("change", done); node.removeEventListener("blur", done); };
+  }, []);
   return (
-    <input type="color" value={v} title={title}
-      onChange={(e) => { setV(e.target.value); clearTimeout(timer.current); timer.current = setTimeout(() => onCommit(e.target.value), 450); }}
+    <input ref={el} type="color" value={v} title={title}
+      onChange={(e) => { editing.current = true; setV(e.target.value); }}
       className="w-6 h-6 p-0 bg-transparent border border-gray-600 rounded cursor-pointer" />
   );
 }
@@ -38,23 +48,38 @@ function TrackColors({ overlay, save }) {
   const items = trackItems(overlay.geojson);
   if (!items.length) return null;
   const set = overlay.track_colors || {};
-  const put = (key, color) => {
-    const next = { ...(overlay.track_colors || {}) };
+  // patches are functions of the freshest saved overlay, so two quick edits never overwrite each other
+  const put = (key, color) => save((o) => {
+    const next = { ...(o.track_colors || {}) };
     if (color) next[key] = color; else delete next[key];
-    save({ track_colors: next });
-  };
+    return { track_colors: next };
+  });
+  const off = hiddenTrackSet(overlay);
+  const setHidden = (key, hide) => save((o) => {
+    const cur = hiddenTrackSet(o);
+    if (hide) cur.add(key); else cur.delete(key);
+    return { hidden_tracks: [...cur] };
+  });
   const changed = items.filter((t) => set[t.key]).length;
+  const hiddenCount = items.filter((t) => off.has(t.key)).length;
   return (
     <div data-track-colors>
       <div className="flex items-center justify-between mb-1">
-        <p className="text-[11px] text-gray-500">Individual tracks ({items.length}). Unchanged ones use the color above.</p>
-        {changed > 0 && <button onClick={() => save({ track_colors: {} })} className="text-[11px] text-gray-300 underline cursor-pointer flex-shrink-0 ml-2">Reset all</button>}
+        <p className="text-[11px] text-gray-500">Individual tracks ({items.length}{hiddenCount ? `, ${hiddenCount} off` : ""}). Unchanged ones use the color above. The eye turns a track on or off for everyone.</p>
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 mb-1.5 text-[11px]">
+        <button onClick={() => save({ hidden_tracks: items.map((t) => t.key) })} disabled={hiddenCount === items.length} className="text-gray-300 underline disabled:opacity-40 disabled:no-underline cursor-pointer">Turn all off</button>
+        <button onClick={() => save({ hidden_tracks: [] })} disabled={!hiddenCount} className="text-gray-300 underline disabled:opacity-40 disabled:no-underline cursor-pointer">Turn all on</button>
+        <button onClick={() => save({ track_colors: {} })} disabled={!changed} className="text-gray-300 underline disabled:opacity-40 disabled:no-underline cursor-pointer">Reset all colors</button>
       </div>
       <div className="max-h-44 overflow-y-auto space-y-1 pr-1">
         {items.slice(0, MAX_TRACK_ROWS).map((t) => (
-          <div key={t.key} data-track={t.key} className="flex items-center gap-2">
+          <div key={t.key} data-track={t.key} data-off={off.has(t.key) ? "1" : "0"} className={`flex items-center gap-2 ${off.has(t.key) ? "opacity-50" : ""}`}>
+            <button onClick={() => setHidden(t.key, !off.has(t.key))} title={off.has(t.key) ? "Turn this track on" : "Turn this track off"} data-toggle className="text-gray-400 hover:text-white cursor-pointer flex-shrink-0">
+              {off.has(t.key) ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            </button>
             <ColorPick value={trackColor(overlay, t.key)} title="Color for this track" onCommit={(c) => put(t.key, c)} />
-            <span className="text-xs text-gray-200 truncate flex-1" title={t.name || "Unnamed"}>{t.name || <em className="text-gray-500">Unnamed {t.kind === "area" ? "area" : "track"}</em>}</span>
+            <span className="text-xs text-gray-200 leading-tight break-words min-w-0 flex-1" title={t.name || "Unnamed"}>{t.name || <em className="text-gray-500">Unnamed {t.kind === "area" ? "area" : "track"}</em>}</span>
             <button onClick={() => put(t.key, null)} disabled={!set[t.key]} className="px-1.5 py-0.5 text-[11px] rounded border border-gray-600 text-gray-300 disabled:opacity-30 cursor-pointer">Reset</button>
           </div>
         ))}
@@ -146,9 +171,21 @@ export default function OverlayPanel({ eventId, overlays, hidden, toggleHidden, 
     setBusy(false);
   };
 
-  const restyle = async (o, patch) => {
-    try { await db.eventOverlays.update(o.id, patch); await onChanged?.(); }
-    catch (e) { say(false, e?.response?.message || e?.message || "Could not save the style."); }
+  // Style saves run one at a time, each built from the latest saved copy of the overlay.
+  const latest = useRef(overlays);
+  latest.current = overlays;
+  const queue = useRef(Promise.resolve());
+  const restyle = (id, patch) => {
+    queue.current = queue.current.then(async () => {
+      try {
+        const o = latest.current.find((x) => x.id === id);
+        if (!o) return;
+        await db.eventOverlays.update(id, typeof patch === "function" ? patch(o) : patch);
+        await onChanged?.();
+        await new Promise((r) => setTimeout(r, 0));   // let the refreshed list render before the next save reads it
+      } catch (e) { say(false, e?.response?.message || e?.message || "Could not save the style."); }
+    });
+    return queue.current;
   };
 
   return (
@@ -177,7 +214,7 @@ export default function OverlayPanel({ eventId, overlays, hidden, toggleHidden, 
                 <button onClick={() => onFocus(o.id)} title="Zoom to overlay" className="text-gray-500 hover:text-white cursor-pointer"><Maximize2 className="w-3.5 h-3.5" /></button>
                 <button onClick={() => remove(o)} title="Delete overlay" className="text-gray-500 hover:text-red-400 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
               </div>
-              {styling === o.id && <StyleEditor overlay={o} save={(patch) => restyle(o, patch)} />}
+              {styling === o.id && <StyleEditor overlay={o} save={(patch) => restyle(o.id, patch)} />}
               <p className="text-[11px] text-gray-500 mt-1">{s.waypoints} waypoint{s.waypoints === 1 ? "" : "s"} · {s.lines} route/track{s.lines === 1 ? "" : "s"} · {s.areas} area{s.areas === 1 ? "" : "s"}</p>
             </div>
           );

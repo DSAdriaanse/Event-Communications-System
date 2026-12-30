@@ -52,6 +52,9 @@ export function trackColor(overlay, key) {
   return /^#[0-9a-f]{6}$/i.test(c || "") ? c : overlayStyle(overlay).track;
 }
 
+/** Keys of the tracks that are turned off for this overlay. */
+export const hiddenTrackSet = (overlay) => new Set(Array.isArray(overlay?.hidden_tracks) ? overlay.hidden_tracks : []);
+
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;     // what we are willing to read
 const MAX_GEOJSON_BYTES = 4 * 1024 * 1024;          // what we store (the server field allows 6 MB)
 const MAX_WAYPOINTS = 5000;
