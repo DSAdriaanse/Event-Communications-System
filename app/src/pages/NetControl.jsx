@@ -236,7 +236,7 @@ export default function NetControl() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 p-4 lg:p-6">
+    <div className="min-h-screen bg-gray-950 p-4 pb-8 lg:p-6">
 
       {/* Task completion note modal */}
       {pendingDoneTask && (

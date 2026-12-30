@@ -29,7 +29,8 @@ export default function BibList({ participants, stops = [], races = [], loading,
       </div>
       <div className="divide-y divide-gray-800/50 max-h-[50vh] overflow-y-auto">
         {participants.map(p => {
-          const mile = stops.find(x => x.id === p.current_stop_id)?.mile;
+          const stop = stops.find(x => x.id === p.current_stop_id);
+          const mile = stop?.station_id === p.current_location_station_id ? stop?.mile : undefined;   // not when the last entry did not fit the course
           return (
             <div
               key={p.id}

@@ -1,3 +1,4 @@
+import Copyright from "@/components/Copyright";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { useState, useEffect } from "react";
@@ -447,6 +448,8 @@ function LayoutInner({ children, currentPageName }) {
               </div>
             </div>
           ) : children}
+          {/* sits in the page's own bottom margin, so it adds no scrolling */}
+          <Copyright className="relative -mt-7" />
         </div>
       </main>
     </div>

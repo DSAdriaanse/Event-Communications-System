@@ -1,3 +1,4 @@
+import Copyright from "@/components/Copyright";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
 import { cleanRich } from "@/lib/safeHtml";
@@ -150,6 +151,7 @@ export default function BulletinView() {
         </div>
       </div>
 
+      <Copyright />
       <style>{`
         .bulletin-message-render p { margin: 0.5em 0; }
         .bulletin-message-render h1, .bulletin-message-render h2, .bulletin-message-render h3 { font-weight: bold; margin: 0.6em 0 0.3em; }

@@ -1,5 +1,6 @@
 // Stored text (names, callsigns, log entries, notes ...) is typed by many people, so it must never be treated
 // as HTML. The printable forms and map labels build HTML from strings; they get their data through here.
+import { withCopyright } from "@/lib/copyright";
 import DOMPurify from "dompurify";
 
 const MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -31,7 +32,7 @@ const NO_SCRIPTS = `<meta http-equiv="Content-Security-Policy" content="default-
 export function openPrint(html) {
   const win = window.open("", "_blank");
   if (!win) { alert("Popup blocked! Please allow popups for this site and try again."); return; }
-  win.document.write(html.replace(/<head>/i, `<head>${NO_SCRIPTS}`));
+  win.document.write(withCopyright(html).replace(/<head>/i, `<head>${NO_SCRIPTS}`));
   win.document.close();
   setTimeout(() => { try { win.focus(); win.print(); } catch { /* closed already */ } }, 400);
 }

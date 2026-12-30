@@ -1,3 +1,4 @@
+import Copyright from "@/components/Copyright";
 import { useState, useEffect, createContext, useContext } from "react";
 import { db } from "@/api/ecs";
 import { pb, ecsLogin, fetchPublicEvents } from "@/api/pb";
@@ -128,7 +129,8 @@ function LoginScreen({ events, onAuth, notice }) {
   const selectedEvent = events.find(e => e.id === selectedEventId);
 
   return (
-    <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4">
+    <div className="relative min-h-screen bg-gray-950 flex items-center justify-center p-4 pb-10">
+      <Copyright className="absolute bottom-0 inset-x-0" />
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <div className="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center mx-auto mb-4">

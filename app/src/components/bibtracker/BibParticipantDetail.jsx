@@ -153,7 +153,7 @@ export default function BibParticipantDetail({ participant, event, updates, stat
                   <p className="text-white font-semibold text-lg">{participant.runner_name}</p>
                   {participant.current_location_name && (
                     <p className="text-sm text-gray-400 mt-1">
-                      <MapPin className="inline w-3.5 h-3.5 mr-1.5 align-[-2px]" />{{ In: "In at", Out: "Left" }[participant.last_sighting_type] || "Last seen at"} <span className="text-gray-300 font-medium">{participant.current_location_name}</span>{visitText(participant.current_stop_id) && <span className="text-gray-500"> · {visitText(participant.current_stop_id)}</span>}
+                      <MapPin className="inline w-3.5 h-3.5 mr-1.5 align-[-2px]" />{{ In: "In at", Out: "Left" }[participant.last_sighting_type] || "Last seen at"} <span className="text-gray-300 font-medium">{participant.current_location_name}</span>{course.find(s => s.id === participant.current_stop_id)?.station_id === participant.current_location_station_id && visitText(participant.current_stop_id) && <span className="text-gray-500"> · {visitText(participant.current_stop_id)}</span>}
                     </p>
                   )}
                   {participant.last_update_date && (

@@ -1,3 +1,4 @@
+import Copyright from "@/components/Copyright";
 import { useEffect, useRef, useState } from "react";
 import { SIGNED_OUT } from "@/components/PinGate";
 import { db } from "@/api/ecs";
@@ -88,13 +89,13 @@ function BibEntryTab({ event, stations, participants, activeEventId, setParticip
       <div className="grid grid-cols-3 gap-2">
         {["1","2","3","4","5","6","7","8","9"].map(k => (
           <button key={k} onPointerDown={() => setBib(b => b.length < 6 ? b + k : b)}
-            className="h-14 rounded-xl text-xl font-bold bg-gray-800 text-white active:bg-gray-600 transition-all">{k}</button>
+            className="h-12 rounded-xl text-xl font-bold bg-gray-800 text-white active:bg-gray-600 transition-all">{k}</button>
         ))}
         <div />
         <button onPointerDown={() => setBib(b => b.length < 6 ? b + "0" : b)}
-          className="h-14 rounded-xl text-xl font-bold bg-gray-800 text-white active:bg-gray-600 transition-all">0</button>
+          className="h-12 rounded-xl text-xl font-bold bg-gray-800 text-white active:bg-gray-600 transition-all">0</button>
         <button onPointerDown={() => setBib(b => b.slice(0, -1))}
-          className="h-14 rounded-xl text-xl font-bold bg-gray-800 text-gray-300 active:bg-gray-700 transition-all">⌫</button>
+          className="h-12 rounded-xl text-xl font-bold bg-gray-800 text-gray-300 active:bg-gray-700 transition-all">⌫</button>
       </div>
 
       <div className={`grid gap-2 ${inOut ? "grid-cols-2" : ""}`}>
@@ -535,6 +536,7 @@ function MobileApp({ session, onLogout }) {
         {tabOk("requests") && tab === "requests" && <ViewRequestsTab activeEventId={session.eventId} />}
         {tabOk("lookup") && tab === "lookup" && <BibLookupTab participants={participants} activeEventId={session.eventId} />}
       </div>
+      <Copyright className="flex-none" />
     </div>
   );
 }
@@ -609,7 +611,8 @@ function MobileLogin({ onSession, notice }) {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4">
+    <div className="relative min-h-screen bg-gray-950 flex items-center justify-center p-4 pb-10">
+      <Copyright className="absolute bottom-0 inset-x-0" />
       <div className="w-full max-w-sm">
         <div className="text-center mb-6">
           <div className="w-12 h-12 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center mx-auto mb-3">
