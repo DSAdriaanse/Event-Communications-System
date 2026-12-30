@@ -9,6 +9,7 @@ import markerIcon from "leaflet/dist/images/marker-icon.png";
 import markerShadow from "leaflet/dist/images/marker-shadow.png";
 
 import { loadMapConfig, tileUrl, DEFAULT_MAP } from "@/lib/mapConfig";
+import { escapeHtml } from "@/lib/safeHtml";
 import OverlayLayers from "@/components/map/OverlayLayers";
 import OverlayPanel from "@/components/map/OverlayPanel";
 import { Radio, Users, Layers, Info, UserCircle, Download } from "lucide-react";
@@ -33,11 +34,11 @@ const makeIcon = (color, label, callsigns = [], assignStatus = "none", stationNa
     ? `<div style="position:absolute;top:-4px;left:-4px;width:15px;height:15px;border-radius:50%;background:#f97316;border:1.5px solid #111;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:white;">!</div>`
     : "";
   const callsignLine = callsigns.length > 0
-    ? `<div style="color:#67e8f9;font-size:13px;font-weight:bold;font-family:monospace;">${callsigns.join(", ")}</div>`
+    ? `<div style="color:#67e8f9;font-size:13px;font-weight:bold;font-family:monospace;">${escapeHtml(callsigns.join(", "))}</div>`
     : `<div style="color:#ef4444;font-size:13px;font-weight:bold;font-family:monospace;">UNASSIGNED</div>`;
   const callsignHtml = `<div style="position:absolute;top:30px;left:50%;transform:translateX(-50%);white-space:nowrap;background:rgba(0,0,0,0.85);padding:3px 8px;border-radius:4px;border:1px solid rgba(255,255,255,0.15);pointer-events:none;text-align:center;">
-    <div style="color:#ffffff;font-size:13px;font-weight:bold;font-family:sans-serif;">${stationName}</div>
-    <div style="color:${stationStatusColor};font-size:12px;font-family:sans-serif;">${stationStatus}</div>
+    <div style="color:#ffffff;font-size:13px;font-weight:bold;font-family:sans-serif;">${escapeHtml(stationName)}</div>
+    <div style="color:${stationStatusColor};font-size:12px;font-family:sans-serif;">${escapeHtml(stationStatus)}</div>
     ${callsignLine}
   </div>`;
   return L.divIcon({
@@ -102,8 +103,8 @@ const STATUS_DOT = { Active: "#22c55e", Standby: "#f59e0b", Closed: "#6b7280", R
 
 const makeOperatorIcon = (callsign, name) => {
   const label = `<div style="position:absolute;top:22px;left:50%;transform:translateX(-50%);white-space:nowrap;background:rgba(0,0,0,0.8);padding:2px 6px;border-radius:4px;border:1px solid rgba(139,92,246,0.4);pointer-events:none;text-align:center;">
-    <div style="color:#c4b5fd;font-size:11px;font-weight:bold;font-family:monospace;">${callsign}</div>
-    <div style="color:#9ca3af;font-size:10px;font-family:sans-serif;">${name ? name.split(" ")[0] : ""}</div>
+    <div style="color:#c4b5fd;font-size:11px;font-weight:bold;font-family:monospace;">${escapeHtml(callsign)}</div>
+    <div style="color:#9ca3af;font-size:10px;font-family:sans-serif;">${escapeHtml((name || "").split(" ")[0])}</div>
   </div>`;
   return L.divIcon({
     className: "",
@@ -207,8 +208,8 @@ export default function IncidentMap() {
 
   const downloadGPX = () => {
     const wpts = validStations.map(st => `  <wpt lat="${st.latitude}" lon="${st.longitude}">
-    <name>${st.station_id} - ${st.name}</name>
-    <desc>${st.type} | ${st.status}${st.address ? " | " + st.address : ""}</desc>
+    <name>${escapeHtml(`${st.station_id} - ${st.name}`)}</name>
+    <desc>${escapeHtml(`${st.type} | ${st.status}${st.address ? " | " + st.address : ""}`)}</desc>
     <sym>Flag, Blue</sym>
   </wpt>`).join("\n");
     const gpx = `<?xml version="1.0" encoding="UTF-8"?>

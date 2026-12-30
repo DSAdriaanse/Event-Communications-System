@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
+import { cleanRich } from "@/lib/safeHtml";
 import { useParams } from "react-router-dom";
 import { ArrowLeft, FileText, Loader2, Printer } from "lucide-react";
 import { formatEventTime, getTzAbbr } from "@/lib/eventTime";
@@ -119,7 +120,7 @@ export default function BulletinView() {
               <label className="text-xs text-gray-500 print:text-gray-500 mb-1 block">7. Message</label>
               <div
                 className="text-sm text-gray-200 print:text-black leading-relaxed prose prose-sm prose-invert max-w-none print:text-black border border-gray-800 print:border-gray-300 rounded-lg p-4 min-h-[120px] bulletin-message-render"
-                dangerouslySetInnerHTML={{ __html: bulletin.message || "<em>No message content</em>" }}
+                dangerouslySetInnerHTML={{ __html: cleanRich(bulletin.message) || "<em>No message content</em>" }}
               />
             </div>
 

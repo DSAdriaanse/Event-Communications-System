@@ -29,6 +29,21 @@ function plain(rec) {
   return o;
 }
 
+const HTML = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const RICH = ["discussion", "conops_comms"];   // written with the rich text editor: these are HTML on purpose
+
+/** Copy with every string escaped for an HTML template (reports and e-mails are built from strings). */
+function escapeDeep(v) {
+  if (typeof v === "string") return v.replace(/[&<>"']/g, (c) => HTML[c]);
+  if (Array.isArray(v)) return v.map(escapeDeep);
+  if (v && typeof v === "object") {
+    const o = {};
+    Object.keys(v).forEach((k) => { o[k] = RICH.indexOf(k) !== -1 ? v[k] : escapeDeep(v[k]); });
+    return o;
+  }
+  return v;
+}
+
 /** All records of a collection matching a filter, as plain objects. */
 function fetchAll(collection, filter, sort, limit, params) {
   const recs = $app.findRecordsByFilter(collection, filter || "", sort || "", limit || 0, 0, params || {});
@@ -326,29 +341,32 @@ function sendICSEmail(e) {
 
   if (formType === "BULLETIN") {
     if (recipients.length === 0) return e.json(200, empty);
-    const html = bulletinHtml(event, b, authLabel(e), tz);
+    const html = bulletinHtml(escapeDeep(event), Object.assign(escapeDeep(b), { message: b.message }), escapeDeep(authLabel(e)), tz);
     return e.json(200, sendToAll(recipients, `${incidentName}: [BULLETIN] ${b.subject || "General Message"}`, html));
   }
 
   const forms = require(`${__hooks}/lib/emailForms.js`);
   const issuedBy = `<div class="issued-by">\u{1F4E2} <strong>Issued by:</strong> ${SENDER_NAME} · ${tzlib.fmtFull(new Date(), tz)}</div>`;
-  const stations = byEvent("aide_stations", eventId);
-  const assignments = byEvent("assignments", eventId);
-  const frequencies = byEvent("frequencies", eventId);
+  const get = (col) => escapeDeep(byEvent(col, eventId));
+  const stations = get("aide_stations");
+  const assignments = get("assignments");
+  const frequencies = get("frequencies");
+  const safeOperators = escapeDeep(operators);
+  const safeEvent = escapeDeep(event);
   let subject; let html;
   if (formType === "ICS201") {
     subject = `${incidentName}: ICS 201 — Operational Briefing`;
     html = forms.buildICS201Html({
-      event, stations, assignments, operators, frequencies,
-      resourceRequests: byEvent("resource_requests", eventId),
-      participants: byEvent("participants", eventId), issuedBy,
+      event: safeEvent, stations, assignments, operators: safeOperators, frequencies,
+      resourceRequests: get("resource_requests"),
+      participants: get("participants"), issuedBy,
     });
   } else if (formType === "ICS204") {
     subject = `${incidentName}: ICS 204 — Assignment List`;
-    html = forms.buildICS204Html({ event, assignments, operators, issuedBy });
+    html = forms.buildICS204Html({ event: safeEvent, assignments, operators: safeOperators, issuedBy });
   } else if (formType === "ICS205A") {
     subject = `${incidentName}: ICS 205A — Communications List`;
-    html = forms.buildICS205AHtml({ event, frequencies, operators, stations, issuedBy });
+    html = forms.buildICS205AHtml({ event: safeEvent, frequencies, operators: safeOperators, stations, issuedBy });
   } else {
     return err(e, 400, "Unknown form_type");
   }
@@ -373,17 +391,17 @@ function generatePrintableReport(e) {
   if (!eventId || !reportType) return err(e, 400, "Missing required fields: eventId and reportType");
 
   let event;
-  try { event = plain($app.findRecordById("events", eventId)); } catch (_) { return err(e, 404, "Event not found"); }
+  try { event = escapeDeep(plain($app.findRecordById("events", eventId))); } catch (_) { return err(e, 404, "Event not found"); }
 
   const R = require(`${__hooks}/lib/reports.js`);
-  const allLogs = byEvent("event_logs", eventId, "-created_date", 500);
-  const stations = byEvent("aide_stations", eventId);
-  const assignments = byEvent("assignments", eventId);
-  const frequencies = byEvent("frequencies", eventId);
-  const operators = byEvent("operators", eventId);
-  const participants = byEvent("participants", eventId);
-  const bibUpdates = byEvent("participant_status_updates", eventId);
-  const resourceRequests = byEvent("resource_requests", eventId);
+  const allLogs = escapeDeep(byEvent("event_logs", eventId, "-created_date", 500));
+  const stations = escapeDeep(byEvent("aide_stations", eventId));
+  const assignments = escapeDeep(byEvent("assignments", eventId));
+  const frequencies = escapeDeep(byEvent("frequencies", eventId));
+  const operators = escapeDeep(byEvent("operators", eventId));
+  const participants = escapeDeep(byEvent("participants", eventId));
+  const bibUpdates = escapeDeep(byEvent("participant_status_updates", eventId));
+  const resourceRequests = escapeDeep(byEvent("resource_requests", eventId));
   const messages = allLogs.filter((m) => m.type === "communication");
 
   let html;

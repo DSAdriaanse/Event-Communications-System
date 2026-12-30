@@ -26,6 +26,16 @@ routerAdd("GET", "/api/ecs/public-events", (e) => {
 
 routerAdd("POST", "/api/ecs/login", (e) => require(`${__hooks}/lib/auth.js`).login(e));
 
+// The app itself runs only its own script files. Reports and PocketBase's admin UI (/_/) are left alone.
+routerUse((e) => {
+  const p = e.request.url.path;
+  if (p.indexOf("/api/") !== 0 && p.indexOf("/_") !== 0) {
+    e.response.header().set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'");
+    e.response.header().set("X-Content-Type-Options", "nosniff");
+  }
+  return e.next();
+});
+
 // ------------------------------------------------------------- server functions API
 // /api/functions/<name>. The report URL shape is stable: printed/emailed report links rely on it.
 const REQUIRE_AUTH = $apis.requireAuth("ecs_users");

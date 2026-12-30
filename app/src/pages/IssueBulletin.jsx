@@ -6,6 +6,7 @@ import { db, callFunction } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { Send, Download, ArrowLeft, FileText, CheckCircle } from "lucide-react";
 import { createPageUrl } from "@/utils";
+import { cleanRich, escapeDeep, escapeHtml, openPrint } from "@/lib/safeHtml";
 
 const PRIORITIES = ["Routine", "Welfare", "Priority", "Emergency"];
 
@@ -187,14 +188,11 @@ Sent to ${sent} operator(s) via email.`;
   const downloadPDF = () => {
     if (!result) return;
     const html = buildICS213PrintHtml({
-      bulletin: result.bulletin,
-      eventName: activeEvent?.name || '',
-      issuedBy: form.from_name || 'NCO',
+      bulletin: { ...escapeDeep(result.bulletin), message: cleanRich(result.bulletin.message) },
+      eventName: escapeHtml(activeEvent?.name),
+      issuedBy: escapeHtml(form.from_name || 'NCO'),
     });
-    const win = window.open('', '_blank');
-    win.document.write(html);
-    win.document.close();
-    win.print();
+    openPrint(html);
   };
 
   if (result) {
