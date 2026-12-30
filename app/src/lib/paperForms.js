@@ -10,16 +10,16 @@ const table = (heads, body) => `<table><thead><tr>${heads.map(([h, w]) => `<th s
 const pick = (...names) => `<td class="pick">${names.join(" &nbsp; ")}</td>`;
 const two = (html) => `<div class="two">${html}${html}</div>`;
 
-const REQUEST_HEADS = [["Code", "8%"], ["Type (water, food, medical, SAG ...)", "20%"], ["What do they need?", "32%"], ["Priority", "20%"], ["Time", "8%"], ["Notes", "12%"]];
-const requests = (n) => table(REQUEST_HEADS, rows(n, `${cells(3)}${pick("Routine", "Urgent")}${cells(2)}`));
+const REQUEST_HEADS = [["Type (water, food, medical, SAG ...)", "20%"], ["What do they need?", "36%"], ["Priority", "20%"], ["Time", "8%"], ["Notes", "16%"]];
+const requests = (n) => table(REQUEST_HEADS, rows(n, `${cells(2)}${pick("Routine", "Urgent")}${cells(2)}`));
 const bibs = (n, inOut) => two(table([["Entry", "44%"], ["Bib", "20%"], ["Time", "18%"], ["Comment", "18%"]], rows(n, `${pick(...(inOut ? ["In", "Out"] : ["Seen"]), "DNF", "DNS", "Fin")}${cells(3)}`)));
 const messages = (n) => table([["Message", "90%"], ["Time", "10%"]], rows(n, cells(2)));
 const EMERGENCY = "<b>Emergency? Use the radio now, do not fill this in first.</b>";
-const given = `<table class="top end"><tr><td><small>Given to net control at (time)</small></td><td><small>Received by (callsign)</small></td></tr></table>`;
+const given = `<table class="top end"><tr><td><small>Given to net control at (time)</small></td><td><small>Received by (callsign)</small></td><td class="code"><small>Confirmation code, read back by net control</small></td></tr></table>`;
 
 export const FORMS = [
   { id: "relay", name: "Station Relay Form", about: "Everything to read to net control when a station has no connection. Matches Bulk Entry. 10 requests, 20 bibs, 3 messages.",
-    body: ({ inOut }) => `<p class="how">${EMERGENCY} Circle the entry. Read from the top; net control enters it in this order.</p><h2>1. Requests</h2>${requests(10)}<h2>2. Bibs</h2>${bibs(10, inOut)}<h2>3. Messages</h2>${messages(3)}${given}` },
+    body: ({ inOut }) => `<p class="how">${EMERGENCY} Circle the entry. Read from the top; net control enters it in this order and reads back a confirmation code. Write that at the bottom: then this form is done.</p><h2>1. Requests</h2>${requests(10)}<h2>2. Bibs</h2>${bibs(10, inOut)}<h2>3. Messages</h2>${messages(3)}${given}` },
   { id: "bibs", name: "Bib Log", about: "Only bibs, for busy stations or as a backup next to the phone. 52 to a page.",
     body: ({ inOut }) => `<p class="how">${EMERGENCY} Write the time it happened. Circle the entry.</p>${bibs(26, inOut)}${given}` },
   { id: "requests", name: "Resource Requests", about: "Only requests. 25 to a page.",
@@ -67,6 +67,6 @@ export function paperForms({ event, stations, forms, copies = 1, inOut, frequenc
   header { display: flex; justify-content: space-between; align-items: baseline; gap: 8mm; } h1 { font-size: 14pt; margin: 0; white-space: nowrap; } h2 { font-size: 10pt; margin: 6px 0 2px; } p.how { margin: 4px 0 3px; font-size: 8pt; }
   .facts { margin: 3px 0 0; font-size: 7.5pt; line-height: 1.35; max-height: 10.5mm; overflow: hidden; } .facts span { margin-right: 10px; }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; } th, td { border: 1px solid #444; padding: 1px 4px; text-align: left; vertical-align: middle; } td { height: 7.3mm; } th { background: #e8e8e8; font-size: 7.5pt; }
-  .top { margin-top: 4px; } .top td { height: 10mm; vertical-align: top; overflow: hidden; } .top small { display: block; color: #555; font-size: 7pt; } .end { margin-top: 6px; } .copy { margin-top: 8px; text-align: center; font-size: 8pt; color: #888; } .pick { font-size: 8pt; white-space: nowrap; } .two { display: flex; gap: 4mm; }
+  .top { margin-top: 4px; } .top td { height: 10mm; vertical-align: top; overflow: hidden; } .top small { display: block; color: #555; font-size: 7pt; } .end { margin-top: 6px; } .end td.code { border: 2.5px solid #000; width: 40%; } .copy { margin-top: 8px; text-align: center; font-size: 8pt; color: #888; } .pick { font-size: 8pt; white-space: nowrap; } .two { display: flex; gap: 4mm; }
   @media print { body { margin: 0; } }</style></head><body>${pages.map((p, i) => (i < pages.length - 1 ? p.replace("</section>", () => `<div class="copy">${COPYRIGHT}</div></section>`) : p)).join("")}</body></html>`;
 }

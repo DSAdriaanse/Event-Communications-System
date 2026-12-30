@@ -1,7 +1,6 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { X } from "lucide-react";
-import { recordCheck } from "@/api/ecs";
-import { newId } from "@/lib/sightings";
+import { enterOther } from "@/lib/sightings";
 import { now } from "@/lib/clock";
 import { DEFAULTS, PINNED } from "@/lib/watch";
 import { fromEventLocalInput, getTzAbbr } from "@/lib/eventTime";
@@ -31,7 +30,6 @@ export default function CheckDialog({ row, eventId, tz, operators, onClose, onSa
   const [callsign, setCallsign] = useState(() => localStorage.getItem("ecs_nco_callsign") || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const id = useRef(newId());
 
   const list = [
     ...(pinned ? [{ id: "Resolved", hint: `Closes \u201c${p.check_status}\u201d.` }] : []),
@@ -45,14 +43,12 @@ export default function CheckDialog({ row, eventId, tz, operators, onClose, onSa
   const save = async () => {
     setBusy(true); setError("");
     localStorage.setItem("ecs_nco_callsign", callsign.trim());
-    try {
-      await recordCheck({
-        eventId, participantId: p.id, status, comment, callsign: callsign.trim(), clientId: id.current,
+    const r = await enterOther("check", eventId, {
+        participantId: p.id, bib: p.bib_number, status, comment,
         until: timed ? new Date(now().getTime() + minutes * 60000).toISOString() : undefined,
         mile: ends ? undefined : mile, at: !ends && mile && seenAt ? fromEventLocalInput(seenAt, tz) : now().toISOString(),
-      });
-      onSaved(status);
-    } catch (e) { setError(e.message); setBusy(false); }
+    }, callsign.trim());
+    if (r.refused) { setError(r.refused); setBusy(false); } else onSaved(status);
   };
 
   return (

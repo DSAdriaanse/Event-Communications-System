@@ -144,7 +144,7 @@ function importEventData(e) {
         records.forEach((src) => {
           const rec = new Record(col);
           Object.keys(src).forEach((k) => {
-            if (["id", "created_date", "updated_date", "created_by", "event_id", "file", "race_id", "current_stop_id", "stop_id", "stop_fixed", "client_id",
+            if (["id", "created_date", "updated_date", "created_by", "event_id", "file", "race_id", "current_stop_id", "stop_id", "stop_fixed", "client_id", "phone_id", "duplicate_of", "batch", "batch_at", "received_at", "device",
               "last_sighting_type", "odd_id", "odd_flag", "missed_gates", "pace_mph", "clock_mile", "clock_start", "in_since", "check_at", "check_by", "check_comment"].concat(name === "participants" ? ["check_status", "check_until"] : []).indexOf(k) !== -1) return;
             if (known.indexOf(k) === -1) return;
             if (src[k] === null || src[k] === undefined) return;

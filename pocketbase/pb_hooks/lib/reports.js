@@ -337,7 +337,7 @@ function buildResourceRequestsHtml({ event, resourceRequests }) {
     <div class="card-body">
       <div class="field-row">
         <div class="field"><span class="label">Incident Name</span><span class="value">${incidentName}</span></div>
-        <div class="field"><span class="label">Date/Time Opened</span><span class="value">${fmtTz(r.created_date, tz)}</span></div>
+        <div class="field"><span class="label">Date/Time Opened</span><span class="value">${fmtTz(r.made_at || r.created_date, tz)}</span></div>
         <div class="field"><span class="label">Requested By</span><span class="value">${r.requested_by || '—'}</span></div>
       </div>
       <div class="field-row">
@@ -646,12 +646,12 @@ function buildFullReportHtml({ event, messages, allLogs, stations, assignments, 
   }).join('');
 
   const resourceRows = resourceRequests.map(r => {
-    const opened = r.created_date ? new Date(r.created_date) : null;
+    const opened = r.created_date ? new Date(r.made_at || r.created_date) : null;
     const closed = r.updated_date && ['Fulfilled','Cancelled'].includes(r.status) ? new Date(r.updated_date) : null;
     const durationMs = opened && closed ? closed - opened : null;
     const durationStr = durationMs !== null ? (() => { const m = Math.floor(durationMs/60000); return m < 60 ? `${m}m` : `${Math.floor(m/60)}h ${m%60}m`; })() : '—';
     return `<tr>
-      <td style="white-space:nowrap">${opened ? fmtTz(r.created_date, tz) : '—'}</td>
+      <td style="white-space:nowrap">${opened ? fmtTz(r.made_at || r.created_date, tz) : '—'}</td>
       <td style="white-space:nowrap">${closed ? fmtTz(r.updated_date, tz) : '—'}</td>
       <td>${durationStr}</td><td>${r.station_name || '—'}</td><td>${r.type}</td><td>${r.item}</td>
       <td>${r.quantity ? r.quantity + (r.unit ? ' ' + r.unit : '') : '—'}</td>

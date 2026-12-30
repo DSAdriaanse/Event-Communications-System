@@ -11,6 +11,7 @@ const LEAVES = ["Out", "DNF", "Withdrawn"];
 const TYPES = ["Seen", "In", "Out", "DNS", "DNF", "Completed", "Comment", "Withdrawn"];
 const PINNED = ["Needs help", "Search started"];    // these stay until somebody closes them
 const iso = (ms) => (ms ? new Date(ms).toISOString() : "");
+const HEARD_MS = 30 * 60 * 1000;   // the same entry, heard on the radio and sent by the phone
 const FASTEST_MPH = 12;            // for a race without an expected pace
 const FASTEST_TIMES_BASELINE = 2.5;
 
@@ -231,54 +232,69 @@ function describe(app, p, u) {
 }
 
 /**
- * POST /api/ecs/sighting { eventId, bib, type, stationId?, at?, comment?, callsign?, clientId? }
+ * POST /api/ecs/sighting { eventId, bib, type, stationId?, at?, comment?, callsign?, clientId?, held? }
  * One call for "bib 42 is in": adds the bib if it is new, records the sighting, works out the rest.
  * The same clientId sent again returns the first result.
  */
 function sighting(e) {
   const b = e.requestInfo().body || {};
   const text = (k, max) => String(b[k] === undefined || b[k] === null ? "" : b[k]).trim().slice(0, max);
-  const eventId = text("eventId", 40), bib = text("bib", 100), type = text("type", 20), clientId = text("clientId", 64), stationId = text("stationId", 40);
+  const eventId = text("eventId", 40), stationId = text("stationId", 40), now = Date.now(), label = e.auth ? e.auth.getString("label") : "";
   access(e, eventId);
   if (!findOrNull($app, "events", eventId)) throw new NotFoundError("Event not found.");
-  if (!bib) throw new BadRequestError("Enter a bib number.");
-  if (TYPES.indexOf(type) < 0) throw new BadRequestError("Unknown entry type.");
-  const now = Date.now();
   const at = b.at ? Date.parse(b.at) : now;
   if (isNaN(at)) throw new BadRequestError("The time is not valid.");
   if (at > now + 5 * 60 * 1000) throw new BadRequestError("The time is in the future. Check the clock on this device.");
   const station = findOrNull($app, "aide_stations", stationId);
   if (stationId && (!station || station.getString("event_id") !== eventId)) throw new BadRequestError("Choose a station of this event.");
-  if ((type === "In" || type === "Out") && !station) throw new BadRequestError("Choose a station for in and out times.");
-
   let out;
-  $app.runInTransaction((tx) => {
-    if (clientId) {
-      const sent = tx.findRecordsByFilter("participant_status_updates", "event_id = {:e} && client_id = {:c}", "", 1, 0, { e: eventId, c: clientId })[0];
-      const who = sent && findOrNull(tx, "participants", sent.getString("participant_id"));
-      if (who) { out = { ...describe(tx, who, sent), repeated: true }; return; }
-    }
-    const label = e.auth.getString("label");
-    let p = tx.findRecordsByFilter("participants", "bib_key = {:k}", "", 1, 0, { k: bibKey(eventId, bib) })[0];
-    const isNew = !p;
-    if (isNew) {
-      p = new Record(tx.findCollectionByNameOrId("participants"));
-      p.set("event_id", eventId); p.set("bib_number", bib); p.set("runner_name", "Unknown"); p.set("created_by", label);
-      const races = tx.findRecordsByFilter("races", "event_id = {:e}", "", 2, 0, { e: eventId });
-      if (races.length === 1) p.set("race_id", races[0].id);
-      tx.save(p);
-    }
-    const u = new Record(tx.findCollectionByNameOrId("participant_status_updates"));
+  $app.runInTransaction((tx) => { out = record(tx, { eventId, bib: text("bib", 100), type: text("type", 20), station, at, now, comment: text("comment", 2000), by: text("callsign", 40) || label, label, clientId: text("clientId", 64), form: "", held: Number(b.held) || 0 }, e); });
+  return e.json(200, out);
+}
+
+/** Record one sighting. c: { eventId, bib, type, station (record or null), at, now, comment, by, label, clientId, form: confirmation code when it came by radio,
+ * held: how long it waited on the device (ms). A time typed in later by hand is not that }. */
+function record(tx, c, e) {
+  const { eventId, type, station, at, clientId, label, form } = c, bib = String(c.bib || "").trim().slice(0, 100), comment = String(c.comment || "").trim().slice(0, 2000);
+  if (!bib) throw new BadRequestError("Enter a bib number.");
+  if (TYPES.indexOf(type) < 0) throw new BadRequestError("Unknown entry type.");
+  if ((type === "In" || type === "Out") && !station) throw new BadRequestError("Choose a station for in and out times.");
+  if (clientId) {
+    const sent = tx.findRecordsByFilter("participant_status_updates", "event_id = {:e} && client_id = {:c}", "", 1, 0, { e: eventId, c: clientId })[0];
+    const who = sent && findOrNull(tx, "participants", sent.getString("participant_id"));
+    if (who) return { ...describe(tx, who, sent), repeated: true };
+  }
+  let p = tx.findRecordsByFilter("participants", "bib_key = {:k}", "", 1, 0, { k: bibKey(eventId, bib) })[0];
+  const isNew = !p;
+  if (isNew) {
+    p = new Record(tx.findCollectionByNameOrId("participants"));
+    p.set("event_id", eventId); p.set("bib_number", bib); p.set("runner_name", "Unknown"); p.set("created_by", label);
+    const races = tx.findRecordsByFilter("races", "event_id = {:e}", "", 2, 0, { e: eventId });
+    if (races.length === 1) p.set("race_id", races[0].id);
+    tx.save(p);
+  }
+  const entries = require(`${__hooks}/lib/entries.js`), place = station ? station.getString("name") : "";
+  // Net control heard this one on the radio before the phone could send it: one entry, with the phone's time.
+  const heard = !isNew && !form && c.held > entries.LATE_MS && tx.findRecordsByFilter("participant_status_updates", "participant_id = {:p} && update_type = {:t} && aide_station_id = {:s} && via = 'radio'", "", 0, 0, { p: p.id, t: type, s: station ? station.id : "" })
+    .filter((r) => Math.abs(when(r) - at) <= HEARD_MS).sort((x, y) => Math.abs(when(x) - at) - Math.abs(when(y) - at))[0];
+  let u = heard;
+  if (heard) {
+    const before = heard.getString("timestamp"), old = heard.getString("comment"), stamp = new Date(at).toISOString();
+    heard.set("timestamp", stamp); heard.set("via", "both"); heard.set("client_id", clientId);
+    if (comment && old.indexOf(comment) < 0) heard.set("comment", [old, comment].filter(Boolean).join("; "));
+    tx.save(heard);
+    if (before !== stamp) require(`${__hooks}/lib/changes.js`).write({ app: tx, auth: e.auth, requestInfo: () => e.requestInfo() }, heard, "update", { timestamp: before }, { timestamp: stamp });
+  } else {
+    u = new Record(tx.findCollectionByNameOrId("participant_status_updates"));
     const values = {
-      event_id: eventId, participant_id: p.id, bib_number: p.getString("bib_number"), update_type: type,
-      aide_station_id: station ? station.id : "", aide_station_name: station ? station.getString("name") : "",
-      timestamp: new Date(at).toISOString(), comment: text("comment", 2000), recorded_by: text("callsign", 40) || label, created_by: label, client_id: clientId,
+      event_id: eventId, participant_id: p.id, bib_number: p.getString("bib_number"), update_type: type, aide_station_id: station ? station.id : "", aide_station_name: place,
+      timestamp: new Date(at).toISOString(), comment, recorded_by: c.by, created_by: label, client_id: clientId, via: form ? "radio" : "", form_code: form,
     };
     Object.keys(values).forEach((k) => u.set(k, values[k]));
     tx.save(u);                                                // the record hook works out the rest
-    out = { ...describe(tx, tx.findRecordById("participants", p.id), tx.findRecordById("participant_status_updates", u.id)), isNew };
-  });
-  return e.json(200, out);
+  }
+  if (!form) entries.catchUp(tx, eventId, place, "bibs", at, label, c.held);
+  return { ...describe(tx, tx.findRecordById("participants", p.id), tx.findRecordById("participant_status_updates", u.id)), isNew, ...(heard ? { joined: true } : {}) };
 }
 
 /**
@@ -334,8 +350,8 @@ function check(e) {
   let until = "";
   if (status === "Seems OK" || status === "Resting") {
     const race = findOrNull($app, "races", p.getString("race_id"));
-    const t = b.until ? Date.parse(b.until) : status === "Seems OK" ? now + ((race && race.getInt("check_min")) || 60) * 60 * 1000 : NaN;
-    if (isNaN(t) || t <= now || t > now + 24 * HOUR) throw new BadRequestError("Choose until when, at most 24 hours from now.");
+    const t = b.until ? Date.parse(b.until) : status === "Seems OK" ? at + ((race && race.getInt("check_min")) || 60) * 60 * 1000 : NaN;
+    if (isNaN(t) || t <= at || t > now + 24 * HOUR) throw new BadRequestError("Choose until when, at most 24 hours from now.");
     until = new Date(t).toISOString();
   }
   let repeated = false;
@@ -354,6 +370,8 @@ function check(e) {
     const name = p.getString("runner_name");
     const log = new Record(tx.findCollectionByNameOrId("event_logs"));
     log.set("event_id", eventId); log.set("type", "system_event"); log.set("from_callsign", who); log.set("created_by", label);
+    const made = Date.parse(b.made) || 0;                    // saved on the device before it could be sent
+    if (made && made <= now && now - made > require(`${__hooks}/lib/entries.js`).LATE_MS) { log.set("created_date", new Date(made).toISOString()); log.set("received_at", new Date(now).toISOString()); }
     log.set("priority", PINNED.indexOf(status) >= 0 ? "Priority" : "Routine"); log.set("message_type", "General");
     log.set("content", `[Bib check] Bib ${p.getString("bib_number")}${name && name !== "Unknown" ? ` (${name})` : ""}: ${status}${until ? ` until ${fmt(until, tz)}` : ""}${mile && !ends ? `, seen near mile ${mile} at ${fmt(new Date(at).toISOString(), tz)}` : ""}${comment ? `. ${comment}` : ""}`);
     tx.save(log);
@@ -387,4 +405,4 @@ function mergeBib(e) {
   return e.json(200, { merged });
 }
 
-module.exports = { matchVisits, progress, recompute, recomputeRace, recomputeEvent, check, acceptSighting, checkBib, sightingSaved, sighting, mergeBib };
+module.exports = { access, matchVisits, progress, recompute, recomputeRace, recomputeEvent, check, acceptSighting, checkBib, sightingSaved, sighting, record, mergeBib };

@@ -303,7 +303,7 @@ function exportOpenResourceRequests(resourceRequests, event) {
     <div class="card-body">
       <div class="field-row">
         <div class="field"><span class="label">1. Incident Name</span><span class="value">${incidentName}</span></div>
-        <div class="field"><span class="label">2. Date/Time Opened</span><span class="value">${formatEventDateTime(r.created_date, event?.timezone)}</span></div>
+        <div class="field"><span class="label">2. Date/Time Opened</span><span class="value">${formatEventDateTime(r.made_at || r.created_date, event?.timezone)}</span></div>
         <div class="field"><span class="label">3. Requested By</span><span class="value">${r.requested_by || "—"}</span></div>
       </div>
       <div class="field-row">
@@ -595,14 +595,14 @@ export default function EventReport() {
     const reqPriorityColor = { Emergency: "#ef4444", Urgent: "#f59e0b", Routine: "#6b7280" };
     const reqStatusColor = { Pending: "#f59e0b", Approved: "#3b82f6", "En Route": "#8b5cf6", Fulfilled: "#22c55e", Cancelled: "#6b7280" };
     const resourceRows = resourceRequests.map(r => {
-      const opened = r.created_date ? new Date(r.created_date) : null;
+      const opened = r.created_date ? new Date(r.made_at || r.created_date) : null;
       const closed = r.updated_date && (r.status === "Fulfilled" || r.status === "Cancelled") ? new Date(r.updated_date) : null;
       const durationMs = opened && closed ? closed - opened : null;
       const durationStr = durationMs !== null
         ? (() => { const m = Math.floor(durationMs / 60000); return m < 60 ? `${m}m` : `${Math.floor(m/60)}h ${m%60}m`; })()
         : "—";
       return `<tr>
-        <td style="white-space:nowrap">${formatEventDateTime(r.created_date, activeEvent.timezone)}</td>
+        <td style="white-space:nowrap">${formatEventDateTime(r.made_at || r.created_date, activeEvent.timezone)}</td>
         <td style="white-space:nowrap">${closed ? formatEventDateTime(r.updated_date, activeEvent.timezone) : "—"}</td>
         <td>${durationStr}</td>
         <td>${r.station_name || "—"}</td>

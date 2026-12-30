@@ -23,7 +23,11 @@ const COLLECTIONS = {
   raceStops: 'race_stops',
   ncoTasks: 'nco_tasks',
   changes: 'changes',
+  relayForms: 'relay_forms',
 };
+
+// the order from the Positions and Frequencies pages, wherever a page does not ask for another one
+const SORT = { aide_stations: 'sort_order,station_id', frequencies: 'sort_order,name', operators: 'callsign' };
 
 const PB_DATE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const SERVER_FIELDS = ['collectionId', 'collectionName', 'expand'];
@@ -62,12 +66,26 @@ function buildFilter(query) {
   return pb.filter(parts.join(' && '), params);
 }
 
+/**
+ * A change to what others also change does not wait for a connection: it is refused, and said so on every page (LiveStatus.jsx).
+ * quiet: the caller says so itself. A dead link can hang for minutes, so give up after a while.
+ */
+async function online(send, quiet) {
+  try { return await send({ signal: AbortSignal.timeout(20000) }); }
+  catch (err) {
+    if (err?.status) throw err;
+    const e = Object.assign(new Error('No connection to the server.'), { status: 0 });
+    if (!quiet) window.dispatchEvent(new CustomEvent('ecs-not-saved'));
+    throw e;
+  }
+}
+
 function entity(name) {
   const col = COLLECTIONS[name];
   const c = () => pb.collection(col);
 
   const fetchList = async (filter, sort, limit) => {
-    const opts = { sort: sort || undefined, filter: filter || undefined };
+    const opts = { sort: sort || SORT[col], filter: filter || undefined };
     if (limit) {
       const r = await c().getList(1, Number(limit), { ...opts, skipTotal: true });
       return r.items.map(norm);
@@ -81,9 +99,9 @@ function entity(name) {
     /** Number of matching records, without downloading them. */
     count: async (query) => (await c().getList(1, 1, { filter: buildFilter(query), fields: 'id' })).totalItems,
     get: async (id) => norm(await c().getOne(id)),
-    create: async (data) => norm(await c().create(cleanBody(data, true, col))),
-    update: async (id, data) => norm(await c().update(id, cleanBody(data, false, col))),
-    delete: async (id) => { await c().delete(id); return { success: true }; },
+    create: async (data) => norm(await online((o) => c().create(cleanBody(data, true, col), o))),
+    update: async (id, data, { quiet } = {}) => norm(await online((o) => c().update(id, cleanBody(data, false, col), o), quiet)),
+    delete: async (id) => { await online((o) => c().delete(id, o)); return { success: true }; },
     bulkCreate: async (rows) => Promise.all((rows || []).map((r) => c().create(cleanBody(r, true, col)).then(norm))),
     /**
      * Realtime: returns an unsubscribe function synchronously. callback({type, id, data}).
@@ -172,7 +190,7 @@ async function post(path, body, failed) {
     });
   } catch { throw new Error('No connection to the server.'); }
   const out = await res.json().catch(() => null);
-  if (!res.ok) throw Object.assign(new Error(out?.message || `${failed} (${res.status})`), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(out?.message || `${failed} (${res.status})`), { status: res.status, row: out?.row });
   // a login page of a hotspot answers "200 OK" too: that is no connection
   if (!out) throw new Error('No connection to the server.');
   return out;
@@ -186,6 +204,25 @@ export const recordSighting = (entry) => post('/api/ecs/sighting', entry, 'Could
 
 /** What net control found out about a bib: { eventId, participantId, status, comment, until, mile, at, callsign, clientId }. */
 export const recordCheck = (entry) => post('/api/ecs/check', entry, 'Could not save the check');
+
+/** A request, log message, note or finished NCO task that may have waited on this device: see lib/outbox.js and pb_hooks/lib/entries.js. */
+export const recordEntry = (entry) => post('/api/ecs/entry', entry, 'Could not save the entry');
+
+/** One list that was read over the radio, saved as a whole. Resolves to { code, summary } or { received }: that sheet was entered before. */
+export const saveRelayForm = (form) => post('/api/ecs/relay-form', form, 'Could not save the form');
+
+/** Whether a request marked as a possible double is the same as the other one. */
+export const reconcileRequest = (id, same) => post('/api/ecs/reconcile', { id, same }, 'Could not save it');
+
+/** { prefix } for the sheet codes of this device at a station: { eventId, stationId, device }. */
+export const fetchPrefix = (who) => post('/api/ecs/relay-prefix', who, 'Could not get a code');
+
+/** { stations: { id: time the server last got a bib entry from there }, catchingUp: [text] } */
+export async function stationReports(eventId) {
+  const res = await fetch(`/api/ecs/station-reports?eventId=${encodeURIComponent(eventId)}`, { headers: { authorization: pb.authStore.token } });
+  if (!res.ok) throw new Error(`Could not load the stations (${res.status})`);
+  return res.json();
+}
 
 /** A questioned entry is right after all. Resolves to the entry with its visit. */
 export const acceptSighting = (eventId, id) => post('/api/ecs/accept-sighting', { eventId, id }, 'Could not accept the entry');

@@ -16,7 +16,7 @@ export const FLAG_TEXT = {
 
 /** A bib as it will be once the entries waiting on this phone have been sent, so In and Out alternate without a connection too. */
 export function withWaiting(participant, bib, entries, eventId) {
-  const last = entries.filter((e) => e.eventId === eventId && !e.refused && e.bib.toUpperCase() === bib.trim().toUpperCase() && ["In", "Out", "Seen"].includes(e.type)).pop();
+  const last = entries.filter((e) => !e.kind && e.eventId === eventId && !e.refused && e.bib.toUpperCase() === bib.trim().toUpperCase() && ["In", "Out", "Seen"].includes(e.type)).pop();
   return last ? { ...participant, last_sighting_type: last.type, current_location_station_id: last.stationId } : participant;
 }
 
@@ -28,6 +28,13 @@ export function usualType(event, participant, stationId) {
 
 // crypto.randomUUID needs HTTPS; this does not
 export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+/** Something else that happened: kind "request" | "log" | "check" | "task". Resolves like enter(); { failed } when this device cannot store it. */
+export async function enterOther(kind, eventId, data, callsign = "") {
+  const clientId = newId();
+  try { const r = await enter({ clientId, kind, eventId, callsign, at: now().toISOString(), data }); if (r.refused) discard(clientId); return r; }
+  catch { return { failed: true, refused: "This device cannot store it. Write it down." }; }
+}
 
 /**
  * { submit, busy, result, error, undo, accept }. submit resolves to true when the entry is safe: on the server, or on this phone

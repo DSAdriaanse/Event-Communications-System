@@ -42,20 +42,34 @@ function write(e, rec, action, before, after) {
   e.app.save(c);
 }
 
+/** Whoever changes the status of a request has seen it. */
+function seen(e) {
+  const r = e.record;
+  if (r.getBool("acknowledged") || r.getString("status") === r.original().getString("status")) return;
+  r.set("acknowledged", true); r.set("acknowledged_by", callsign(e));
+}
+
 /** A new resource request goes in the event log, whichever page it came from. */
 function logRequest(e) {
   e.next();
   if (e.hasSuperuserAuth()) return;
-  const r = e.record, parts = [`[Resource Request] NEW: ${r.getString("type")} \u2014 ${r.getString("item")}`];
+  logNewRequest(e.app, e.auth ? e.auth.getString("label") : "", e.record);
+}
+
+function logNewRequest(app, label, r, extra) {
+  const parts = [`[Resource Request] NEW: ${r.getString("type")} \u2014 ${r.getString("item")}`];
   if (r.getFloat("quantity")) parts.push(`Qty: ${r.getFloat("quantity")} ${r.getString("unit")}`.trim());
   if (r.getString("station_name")) parts.push(`Station: ${r.getString("station_name")}`);
   if (r.getString("requested_by")) parts.push(`Requested by: ${r.getString("requested_by")}`);
   if (r.getString("made_at")) {
-    const ev = e.app.findRecordById("events", r.getString("event_id"));
+    const ev = app.findRecordById("events", r.getString("event_id"));
     parts.push(`Made: ${require(`${__hooks}/lib/tz.js`).fmtTz(r.getString("made_at"), ev.getString("timezone") || "America/Phoenix")}`);
   }
   if (r.getString("notes")) parts.push(`Notes: ${r.getString("notes")}`);
-  const log = new Record(e.app.findCollectionByNameOrId("event_logs"));
+  if (r.getString("relay_code")) parts.push(`Sheet: ${r.getString("relay_code")}`);
+  if (r.getString("form_code")) parts.push(`Form: ${r.getString("form_code")}`);
+  if (extra) parts.push(extra);
+  const log = new Record(app.findCollectionByNameOrId("event_logs"));
   log.set("event_id", r.getString("event_id"));
   log.set("type", "system_event");
   log.set("message_type", "Resource Request");
@@ -63,8 +77,8 @@ function logRequest(e) {
   log.set("content", parts.join(" | "));
   log.set("from_callsign", r.getString("requested_by"));
   log.set("from_station", r.getString("station_name"));
-  log.set("created_by", e.auth ? e.auth.getString("label") : "");
-  e.app.save(log);
+  log.set("created_by", label);
+  app.save(log);
 }
 
 /** The briefing and the ConOps text: a save that did not start from the stored text is refused. */
@@ -77,4 +91,4 @@ function checkText(e) {
   e.next();
 }
 
-module.exports = { keep, logRequest, checkText };
+module.exports = { keep, seen, write, plain, logRequest, logNewRequest, checkText };

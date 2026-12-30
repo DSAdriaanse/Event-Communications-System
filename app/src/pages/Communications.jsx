@@ -1,4 +1,6 @@
 import { useList } from "@/lib/site";
+import { enterOther } from "@/lib/sightings";
+import Outbox from "@/components/bibtracker/Outbox";
 import ChangesDialog from "@/components/communications/ChangesDialog";
 import { History } from "lucide-react";
 import { useAuth } from "@/components/PinGate";
@@ -41,6 +43,7 @@ export default function Communications() {
   const [form, setForm] = useState({ from_callsign: "", from_station: "", to_station: "ALL NET", priority: "Routine", message_type: "General", content: "" });
   const [noteContent, setNoteContent] = useState("");
   const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState("");
   const [loading, setLoading] = useState(true);
   const [editingEntry, setEditingEntry] = useState(null);
   const bottomRef = useRef(null);
@@ -49,12 +52,14 @@ export default function Communications() {
 
   const load = async () => {
     if (!activeEventId) { setLoading(false); return; }
-    const [logs, sts, ops, bltns] = await Promise.all([
+    let got;
+    try { got = await Promise.all([
       db.eventLogs.filter({ event_id: activeEventId }, "-created_date", 500),
       db.aideStations.filter({ event_id: activeEventId }),
       db.operators.filter({ event_id: activeEventId }),
       db.bulletins.filter({ event_id: activeEventId }, "-created_date"),
-    ]);
+    ]); } catch { setLoading(false); return; }     // no connection: keep what is there
+    const [logs, sts, ops, bltns] = got;
     setEntries([...logs].reverse());
     setCapped(logs.length === 500);
     setStations(sts);
@@ -84,7 +89,7 @@ export default function Communications() {
         load();
       } else if (event.type === "create") {
         if (!activeEventId || event.data.event_id === activeEventId)
-          setEntries(prev => prev.some(e => e.id === event.id) ? prev : [...prev, event.data]);
+          setEntries(prev => prev.some(e => e.id === event.id) ? prev : [...prev, event.data].sort((a, b) => (a.created_date < b.created_date ? -1 : 1)));
       } else if (event.type === "update") {
         setEntries(prev => prev.map(e => e.id === event.id ? event.data : e));
       } else if (event.type === "delete") {
@@ -96,26 +101,19 @@ export default function Communications() {
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [entries]);
 
-  const sendCommunication = async () => {
+  // a message is safe once it is on this device, so the field is free for the next one
+  const send = async (data, done) => {
+    if (sending) return;
+    setSending(true); setFailed("");
+    const r = await enterOther("log", activeEventId, data);
+    if (r.refused) setFailed(`Not saved. ${r.refused}`); else done();
+    setSending(false);
+  };
+  const sendCommunication = () => {
     if (!form.content.trim() || !(form.from_callsign.trim() || form.from_station.trim())) return;
-    setSending(true);
-    await db.eventLogs.create({ ...form, type: "communication", event_id: activeEventId });
-    setForm(f => ({ ...f, content: "" }));
-    setSending(false);
+    send({ ...form, type: "communication" }, () => setForm(f => ({ ...f, content: "" })));
   };
-
-  const sendNote = async () => {
-    if (!noteContent.trim()) return;
-    setSending(true);
-    await db.eventLogs.create({
-      event_id: activeEventId,
-      type: "note",
-      content: noteContent.trim(),
-      priority: "Routine",
-    });
-    setNoteContent("");
-    setSending(false);
-  };
+  const sendNote = () => { if (noteContent.trim()) send({ type: "note", content: noteContent.trim(), priority: "Routine" }, () => setNoteContent("")); };
 
   const ack = async (entry) => {
     await db.eventLogs.update(entry.id, { acknowledged: true, acknowledged_by: form.from_callsign || form.from_station || "NCO" });
@@ -131,6 +129,8 @@ export default function Communications() {
     setEntries(prev => prev.filter(e => e.id !== id));
   };
 
+  // late: it waited on a device without a connection
+  const when = (x) => <>{formatEventTime(x.created_date, tz)}{x.received_at && <span className="block text-right text-amber-400">received {formatEventTime(x.received_at, tz, false)}</span>}</>;
   const { isAdmin } = useAuth();
   const [showChanges, setShowChanges] = useState(false);
 
@@ -211,7 +211,7 @@ export default function Communications() {
                       <button onClick={() => setEditingEntry(entry)} className="text-gray-600 hover:text-yellow-400 transition-colors p-0.5" title="Edit note">
                         <Pencil className="w-3 h-3" />
                       </button>
-                      <span className="text-xs text-gray-600">{formatEventTime(entry.created_date, tz)}</span>
+                      <span className="text-xs text-gray-600">{when(entry)}</span>
                     </div>
                   </div>
                   <p className="text-gray-200 text-sm mt-2 leading-relaxed whitespace-pre-line">{entry.content}</p>
@@ -228,7 +228,7 @@ export default function Communications() {
                       <span className="text-xs font-semibold text-emerald-400">TASK COMPLETED</span>
                       <span className="text-sm text-white font-medium">{entry.task_label}</span>
                     </div>
-                    <span className="text-xs text-gray-600 flex-shrink-0">{formatEventTime(entry.created_date, tz)}</span>
+                    <span className="text-xs text-gray-600 flex-shrink-0">{when(entry)}</span>
                   </div>
                   {entry.content && entry.content !== entry.task_label && (
                     <p className="text-gray-400 text-xs mt-1 ml-6 whitespace-pre-line">{entry.content}</p>
@@ -253,7 +253,7 @@ export default function Communications() {
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
                       {linkedBulletin && <span className="text-xs text-violet-400 hover:underline whitespace-nowrap">View →</span>}
-                      <span className="text-xs text-gray-600">{formatEventTime(entry.created_date, tz)}</span>
+                      <span className="text-xs text-gray-600">{when(entry)}</span>
                     </div>
                   </div>
                 </div>
@@ -282,7 +282,7 @@ export default function Communications() {
                     <button onClick={() => setEditingEntry(entry)} className="text-gray-600 hover:text-cyan-400 transition-colors p-0.5" title="Edit entry">
                       <Pencil className="w-3 h-3" />
                     </button>
-                    <span className="text-xs text-gray-600">{formatEventTime(entry.created_date, tz)}</span>
+                    <span className="text-xs text-gray-600">{when(entry)}</span>
                   </div>
                 </div>
                 <p className="text-gray-200 text-sm mt-2 leading-relaxed whitespace-pre-line">{entry.content}</p>
@@ -306,6 +306,8 @@ export default function Communications() {
       {/* Compose panel */}
       <div className="flex-none bg-gray-900 border-t border-gray-800 px-4 py-2.5 sm:px-6 sm:py-4">
         <div className="max-w-4xl mx-auto space-y-2 sm:space-y-3">
+          <Outbox event={activeEvent} sheet={!!localStorage.getItem("ecs_station_name")} stations={stations} />
+          {failed && <p role="alert" className="text-sm text-red-400">{failed}</p>}
           {/* Mode toggle */}
           <div className="flex items-center gap-2">
             <span className="self-center mr-2 text-xs text-gray-500">New entry</span>

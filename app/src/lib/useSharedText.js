@@ -30,7 +30,7 @@ export function useSharedText(field) {
     const sent = c.value;
     c.busy = true; setStatus("saving");
     try {
-      await db.events.update(eventId, { [field]: sent, [`base_${field}`]: c.base });
+      await db.events.update(eventId, { [field]: sent, [`base_${field}`]: c.base }, { quiet: true });
       if (c.id === eventId) { c.base = sent; c.dirty = c.value !== sent; setStatus(c.dirty ? "" : "saved"); }
     } catch (e) {
       if (c.id === eventId) {
@@ -56,7 +56,7 @@ export function useSharedText(field) {
   useEffect(() => () => {
     const c = s.current;
     clearTimeout(c.timer);
-    if (c.id === id && id && c.dirty && c.theirs === null) db.events.update(id, { [field]: c.value, [`base_${field}`]: c.base }).catch(() => {});
+    if (c.id === id && id && c.dirty && c.theirs === null) db.events.update(id, { [field]: c.value, [`base_${field}`]: c.base }, { quiet: true }).catch(() => {});
   }, [id, field]);
 
   const edit = (html) => {

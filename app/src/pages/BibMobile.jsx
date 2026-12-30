@@ -110,7 +110,7 @@ export default function BibMobile() {
         </div>
       </div>
 
-      <div className="mx-4 mb-3 empty:hidden"><Outbox tz={activeEvent?.timezone} /></div>
+      <div className="mx-4 mb-3 empty:hidden"><Outbox event={activeEvent} stations={stations} sheet /></div>
       <div className="mx-4 mb-3 empty:hidden"><SightingResult entry={entry} tz={activeEvent?.timezone} onUndone={reload} /></div>
       {inOut && !stationId && <p className="mx-4 mb-3 text-center text-sm text-amber-400">Choose a station to log in and out times.</p>}
 
