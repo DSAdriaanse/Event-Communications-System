@@ -134,7 +134,7 @@ export default function Communications() {
   const [showChanges, setShowChanges] = useState(false);
 
   const filtered = entries.filter(e => {
-    const typeMatch = filterType === "all" || e.type === filterType;
+    const typeMatch = filterType === "all" || (filterType === "radio") === (e.type === "communication");
     const stationMatch = filterStation === "All" || e.from_station === filterStation || e.to_station === filterStation || e.to_station === "ALL NET";
     return typeMatch && stationMatch;
   });
@@ -165,7 +165,7 @@ export default function Communications() {
           {isAdmin && <button onClick={() => setShowChanges(true)} title="Entries that were edited or deleted" className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-xs font-semibold"><History className="w-3.5 h-3.5" /> Changes</button>}
           {/* Type filter */}
           <div className="flex items-center gap-1 bg-gray-800 rounded-lg p-1">
-            {[["all", "All"], ["communication", "Radio"], ["note", "Notes"], ["task_completion", "Tasks"]].map(([val, label]) => (
+            {[["radio", "Radio Messages"], ["system", "System Messages"], ["all", "All"]].map(([val, label]) => (
               <button key={val} onClick={() => setFilterType(val)}
                 className={`px-2.5 py-1 rounded text-xs font-medium transition-all ${filterType === val ? "bg-cyan-500 text-gray-950" : "text-gray-400 hover:text-white"}`}>
                 {label}
@@ -305,6 +305,7 @@ export default function Communications() {
         <div className="max-w-4xl mx-auto space-y-2 sm:space-y-3">
           {/* Mode toggle */}
           <div className="flex items-center gap-2">
+            <span className="self-center mr-2 text-xs text-gray-500">New entry</span>
             <div className="flex items-center gap-1 bg-gray-800 rounded-lg p-1">
               <button onClick={() => setComposeMode("communication")}
                 className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium transition-all ${composeMode === "communication" ? "bg-cyan-500 text-gray-950" : "text-gray-400 hover:text-white"}`}>
