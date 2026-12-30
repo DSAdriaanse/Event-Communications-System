@@ -97,7 +97,7 @@ cronAdd("ecs_orphan_cleanup", "30 3 * * *", () => {
 const ECS_COLLECTIONS = [
   "events", "aide_stations", "frequencies", "operators", "assignments", "event_logs",
   "resource_requests", "participants", "participant_status_updates", "event_documents",
-  "bulletins", "app_config", "event_overlays",
+  "bulletins", "app_config", "event_overlays", "races", "race_stops",
 ];
 
 // Browser requests can never forge audit fields.
@@ -152,6 +152,11 @@ onRecordUpdate((e) => {
 // Map overlays (GPX/KML converted to GeoJSON by the browser): refuse anything the map could not draw.
 onRecordCreateRequest((e) => { require(`${__hooks}/lib/overlays_check.js`).check(e.record); e.next(); }, "event_overlays");
 onRecordUpdateRequest((e) => { require(`${__hooks}/lib/overlays_check.js`).check(e.record); e.next(); }, "event_overlays");
+
+// ------------------------------------------------------------- races and courses
+routerAdd("POST", "/api/ecs/course", (e) => require(`${__hooks}/lib/races.js`).saveCourse(e), REQUIRE_AUTH);
+onRecordCreateRequest((e) => { require(`${__hooks}/lib/races.js`).checkParticipant(e.record); e.next(); }, "participants");
+onRecordUpdateRequest((e) => { require(`${__hooks}/lib/races.js`).checkParticipant(e.record); e.next(); }, "participants");
 
 // ------------------------------------------------------------- integration settings (app_config)
 // aprs_api_key and map_tiles are written by admins from the app. Check what they send.

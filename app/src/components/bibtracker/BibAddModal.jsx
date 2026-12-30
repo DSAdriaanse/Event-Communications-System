@@ -2,8 +2,8 @@ import { useState } from "react";
 import { db } from "@/api/ecs";
 import { X, Save } from "lucide-react";
 
-export default function BibAddModal({ eventId, onClose, onSaved }) {
-  const [form, setForm] = useState({ bib_number: "", runner_name: "", notes: "", status: "Active" });
+export default function BibAddModal({ eventId, races = [], onClose, onSaved }) {
+  const [form, setForm] = useState({ bib_number: "", runner_name: "", notes: "", status: "Active", race_id: races.length === 1 ? races[0].id : "" });
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
@@ -33,6 +33,16 @@ export default function BibAddModal({ eventId, onClose, onSaved }) {
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50" />
             </div>
           ))}
+          {races.length > 0 && (
+            <div>
+              <label className="text-xs text-gray-400 mb-1 block">Race</label>
+              <select aria-label="Race" value={form.race_id || ""} onChange={e => setForm(f => ({ ...f, race_id: e.target.value }))}
+                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
+                <option value="">— No race —</option>
+                {races.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+            </div>
+          )}
           <div>
             <label className="text-xs text-gray-400 mb-1 block">Status</label>
             <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}

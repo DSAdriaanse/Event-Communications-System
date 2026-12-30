@@ -9,6 +9,7 @@ export const MODULES = [
   { page: "Operators", label: "Operators" },
   { page: "Assignments", label: "Assignments" },
   { page: "ResourceRequests", label: "Resource Requests" },
+  { page: "Races", label: "Races" },
   { page: "BibTracker", label: "Bib Tracker" },
   { page: "EventReport", label: "Event Report" },
   { page: "EventSchedule", label: "Event Schedule" },

@@ -1,35 +1,23 @@
 import { useState } from "react";
 import { db } from "@/api/ecs";
+import { readParticipants } from "@/lib/csv";
 import { X, Upload, AlertCircle } from "lucide-react";
 
-export default function BibImportModal({ eventId, onClose, onImported }) {
+export default function BibImportModal({ eventId, races = [], onClose, onImported }) {
   const [csvText, setCsvText] = useState("");
   const [preview, setPreview] = useState([]);
   const [error, setError] = useState("");
   const [importing, setImporting] = useState(false);
   const [done, setDone] = useState(null);
 
-  const parseCSV = (text) => {
-    const lines = text.trim().split("\n").filter(l => l.trim());
-    if (lines.length < 2) return [];
-    const header = lines[0].split(",").map(h => h.trim().toLowerCase().replace(/\s+/g, "_").replace(/"/g, ""));
-    const bibIdx = header.findIndex(h => h.includes("bib"));
-    const nameIdx = header.findIndex(h => h.includes("name"));
-    if (bibIdx === -1 || nameIdx === -1) return null;
-    return lines.slice(1).map(line => {
-      const cols = line.split(",").map(c => c.trim().replace(/"/g, ""));
-      return { bib_number: cols[bibIdx], runner_name: cols[nameIdx] };
-    }).filter(r => r.bib_number && r.runner_name);
-  };
+  const [raceId, setRaceId] = useState(races.length === 1 ? races[0].id : "");
+  const hasRaceColumn = preview.some(r => r.race_id);
 
   const handleTextChange = (text) => {
     setCsvText(text);
-    setError("");
-    setPreview([]);
-    if (!text.trim()) return;
-    const rows = parseCSV(text);
-    if (rows === null) { setError('CSV must have columns named "bib" and "name" (case insensitive).'); return; }
-    setPreview(rows);
+    const { rows, errors } = readParticipants(text, races);
+    setPreview(errors.length ? [] : rows);
+    setError(errors.length > 4 ? `${errors.slice(0, 4).join(" ")} And ${errors.length - 4} more.` : errors.join(" "));
   };
 
   const handleFileUpload = (e) => {
@@ -43,19 +31,20 @@ export default function BibImportModal({ eventId, onClose, onImported }) {
   const doImport = async () => {
     setImporting(true);
     let created = 0, updated = 0;
-    const existing = await db.participants.filter({ event_id: eventId });
-    const existingMap = new Map(existing.map(p => [p.bib_number, p]));
-    for (const row of preview) {
-      const match = existingMap.get(row.bib_number);
-      if (match) {
-        await db.participants.update(match.id, { runner_name: row.runner_name });
-        updated++;
-      } else {
-        await db.participants.create({ event_id: eventId, bib_number: row.bib_number, runner_name: row.runner_name, status: "Active" });
-        created++;
+    try {
+      const existing = await db.participants.filter({ event_id: eventId });
+      const existingMap = new Map(existing.map(p => [p.bib_number, p]));
+      for (const row of preview) {
+        const match = existingMap.get(row.bib_number);
+        const race = row.race_id || raceId;
+        const data = { runner_name: row.runner_name, ...(race ? { race_id: race } : {}) };
+        if (match) { await db.participants.update(match.id, data); updated++; }
+        else { await db.participants.create({ ...data, event_id: eventId, bib_number: row.bib_number, status: "Active" }); created++; }
       }
+      setDone({ created, updated });
+    } catch (e) {
+      setError(`Stopped after ${created + updated} of ${preview.length}: ${e?.message || "the server did not answer"}. Import again to finish; nothing is added twice.`);
     }
-    setDone({ created, updated });
     setImporting(false);
     onImported();
   };
@@ -68,7 +57,7 @@ export default function BibImportModal({ eventId, onClose, onImported }) {
           <button onClick={onClose} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
         </div>
         <div className="px-6 py-5 space-y-4">
-          <p className="text-xs text-gray-400">CSV must contain a <code className="bg-gray-800 px-1 rounded">bib</code> column and a <code className="bg-gray-800 px-1 rounded">name</code> column. Additional columns are ignored.</p>
+          <p className="text-xs text-gray-400">CSV must contain a <code className="bg-gray-800 px-1 rounded">bib</code> column and a <code className="bg-gray-800 px-1 rounded">name</code> column (or first and last name).{races.length > 0 && <> A <code className="bg-gray-800 px-1 rounded">race</code> column with the race's name or label puts each bib in its race.</>} Other columns are ignored.</p>
 
           <div className="flex gap-3">
             <label className="flex items-center gap-2 px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-300 cursor-pointer transition-all">
@@ -86,6 +75,16 @@ export default function BibImportModal({ eventId, onClose, onImported }) {
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white font-mono focus:outline-none resize-none"
           />
 
+          {races.length > 0 && !done && (
+            <label className="flex items-center gap-2 text-xs text-gray-400">
+              {hasRaceColumn ? "Bibs without a race in the file go to" : "Put these bibs in"}
+              <select aria-label="Race for this import" value={raceId} onChange={e => setRaceId(e.target.value)} className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none">
+                <option value="">— No race —</option>
+                {races.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+            </label>
+          )}
+
           {error && (
             <div className="flex items-center gap-2 text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
               <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" /> {error}
@@ -100,7 +99,7 @@ export default function BibImportModal({ eventId, onClose, onImported }) {
 
           {done && (
             <div className="text-xs text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 rounded-lg px-3 py-2">
-              Import complete: {done.created} added, {done.updated} updated (name only).
+              Import complete: {done.created} added, {done.updated} updated.
             </div>
           )}
         </div>

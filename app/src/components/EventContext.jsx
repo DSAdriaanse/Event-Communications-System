@@ -34,6 +34,25 @@ export function EventProvider({ children }) {
     return () => { offAuth(); offLive(); clearTimeout(t); };
   }, []);
 
+  // Races of the active event, for the race tags shown next to bibs
+  const [races, setRaces] = useState([]);
+  useEffect(() => {
+    let gone = false, t = null;
+    const loadRaces = async () => {
+      let list = [];
+      if (activeEventId && pb.authStore.isValid) {
+        try { list = await db.races.filter({ event_id: activeEventId }, "sort_order,created_date"); } catch { return; }
+      }
+      if (!gone) setRaces(list);
+    };
+    setRaces([]);
+    loadRaces();
+    const refresh = () => { clearTimeout(t); t = setTimeout(loadRaces, 300); };
+    const offLive = db.races.subscribe(refresh);
+    const offAuth = pb.authStore.onChange(refresh);
+    return () => { gone = true; clearTimeout(t); offLive(); offAuth(); };
+  }, [activeEventId]);
+
   const selectEvent = (id) => {
     setActiveEventId(id);
     localStorage.setItem("activeEventId", id);
@@ -42,7 +61,7 @@ export function EventProvider({ children }) {
   const activeEvent = events.find(e => e.id === activeEventId) || null;
 
   return (
-    <EventContext.Provider value={{ events, activeEvent, activeEventId, selectEvent, loadEvents, loading }}>
+    <EventContext.Provider value={{ events, activeEvent, activeEventId, races, selectEvent, loadEvents, loading }}>
       {children}
     </EventContext.Provider>
   );

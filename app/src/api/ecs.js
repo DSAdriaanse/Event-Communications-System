@@ -19,6 +19,8 @@ const COLLECTIONS = {
   bulletins: 'bulletins',
   appConfig: 'app_config',
   eventOverlays: 'event_overlays',
+  races: 'races',
+  raceStops: 'race_stops',
 };
 
 const PB_DATE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
@@ -119,6 +121,18 @@ export async function callFunction(fn, params) {
     throw err;
   }
   return { data, status: res.status };
+}
+
+/** Replace a race's whole course (admins). Resolves to the saved stops; rejects with a readable message. */
+export async function saveCourse(raceId, stops) {
+  const res = await fetch('/api/ecs/course', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: pb.authStore.token },
+    body: JSON.stringify({ raceId, stops }),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.message || `Could not save the course (${res.status})`);
+  return body.stops;
 }
 
 /** The key that makes an event's report links work without a login. */
