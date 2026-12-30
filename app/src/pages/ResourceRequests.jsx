@@ -92,7 +92,7 @@ function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz, b
           {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
         <button onClick={() => openEdit(req)} className="text-gray-600 hover:text-cyan-400 transition-colors text-xs px-2 py-1 bg-gray-800 rounded">Edit</button>
-        <button onClick={() => deleteReq(req.id)} className="text-gray-600 hover:text-red-400 transition-colors"><X className="w-4 h-4" /></button>
+        <button onClick={() => deleteReq(req.id)} title="Delete request" aria-label="Delete request" className="text-gray-600 hover:text-red-400 transition-colors"><X className="w-4 h-4" /></button>
         </>}
       </div>
     </div>
@@ -209,6 +209,9 @@ export default function ResourceRequests() {
   };
 
   const deleteReq = async (id) => {
+    const req = requests.find(r => r.id === id);
+    const what = req ? `${req.type}: ${req.item}${req.station_name ? ` (${req.station_name})` : ""}` : "this request";
+    if (!confirm(`Delete resource request "${what}"?\nThis cannot be undone.`)) return;
     await db.resourceRequests.delete(id);
     setRequests(prev => prev.filter(r => r.id !== id));
   };
