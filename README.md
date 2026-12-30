@@ -100,6 +100,20 @@ entry never moves anybody back, and correcting or deleting one puts the runner r
   does no harm. Keep the server's own clock right (NTP).
 - An entry that fails to save says so and can be sent again without being recorded twice. There is no offline storage yet.
 
+### Runner Watch
+Shows which runners to check on. For everybody in a race with a start time, a course and an **expected pace**, ECS works out when they are due at the next
+station: from the moment they were logged **Out** (or **Seen**), at their own average pace for the race so far. Until their first station that is the
+race's expected pace. With seen-only tracking the pace includes the time spent at stations.
+- **Late** (45 minutes past due) is often just a nap. **Overdue** (60 minutes) goes on the list to check. Both are set per race on the Races page,
+  with an optional percentage of the leg for races with long legs. No clock runs while a runner is logged In.
+- A station that will have closed before a runner can get there is skipped, and they are expected at the next one.
+- **Check** records what net control found out: checking, seems OK, resting, no contact, needs help, search started, dropped. *Seems OK* and *Resting* take the
+  runner off the list until a set time. *Needs help* and *Search started* stay on top until somebody closes them. The next sighting clears the rest.
+  "Seen near mile" restarts the clock from there. Every check goes in the event log and the runner's history.
+- Three or more overdue at one station: a note says that the station may have stopped reporting.
+
+It only knows what has been logged. It is a reminder to check on people, not proof that somebody is safe or missing.
+
 ### Map overlays (GPX / KML / KMZ)
 On the **Event Map**, **Upload** adds a course, route or area file (GPX, KML, or zipped KML/KMZ) as an overlay: tracks, routes, areas
 and waypoints are drawn on the map. The browser converts the file to small GeoJSON (no elevation or time; long tracks are simplified

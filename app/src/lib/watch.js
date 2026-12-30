@@ -1,0 +1,79 @@
+// Who is late, who is overdue. Pure: the server keeps when and where a runner set off and their pace (pocketbase/pb_hooks/lib/tracking.js);
+// this compares it with the clock, so nothing has to be entered for somebody to become late.
+
+const MIN = 60 * 1000, HOUR = 60 * MIN;
+export const DEFAULTS = { late_min: 45, overdue_min: 60, check_min: 60 };
+export const PINNED = ["Needs help", "Search started"];
+const SNOOZES = ["Seems OK", "Resting"];
+
+/**
+ * One runner now. Returns null when there is nothing to watch: no race or course, dropped, finished.
+ *   level    pinned (needs help, search) | overdue | late | checked (seems OK or resting, for now) | ok | in (at a station)
+ *            | waiting (race not started) | unknown (no pace to go by, or no start time) | end (past the last stop)
+ *   next     the stop they are expected at; skipped: stops that will have closed before they can get there
+ *   due      ms, late: ms past it (negative = still to come), pace, estimated: true when it is the race's expected pace
+ */
+export function watchRunner(p, race, course, t) {
+  const pinned = PINNED.includes(p.check_status);
+  const active = !p.status || p.status === "Active";
+  if (!race || !course.length || !active) return pinned ? { level: "pinned" } : null;
+
+  const at = course.findIndex((s) => s.id === p.current_stop_id);
+  const started = !!(p.clock_start || p.in_since);
+  const start = Date.parse(race.start_time) || null;
+  const from = Date.parse(p.clock_start) || (started ? null : start);
+  const mile = started ? p.clock_mile || 0 : 0;
+  const out = { at: at >= 0 ? course[at] : null, seen: started, from, mile };
+  const level = (l) => ({ ...out, level: pinned ? "pinned" : l });
+
+  const ahead = course.filter((s, i) => i > at && s.mile > mile);
+  if (!ahead.length) return level(started ? "end" : "unknown");
+  out.next = ahead[0];
+  if (p.in_since) return { ...level("in"), since: Date.parse(p.in_since) };
+  if (!from) return level("unknown");
+  if (!started && t < from) return level("waiting");
+
+  out.pace = p.pace_mph || race.baseline_mph || 0;
+  out.estimated = !p.pace_mph;
+  if (!out.pace) return level("unknown");
+  const arrive = (s) => from + ((s.mile - mile) / out.pace) * HOUR;
+  // nobody may be left at a station that closed: look for them at the next one that is open, or at the finish
+  const open = ahead.find((s, i) => i === ahead.length - 1 || !s.cutoff || arrive(s) <= Date.parse(s.cutoff));
+  out.next = open;
+  out.skipped = ahead.slice(0, ahead.indexOf(open));
+  out.due = arrive(open);
+  out.late = t - out.due;
+
+  const share = ((race.margin_pct || 0) / 100) * (out.due - from);
+  const lateAfter = Math.max((race.late_min || DEFAULTS.late_min) * MIN, share);
+  const overdueAfter = Math.max((race.overdue_min || DEFAULTS.overdue_min) * MIN, share, lateAfter);
+  const l = out.late >= overdueAfter ? "overdue" : out.late >= lateAfter ? "late" : "ok";
+  if (l !== "ok" && SNOOZES.includes(p.check_status) && Date.parse(p.check_until) > t) return level("checked");
+  return level(l);
+}
+
+const ORDER = ["pinned", "overdue", "late", "checked", "in", "ok", "waiting", "unknown", "end"];
+
+/** Everybody who is watched, most urgent first: [{ p, race, w }]. */
+export function watchAll(participants, races, stops, t) {
+  const byRace = {};
+  stops.forEach((s) => { (byRace[s.race_id] ||= []).push(s); });
+  Object.values(byRace).forEach((c) => c.sort((a, b) => a.position - b.position));
+  return participants
+    .map((p) => { const race = races.find((r) => r.id === p.race_id); return { p, race, w: watchRunner(p, race, byRace[p.race_id] || [], t) }; })
+    .filter((x) => x.w)
+    .sort((a, b) => ORDER.indexOf(a.w.level) - ORDER.indexOf(b.w.level) || (a.w.due ?? a.w.since ?? Infinity) - (b.w.due ?? b.w.since ?? Infinity) || a.p.bib_number.localeCompare(b.p.bib_number, undefined, { numeric: true }));
+}
+
+/** Stations where several runners are overdue at once: more likely the station has gone quiet. [{ station_id, count }] */
+export function quietStations(rows, min = 3) {
+  const n = {};
+  rows.forEach(({ w }) => { if (w.level === "overdue") n[w.next.station_id] = (n[w.next.station_id] || 0) + 1; });
+  return Object.entries(n).filter(([, count]) => count >= min).map(([station_id, count]) => ({ station_id, count }));
+}
+
+/** 65 minutes: "1 h 05 min". */
+export function duration(ms) {
+  const m = Math.round(Math.abs(ms) / MIN);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`;
+}

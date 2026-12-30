@@ -409,7 +409,7 @@ function exportBibReport(participants, bibUpdates, event) {
     const updateRows = updates.length
       ? updates.map(u => `<tr>
           <td style="white-space:nowrap">${formatEventDateTime(u.timestamp, event?.timezone)}</td>
-          <td style="font-weight:bold">${u.update_type}</td>
+          <td style="font-weight:bold">${u.check_status ? `Check: ${u.check_status}` : u.update_type}</td>
           <td>${u.aide_station_name || "—"}</td>
           <td>${u.comment || ""}</td>
           <td>${u.recorded_by || ""}</td>
@@ -633,7 +633,7 @@ export default function EventReport() {
       const updateRows = updates.length
         ? updates.map(u => `<tr>
           <td style="white-space:nowrap">${formatEventDateTime(u.timestamp, activeEvent.timezone)}</td>
-            <td style="font-weight:bold">${u.update_type}</td>
+            <td style="font-weight:bold">${u.check_status ? `Check: ${u.check_status}` : u.update_type}</td>
             <td>${u.aide_station_name || "—"}</td>
             <td>${u.comment || ""}</td>
             <td>${u.recorded_by || ""}</td>

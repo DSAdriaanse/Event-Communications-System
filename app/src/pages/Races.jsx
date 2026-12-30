@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Edit2, Flag, Plus, Trash2 } from "lucide-react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
+import { DEFAULTS } from "@/lib/watch";
 import { useAuth } from "@/components/PinGate";
 import RaceTag, { RACE_COLORS } from "@/components/RaceTag";
 import CourseEditor from "@/components/races/CourseEditor";
@@ -9,14 +10,25 @@ import { formatEventDateTime, fromEventLocalInput, getTzAbbr, toEventLocalInput 
 
 const field = "w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50";
 
+const MARGINS = [
+  { key: "late_min", label: "Late after (min)", placeholder: DEFAULTS.late_min },
+  { key: "overdue_min", label: "Overdue after (min)", placeholder: DEFAULTS.overdue_min },
+  { key: "margin_pct", label: "Or % of the leg, if longer", placeholder: "off" },
+  { key: "check_min", label: "\u201cSeems OK\u201d lasts (min)", placeholder: DEFAULTS.check_min },
+];
+const margins = (race) => Object.fromEntries(MARGINS.map(({ key }) => [key, race[key] || ""]));
+
 function RaceForm({ race, count, eventId, tz, onDone }) {
   const [form, setForm] = useState(() => race
-    ? { name: race.name, label: race.label, color: race.color || RACE_COLORS[0], start_time: toEventLocalInput(race.start_time, tz), baseline_mph: race.baseline_mph || "" }
-    : { name: "", label: "", color: RACE_COLORS[count % RACE_COLORS.length], start_time: "", baseline_mph: "" });
+    ? { name: race.name, label: race.label, color: race.color || RACE_COLORS[0], start_time: toEventLocalInput(race.start_time, tz), baseline_mph: race.baseline_mph || "", ...margins(race) }
+    : { name: "", label: "", color: RACE_COLORS[count % RACE_COLORS.length], start_time: "", baseline_mph: "", ...margins({}) });
   const [error, setError] = useState("");
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const late = Number(form.late_min) || DEFAULTS.late_min, overdue = Number(form.overdue_min) || DEFAULTS.overdue_min;
   const save = async () => {
+    if (overdue < late) { setError(`Overdue (${overdue} min) cannot come before late (${late} min).`); return; }
     const data = { ...form, name: form.name.trim(), label: form.label.trim(), start_time: fromEventLocalInput(form.start_time, tz), baseline_mph: Number(form.baseline_mph) || 0 };
+    MARGINS.forEach(({ key }) => { data[key] = Number(form[key]) || 0; });
     try {
       if (race) await db.races.update(race.id, data);
       else await db.races.create({ ...data, event_id: eventId, sort_order: count });
@@ -35,6 +47,15 @@ function RaceForm({ race, count, eventId, tz, onDone }) {
           <div className="flex gap-2 pt-1.5">{RACE_COLORS.map((c) => <button key={c} type="button" title={c} onClick={() => setForm((f) => ({ ...f, color: c }))} className={`w-6 h-6 rounded-full border ${form.color === c ? "ring-2 ring-white border-gray-900" : "border-gray-600"}`} style={{ background: c }} />)}</div>
         </div>
       </div>
+      <fieldset className="border-t border-gray-800 pt-3">
+        <legend className="text-xs text-gray-400 pr-2">Runner Watch: minutes past the expected arrival at the next station</legend>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+          {MARGINS.map(({ key, label, placeholder }) => (
+            <div key={key}><label className="text-xs text-gray-500 mb-1 block">{label}</label>
+              <input type="number" min="0" max={key === "margin_pct" ? 500 : 1440} aria-label={label} value={form[key]} onChange={set(key)} placeholder={String(placeholder)} className={field} /></div>
+          ))}
+        </div>
+      </fieldset>
       {error && <p className="text-xs text-red-400">{error}</p>}
       <div className="flex gap-3">
         <button onClick={save} disabled={!form.name.trim()} className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-gray-950 font-semibold rounded-lg text-sm">{race ? "Save race" : "Add race"}</button>
