@@ -1,5 +1,5 @@
 import { Loader2, Save } from "lucide-react";
-import { cleanRich } from "@/lib/safeHtml";
+import { RichView } from "@/components/RichText";
 
 export function SaveButton({ text }) {
   const { status, save, theirs } = text;
@@ -16,7 +16,7 @@ export function SharedTextNotice({ text }) {
   if (theirs !== null) return (
     <div role="alert" data-conflict className="bg-amber-500/10 border border-amber-500/40 rounded-xl p-4 space-y-3 text-sm text-amber-400">
       <p><b>Somebody else changed this text while you were typing.</b> Yours is not saved. This is theirs:</p>
-      <div className="bg-gray-900 rounded-lg p-4 max-h-60 overflow-y-auto prose prose-invert max-w-none text-gray-200 text-sm" dangerouslySetInnerHTML={{ __html: cleanRich(theirs) || "<p>(empty)</p>" }} />
+      <div className="bg-gray-900 rounded-lg p-4 max-h-60 overflow-y-auto"><RichView html={theirs} empty="(empty)" /></div>
       <p className="text-xs text-gray-400">To keep both, copy what is missing into your text below, then save yours.</p>
       <div className="flex flex-wrap gap-3">
         <button onClick={keepMine} className="px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold">Save mine, replacing theirs</button>
