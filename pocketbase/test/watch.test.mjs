@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Who is late and who is overdue (app/src/lib/watch.js). No server needed.
 import { duration, quietStations, watchAll, watchRunner } from "../../app/src/lib/watch.js";
+import { formatPace, parsePace } from "../../app/src/lib/pace.js";
 let failed = 0;
 const is = (what, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log((ok ? "PASS " : "FAIL ") + what + (ok ? "" : `: got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`)); if (!ok) failed++; };
 const T0 = Date.parse("2027-03-29T19:00:00Z"), at = (h) => new Date(T0 + h * 3600e3).toISOString(), t = (h) => T0 + h * 3600e3;
@@ -34,5 +35,8 @@ const rows = watchAll([{ ...out, bib_number: "10", race_id: "r" }, { ...out, bib
 is("most urgent first, then the longest", rows.map((r) => r.p.bib_number), ["4", "3", "2", "10"]);
 is("three overdue at one station", quietStations(rows), [{ station_id: "S2", count: 3 }]);
 is("durations", [duration(65 * 60e3), duration(-5 * 60e3)], ["1 h 05 min", "5 min"]);
+is("pace as minutes per mile", [formatPace(3.5), formatPace(12), formatPace(3.0004), formatPace(0)], ["17:09 /mi", "5:00 /mi", "20:00 /mi", ""]);
+is("pace typed", ["20:00", "20", "17.5", ""].map((x) => Math.round(parsePace(x) * 1000) / 1000), [3, 3, 3.429, 0]);
+is("not a pace", ["fast", "17:75", "0", "17:5", "-3"].map(parsePace), [null, null, null, null, null]);
 console.log(failed ? `${failed} FAILED` : "ALL PASSED");
 process.exit(failed ? 1 : 0);

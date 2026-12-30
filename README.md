@@ -92,7 +92,7 @@ the Bib Tracker, the bib keypad or the volunteer page. The Bib Tracker also take
 The server works out where a runner is from all of their entries in time order (`POST /api/ecs/sighting`, `pb_hooks/lib/tracking.js`), so a late
 entry never moves anybody back, and correcting or deleting one puts the runner right again:
 - With a course, each entry is matched to a visit ("visit 2 of 3, mile 61"). A second entry at the same station is the same visit unless there was
-  time to go round. That uses 2.5 times the race's **expected pace**, or 12 mph if it has none, so set one for bike races.
+  time to go round, at 2.5 times the speed of the race's **expected pace** (minutes per mile), or 5:00 per mile if it has none. Set one for bike races.
 - Entries that cannot be right are saved with a warning: a station that is not on the course, one already passed, or one reached impossibly fast.
 - Mistakes: **Undo** right after an entry, or open the bib and edit its history (type, station, time, visit).
 - A bib exists once per event. Bibs that were already double can be merged on the Bib Tracker.

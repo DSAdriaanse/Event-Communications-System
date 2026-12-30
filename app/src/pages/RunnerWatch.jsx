@@ -7,6 +7,7 @@ import RaceTag from "@/components/RaceTag";
 import CheckDialog from "@/components/runners/CheckDialog";
 import { now, startClock } from "@/lib/clock";
 import { formatEventDate, formatEventDateTime, formatEventTime } from "@/lib/eventTime";
+import { formatPace } from "@/lib/pace";
 import { duration, quietStations, watchAll } from "@/lib/watch";
 
 const REASON = {
@@ -78,7 +79,7 @@ export default function RunnerWatch() {
         <div className="text-xs text-gray-400">
           {w.due ? <>Due at <b className="text-gray-200">{station(w.next.station_id)}</b> (mi {w.next.mile}) {time(w.due)}{" "}
             <b className={{ overdue: "text-red-400", late: "text-amber-400" }[w.level] || (w.late > 0 ? "text-gray-200" : "text-gray-500")}>{w.late > 0 ? `${duration(w.late)} late` : `in ${duration(w.late)}`}</b>
-            <span className="block text-gray-600">{w.pace.toFixed(1)} mph{w.estimated ? ", the race's expected pace" : " so far"}{w.skipped.length ? ` · ${w.skipped.map((s) => station(s.station_id)).join(", ")} will be closed` : ""}</span></>
+            <span className="block text-gray-600">{formatPace(w.pace)}{w.estimated ? ", the race's expected pace" : " so far"}{w.skipped.length ? ` · ${w.skipped.map((s) => station(s.station_id)).join(", ")} will be closed` : ""}</span></>
             : w.level === "waiting" ? <>Starts {time(w.from)}</> : w.level === "in" ? <>Next: {station(w.next.station_id)} (mi {w.next.mile})</> : REASON[w.level]?.(w, race)}
         </div>
       </div>
