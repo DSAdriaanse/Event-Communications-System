@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { db } from "@/api/ecs";
 import { OVERLAY_COLORS, WAYPOINT_COLORS, WAYPOINT_SHAPES, hiddenTrackSet, overlayStats, overlayStyle, parseOverlayFile, syncWaypointPositions, trackColor, trackItems } from "@/lib/overlays";
 import { Eye, EyeOff, Maximize2, Palette, Trash2, Upload } from "lucide-react";
@@ -11,26 +12,99 @@ const SHAPE_PATH = {
   square: "M3 3h10v10H3Z", triangle: "M8 1.5 14.5 14 1.5 14Z",
 };
 
-/** A custom color picker that saves once you stop dragging, not on every pixel. */
+export const BASIC_COLORS = [
+  "#ef4444", "#f97316", "#f59e0b", "#facc15", "#22c55e", "#14b8a6", "#38bdf8",
+  "#2563eb", "#8b5cf6", "#ec4899", "#a16207", "#ffffff", "#9ca3af", "#111827",
+];
+
+/** "#ABC", "abc", "ff8800", " #FF8800 " -> "#ff8800"; anything else -> null */
+export function normalizeHex(text) {
+  let t = String(text || "").trim().replace(/^#/, "");
+  if (/^[0-9a-f]{3}$/i.test(t)) t = t.split("").map((c) => c + c).join("");
+  return /^[0-9a-f]{6}$/i.test(t) ? "#" + t.toLowerCase() : null;
+}
+
+/**
+ * Color button + popover: basic colors, a hex box (type or paste), and the browser's full picker.
+ * Nothing is saved until a color is chosen: a swatch click, Enter or a pasted valid code in the hex box,
+ * or closing the browser's picker. Escape or clicking away closes it without a change.
+ */
 function ColorPick({ value, onCommit, title }) {
-  const [v, setV] = useState(value);
-  const el = useRef(null);
-  const editing = useRef(false);      // true from the first movement until the picker is closed
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
+  const [text, setText] = useState(value);
+  const btn = useRef(null);
+  const pop = useRef(null);
+  const native = useRef(null);
   const commit = useRef(onCommit);
   commit.current = onCommit;
-  // follow saved changes, but never while the picker is open (a reload would snap it back under your finger)
-  useEffect(() => { if (!editing.current) setV(value); }, [value]);
+
+  const choose = (hex) => { setOpen(false); if (hex && hex.toLowerCase() !== String(value).toLowerCase()) commit.current(hex); };
+
+  const toggle = () => {
+    if (open) { setOpen(false); return; }
+    const r = btn.current.getBoundingClientRect();
+    const W = 228, H = 236;
+    setPos({
+      left: Math.max(8, Math.min(r.left, window.innerWidth - W - 8)),
+      top: r.bottom + H + 8 > window.innerHeight ? Math.max(8, r.top - H - 4) : r.bottom + 4,
+    });
+    setText(value);
+    setOpen(true);
+  };
+
   useEffect(() => {
-    const node = el.current;
-    const done = () => { if (!editing.current) return; editing.current = false; commit.current(node.value); };
-    node.addEventListener("change", done);   // fires when the picker is closed
-    node.addEventListener("blur", done);
-    return () => { node.removeEventListener("change", done); node.removeEventListener("blur", done); };
-  }, []);
+    if (!open) return;
+    const away = (e) => { if (!pop.current?.contains(e.target) && !btn.current?.contains(e.target)) setOpen(false); };
+    const key = (e) => { if (e.key === "Escape") setOpen(false); };
+    const opened = Date.now();
+    const close = (e) => { if (Date.now() - opened > 250 && !pop.current?.contains(e.target)) setOpen(false); };   // scrolling the list moves the button away
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", key);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", key); window.removeEventListener("scroll", close, true); window.removeEventListener("resize", close); };
+  }, [open]);
+
+  // the browser's own picker: it fires "change" when it is closed
+  useEffect(() => {
+    const node = native.current;
+    if (!open || !node) return;
+    const done = () => choose(node.value);
+    node.addEventListener("change", done);
+    return () => node.removeEventListener("change", done);
+  }, [open, value]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const valid = normalizeHex(text);
   return (
-    <input ref={el} type="color" value={v} title={title}
-      onChange={(e) => { editing.current = true; setV(e.target.value); }}
-      className="w-6 h-6 p-0 bg-transparent border border-gray-600 rounded cursor-pointer" />
+    <>
+      <button ref={btn} type="button" onClick={toggle} title={title || "Choose a color"} data-color-btn
+        className="w-6 h-6 rounded border border-gray-500 cursor-pointer flex-shrink-0" style={{ background: value }} />
+      {open && pos && createPortal(
+        <div ref={pop} data-color-pop style={{ position: "fixed", left: pos.left, top: pos.top, width: 228, zIndex: 10000 }}
+          className="rounded-lg border border-gray-600 bg-gray-900 p-2.5 shadow-xl">
+          <div className="grid grid-cols-7 gap-1.5 mb-2.5">
+            {BASIC_COLORS.map((c) => (
+              <button key={c} type="button" onClick={() => choose(c)} title={c} data-color-swatch={c}
+                className={`w-6 h-6 rounded-full cursor-pointer border ${String(value).toLowerCase() === c ? "ring-2 ring-cyan-400 border-gray-900" : "border-gray-500"}`} style={{ background: c }} />
+            ))}
+          </div>
+          <div className="flex items-center gap-2 mb-2">
+            <span className="w-6 h-6 rounded border border-gray-500 flex-shrink-0" style={{ background: valid || "transparent" }} />
+            <input data-color-hex value={text} maxLength={9} spellCheck={false} autoFocus placeholder="#rrggbb"
+              onChange={(e) => setText(e.target.value)}
+              onPaste={(e) => { const hex = normalizeHex(e.clipboardData.getData("text")); if (hex) { e.preventDefault(); setText(hex); choose(hex); } }}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (valid) choose(valid); } }}
+              className={`min-w-0 flex-1 px-2 py-1 rounded bg-gray-800 text-xs font-mono text-gray-100 border ${text && !valid ? "border-red-500" : "border-gray-600"} outline-none focus:border-cyan-500`} />
+            <button type="button" onClick={() => valid && choose(valid)} disabled={!valid} data-color-apply
+              className="px-2 py-1 text-xs rounded bg-cyan-700 text-white disabled:opacity-40 cursor-pointer">Use</button>
+          </div>
+          <label className="flex items-center justify-between text-[11px] text-gray-400">
+            <span>More colors</span>
+            <input ref={native} type="color" defaultValue={valid || value} data-color-native className="w-10 h-6 p-0 bg-transparent border border-gray-600 rounded cursor-pointer" />
+          </label>
+        </div>, document.body)}
+    </>
   );
 }
 
