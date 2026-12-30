@@ -152,6 +152,8 @@ aprs.fi key, the map tile server, the admin PIN and the check for records withou
 `app/public/manifest.json`.
 
 ### Working together
+- **Communications Log:** *Radio Messages* shows radio traffic and the notes net control typed (yellow). *System Messages* shows what ECS wrote itself: resource
+  requests, bib checks, tasks done and bulletins (violet, or the priority's color when urgent).
 - **Offline:** a red bar across the top says when the server cannot be reached. What is on the screen may then be out of date. It checks every 15 seconds, so
   it can take up to about 25 seconds to notice a connection that died silently.
 - **Briefing and ConOps** save themselves. If two people change the same text at once, the second one is shown both versions instead of overwriting the first.

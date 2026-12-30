@@ -185,7 +185,7 @@ export default function ResourceRequests() {
   const logEvent = (content, priority = "Routine") => {
     db.eventLogs.create({
       event_id: activeEventId,
-      type: "note",
+      type: "system_event",
       content,
       priority,
       message_type: "Resource Request",

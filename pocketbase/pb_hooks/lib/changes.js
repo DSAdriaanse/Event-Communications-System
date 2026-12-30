@@ -57,7 +57,7 @@ function logRequest(e) {
   if (r.getString("notes")) parts.push(`Notes: ${r.getString("notes")}`);
   const log = new Record(e.app.findCollectionByNameOrId("event_logs"));
   log.set("event_id", r.getString("event_id"));
-  log.set("type", "note");
+  log.set("type", "system_event");
   log.set("message_type", "Resource Request");
   log.set("priority", { Emergency: "Emergency", Urgent: "Priority" }[r.getString("priority")] || "Routine");
   log.set("content", parts.join(" | "));
