@@ -405,7 +405,8 @@ PROXY
   cat <<NEXT
 
 Next:
-  1. Optional: edit $ENV_FILE (APRS key, mail sender), then:  systemctl restart $NAME
+  1. Optional: edit $ENV_FILE (mail sender), then:  systemctl restart $NAME
+     (the aprs.fi key and the map tile server are set in the app by an admin, on the Events page)
   2. Mail (bulletins, ICS forms) needs an SMTP server: set it in https://$DOMAIN/_/ under Settings > Mail settings, unless you passed --smtp-host.
   3. To bring over data from the old app, from your laptop:  node migration/import-base44.mjs --json <export.json> --url https://$DOMAIN --email <superuser> --password '...' --dry-run
   4. Harden SSH once your key login works: PasswordAuthentication no, PermitRootLogin no in /etc/ssh/sshd_config.d/

@@ -21,7 +21,7 @@ const COLLECTIONS = {
 
 const PB_DATE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const SERVER_FIELDS = ['collectionId', 'collectionName', 'expand'];
-const READONLY_ON_WRITE = ['id', 'created_date', 'updated_date', 'created_by', 'has_pin', ...SERVER_FIELDS];
+const READONLY_ON_WRITE = ['id', 'created_date', 'updated_date', 'created_by', 'has_pin', 'value_hint', ...SERVER_FIELDS];
 
 /** PocketBase returns "YYYY-MM-DD HH:MM:SS.mmmZ"; the UI expects ISO "T". */
 function norm(rec) {

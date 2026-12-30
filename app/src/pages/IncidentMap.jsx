@@ -8,8 +8,7 @@ import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
 import markerShadow from "leaflet/dist/images/marker-shadow.png";
 
-// Basemap tiles need internet access. Point VITE_TILE_URL at a local tile server for offline events.
-const TILE_URL = import.meta.env.VITE_TILE_URL || "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+import { loadMapConfig, tileUrl, DEFAULT_MAP } from "@/lib/mapConfig";
 import { Radio, Users, Layers, Info, UserCircle, Download } from "lucide-react";
 
 // Fix default marker icons
@@ -127,6 +126,8 @@ export default function IncidentMap() {
   const [showPanel, setShowPanel] = useState(true);
   const [showOperators, setShowOperators] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [mapCfg, setMapCfg] = useState(DEFAULT_MAP);
+  useEffect(() => { loadMapConfig().then(({ cfg }) => setMapCfg(cfg)); }, []);
   const fittedRef = useRef(false);
   const { activeEventId } = useEvent();
 
@@ -242,10 +243,11 @@ ${wpts}
           {loading ? (
             <div className="absolute inset-0 flex items-center justify-center bg-gray-900 text-gray-600">Loading map...</div>
           ) : (
-            <MapContainer center={center} zoom={13} style={{ height: "100%", width: "100%", background: "#111827" }} zoomControl={true}>
+            <MapContainer center={center} zoom={13} className={mapCfg.darken ? "ecs-dark-tiles" : ""} style={{ height: "100%", width: "100%", background: "#111827" }} zoomControl={true}>
               <TileLayer
-                attribution='&copy; OpenStreetMap'
-                url={TILE_URL}
+                key={tileUrl(mapCfg)}
+                attribution={mapCfg.attribution}
+                url={tileUrl(mapCfg)}
               />
               {validStations.length > 1 && <MapBoundsController stations={validStations} fittedRef={fittedRef} />}
               {showOperators && operators.filter(o => o.latitude && o.longitude).map(op => (
