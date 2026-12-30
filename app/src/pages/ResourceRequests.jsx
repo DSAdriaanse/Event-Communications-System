@@ -4,6 +4,9 @@ import { useEvent } from "@/components/EventContext";
 import { Plus, Loader2, X, ListChecks } from "lucide-react";
 import { formatEventDateTime } from "@/lib/eventTime";
 
+// small dark check mark drawn inside the selected checkbox
+const CHECK_SVG = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23030712' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5'/%3E%3C/svg%3E")`;
+
 const STATUSES = ["Pending", "Approved", "En Route", "Fulfilled", "Cancelled"];
 
 const TYPE_COLORS = {
@@ -57,11 +60,12 @@ function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz, b
   return (
     <div data-request={req.id} data-selected={bulk ? (selected ? "1" : "0") : undefined}
       onClick={bulk ? () => onToggle(req.id) : undefined}
-      className={`bg-gray-900 border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3 transition-all ${bulk ? "cursor-pointer" : ""} ${bulk && selected ? "border-cyan-400 bg-cyan-500/5" : req.priority === "Emergency" ? "border-red-500/40" : req.priority === "Urgent" ? "border-amber-500/30" : "border-gray-800"}`}>
+      className={`bg-gray-900 border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3 transition-all ${bulk ? "cursor-pointer" : ""} ${bulk && selected ? "border-cyan-500/50 bg-cyan-500/5" : req.priority === "Emergency" ? "border-red-500/40" : req.priority === "Urgent" ? "border-amber-500/30" : "border-gray-800"}`}>
       {bulk && (
         <input type="checkbox" checked={!!selected} onChange={() => onToggle(req.id)} onClick={e => e.stopPropagation()}
           aria-label={`Select ${req.item}`} data-select
-          className="w-5 h-5 flex-shrink-0 accent-cyan-500 cursor-pointer" />
+          style={{ backgroundImage: selected ? CHECK_SVG : "none" }}
+          className={`appearance-none w-4 h-4 flex-shrink-0 rounded border cursor-pointer bg-center bg-no-repeat transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50 ${selected ? "bg-cyan-500 border-cyan-500" : "bg-gray-800 border-gray-600 hover:border-gray-400"}`} />
       )}
       <div className="flex items-start gap-3 flex-1 min-w-0">
         <span className={`mt-0.5 px-2 py-0.5 rounded border text-xs font-bold ${TYPE_COLORS[req.type] || TYPE_COLORS.Other}`}>{req.type}</span>
