@@ -15,7 +15,8 @@ const SNOOZES = ["Seems OK", "Resting"];
  *   plan     what lies ahead: [{ kind: "next" | "gate" | "finish", stop, arrive, close, need, max }]. arrive: ms at their own pace, for
  *            somebody in a station if they left now. need: the mph it takes to be there before it closes. gate is the next stop
  *            with a closing time, when that is not the next stop.
- *   due      ms, late: ms past it (negative = still to come), pace, estimated: true when it is the race's expected pace
+ *   due      ms, late: ms past it (negative = still to come), pace, estimated: true when it is the race's expected pace. That is used until a bib has
+ *            a leg of their own, or always if the race says so (pace_source "Course")
  */
 export function watchRunner(p, race, course, t) {
   const pinned = PINNED.includes(p.check_status);
@@ -33,8 +34,8 @@ export function watchRunner(p, race, course, t) {
   const ahead = course.filter((s, i) => i > at && s.mile > mile);
   if (!ahead.length) return level(started ? "end" : "unknown");
   out.next = ahead[0];
-  out.pace = p.pace_mph || race.baseline_mph || 0;
-  out.estimated = !p.pace_mph;
+  out.estimated = !p.pace_mph || (race.pace_source === "Course" && race.baseline_mph > 0);
+  out.pace = (out.estimated ? race.baseline_mph : p.pace_mph) || 0;
   if (p.in_since) {
     gates(out, race, course, ahead, t, mile);
     plan(out, race, course, ahead, t, mile, (s) => t + ((s.mile - mile) / out.pace) * HOUR);

@@ -20,7 +20,7 @@ const MARGINS = [
 const margins = (race) => Object.fromEntries(MARGINS.map(({ key }) => [key, race[key] || ""]));
 
 const PACES = [
-  { key: "baseline_mph", label: "Expected pace", hint: "whole race, on average", placeholder: "e.g. 17:00" },
+  { key: "baseline_mph", label: "Expected pace", hint: "used for the first leg", placeholder: "e.g. 17:00" },
   { key: "fast_mph", label: "Too fast", hint: "faster between two stations is questioned", placeholder: "automatic" },
   { key: "gate_mph", label: "Fastest reasonable to the next gate", hint: "behind if it would take more", placeholder: "off" },
   { key: "finish_mph", label: "Fastest reasonable to the finish", hint: "over many hours, rest included", placeholder: "off" },
@@ -29,8 +29,8 @@ const paces = (race) => Object.fromEntries(PACES.map(({ key }) => [key, formatPa
 
 function RaceForm({ race, count, eventId, tz, onDone }) {
   const [form, setForm] = useState(() => race
-    ? { name: race.name, label: race.label, color: race.color || RACE_COLORS[0], start_time: toEventLocalInput(race.start_time, tz), ...paces(race), ...margins(race) }
-    : { name: "", label: "", color: RACE_COLORS[count % RACE_COLORS.length], start_time: "", ...paces({}), ...margins({}) });
+    ? { name: race.name, label: race.label, color: race.color || RACE_COLORS[0], start_time: toEventLocalInput(race.start_time, tz), pace_source: race.pace_source || "Own", ...paces(race), ...margins(race) }
+    : { name: "", label: "", color: RACE_COLORS[count % RACE_COLORS.length], start_time: "", pace_source: "Own", ...paces({}), ...margins({}) });
   const [error, setError] = useState("");
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const late = Number(form.late_min) || DEFAULTS.late_min, overdue = Number(form.overdue_min) || DEFAULTS.overdue_min;
@@ -42,6 +42,7 @@ function RaceForm({ race, count, eventId, tz, onDone }) {
     for (const key of ["baseline_mph", "gate_mph", "finish_mph"]) {
       if (mph.fast_mph && mph[key] >= mph.fast_mph) { setError(`\u201cToo fast\u201d has to be faster than \u201c${PACES.find((x) => x.key === key).label.toLowerCase()}\u201d.`); return; }
     }
+    if (form.pace_source === "Course" && !mph.baseline_mph) { setError("Enter the expected pace, or project with each bib's own."); return; }
     if (overdue < late) { setError(`Overdue (${overdue} min) cannot come before late (${late} min).`); return; }
     const data = { ...form, ...mph, name: form.name.trim(), label: form.label.trim(), start_time: fromEventLocalInput(form.start_time, tz) };
     MARGINS.forEach(({ key }) => { data[key] = Number(form[key]) || 0; });
@@ -69,6 +70,12 @@ function RaceForm({ race, count, eventId, tz, onDone }) {
               <input aria-label={label} value={form[key]} onChange={set(key)} placeholder={placeholder} className={field} /></div>
           ))}
         </div>
+        <label className="text-xs text-gray-400 mt-3 block sm:w-1/2">After the first leg, project with
+          <select aria-label="Project with" value={form.pace_source} onChange={set("pace_source")} className={`${field} mt-1`}>
+            <option value="Own">Each bib's own pace on their last leg</option>
+            <option value="Course">The race's expected pace, for everybody</option>
+          </select>
+        </label>
       </fieldset>
       <fieldset className="border-t border-gray-800 pt-3">
         <legend className="text-xs text-gray-400 pr-2">Bib Watch: minutes past the expected arrival at the next station</legend>

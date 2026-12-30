@@ -64,11 +64,12 @@ function matchVisits(stops, sightings, opt) {
  * Pace and clock from matched sightings. Pure: no database.
  *   seen   [{ stop: index, t, type }] in time order, only the ones that were matched
  *   opt    { start (ms or null), inOut, fastMph }
- * Returns { pace (mph, 0 if unknown), clockStart, clockMile, inSince, arrived } (times in ms or null).
+ * Returns { pace (mph, 0 if unknown), paceFrom, paceTo (miles), clockStart, clockMile, inSince, arrived } (times in ms or null).
  * arrived: [{ stop, t }], when they first got to each stop. A leg faster than fastMph was accepted by hand (a ride, a wrong
  * start time) and says nothing about how fast somebody runs, so it is left out of the pace.
- * Pace is miles / time over all legs so far, from leaving one station to arriving at the next. With "seen" only there is one
- * time per station, so the time spent there counts as travel.
+ * Pace is that of the last leg: miles / time from leaving one station to arriving at the next. A station where nobody logged them
+ * joins the legs on both sides into one, with the time spent there in it. With "seen" only there is one time per station, so
+ * the time spent there counts as travel.
  */
 function progress(stops, seen, opt) {
   const visits = [];
@@ -77,17 +78,17 @@ function progress(stops, seen, opt) {
     if (v && v.stop === s.stop) { v.last = s.t; v.type = s.type; if (s.type !== "In") v.in = null; else if (v.in === null) v.in = s.t; }
     else visits.push({ stop: s.stop, first: s.t, last: s.t, type: s.type, in: s.type === "In" ? s.t : null });
   });
-  let miles = 0, ms = 0, from = opt.start ? { mile: 0, t: opt.start } : null;
+  let leg = { pace: 0, from: 0, to: 0 }, from = opt.start ? { mile: 0, t: opt.start } : null;
   visits.forEach((v) => {
     const mile = stops[v.stop].mile;
     const h = from ? (v.first - from.t) / HOUR : 0;
-    if (h > 0 && mile > from.mile && (!opt.fastMph || (mile - from.mile) / h <= opt.fastMph)) { miles += mile - from.mile; ms += v.first - from.t; }
+    if (h > 0 && mile > from.mile && (!opt.fastMph || (mile - from.mile) / h <= opt.fastMph)) leg = { pace: Math.round((mile - from.mile) / h * 1000) / 1000, from: from.mile, to: mile };
     from = { mile, t: opt.start && mile === 0 ? Math.max(v.last, opt.start) : v.last };     // tapped at the start line before the start
   });
   const v = visits[visits.length - 1];
   const inside = !!v && opt.inOut && v.type === "In";
   return {
-    pace: ms > 0 ? Math.round(miles / (ms / HOUR) * 1000) / 1000 : 0,
+    pace: leg.pace, paceFrom: leg.from, paceTo: leg.to,
     clockStart: v && !inside ? from.t : null, clockMile: v ? from.mile : 0, inSince: inside ? v.in : null,
     arrived: visits.map((x) => ({ stop: x.stop, t: x.first })),
   };
@@ -158,7 +159,7 @@ function recompute(app, participantId, removedType) {
     last_sighting_type: places.length ? places[places.length - 1].type : "",
     odd_id: odd ? odd.r.id : "", odd_flag: odd ? m.visits[places.length - 1].flag : "",
     missed_gates: g.arrived.filter((a) => stops[a.stop].cutoff && a.t > stops[a.stop].cutoff).map((a) => stops[a.stop].id).join(","),
-    pace_mph: String(g.pace), clock_mile: String(g.clockMile), clock_start: iso(g.clockStart), in_since: iso(g.inSince),
+    pace_mph: String(g.pace), pace_from: String(g.paceFrom), pace_to: String(g.paceTo), clock_mile: String(g.clockMile), clock_start: iso(g.clockStart), in_since: iso(g.inSince),
     check_status: check ? check.status : "", check_until: check ? check.r.getString("check_until") : "", check_at: check ? iso(check.t) : "",
     check_by: check ? check.r.getString("recorded_by") : "", check_comment: check ? check.r.getString("comment") : "",
     last_update_date: timed.length ? new Date(timed[timed.length - 1].t).toISOString() : "",

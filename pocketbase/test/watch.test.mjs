@@ -20,6 +20,10 @@ is("in a station: no clock", w({ ...out, clock_start: "", in_since: at(3) }, 30)
 is("not seen yet: expected pace from the start", [w({}, 2).due, w({}, 2).estimated, w({}, 4.1).level], [t(3), true, "overdue"]);
 is("before the start", w({}, -1).level, "waiting");
 is("no start time", w({}, 2, { ...race, start_time: "" }).level, "unknown");
+{ const own = { clock_start: at(4), clock_mile: 10, current_stop_id: "s1", pace_mph: 2 }, c = { ...race, pace_source: "Course" };
+is("own pace once there is one", [w(own, 5).pace, w(own, 5).estimated], [2, false]);
+is("race set to its expected pace", [w(own, 5, c).pace, w(own, 5, c).estimated], [3, true]);
+is("set to it, but it has none: own pace", [w(own, 5, { ...c, baseline_mph: 0 }).pace, w(own, 5, { ...c, baseline_mph: 0 }).estimated], [2, false]); }
 is("no pace to go by", w({}, 2, { ...race, baseline_mph: 0 }).level, "unknown");
 is("dropped", w({ ...out, status: "DNF" }, 9), null);
 is("no race", watchRunner(out, undefined, [], t(9)), null);
