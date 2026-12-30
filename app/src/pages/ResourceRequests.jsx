@@ -1,3 +1,4 @@
+import { steady } from "@/lib/steady";
 import { useAuth } from "@/components/PinGate";
 import Outbox from "@/components/bibtracker/Outbox";
 import { enterOther } from "@/lib/sightings";
@@ -161,17 +162,13 @@ export default function ResourceRequests() {
   // Live updates: refetch quietly (no spinner) when records change, e.g. from the mobile app.
   useEffect(() => {
     if (!activeEventId) return;
-    let timer = null;
-    const refresh = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => load(true), 300);
-    };
+    const refresh = steady(() => load(true));
     const unsubs = [
       db.resourceRequests.subscribe(refresh),
       db.aideStations.subscribe(refresh),
       db.operators.subscribe(refresh),
     ];
-    return () => { clearTimeout(timer); unsubs.forEach((u) => u()); };
+    return () => { refresh.stop(); unsubs.forEach((u) => u()); };
   }, [activeEventId]);
 
   // "Needs help" on Race Timing opens a request that is already filled in

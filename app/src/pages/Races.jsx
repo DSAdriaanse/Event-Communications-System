@@ -1,3 +1,4 @@
+import { steady } from "@/lib/steady";
 import { useEffect, useState } from "react";
 import { Edit2, Flag, Plus, Trash2 } from "lucide-react";
 import { db } from "@/api/ecs";
@@ -119,10 +120,9 @@ export default function Races() {
   };
   useEffect(() => {
     load();
-    let t = null;
-    const refresh = () => { clearTimeout(t); t = setTimeout(load, 400); };
+    const refresh = steady(load, 400);
     const offs = [db.aideStations.subscribe(refresh), db.raceStops.subscribe(refresh), db.participants.subscribe(refresh)];
-    return () => { clearTimeout(t); offs.forEach((f) => f()); };
+    return () => { refresh.stop(); offs.forEach((f) => f()); };
   }, [activeEventId]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const remove = async (race) => {

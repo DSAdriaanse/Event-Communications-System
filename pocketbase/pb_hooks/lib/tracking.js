@@ -11,6 +11,7 @@ const LEAVES = ["Out", "DNF", "Withdrawn"];
 const TYPES = ["Seen", "In", "Out", "DNS", "DNF", "Completed", "Comment", "Withdrawn"];
 const PINNED = ["Needs help", "Search started"];    // these stay until somebody closes them
 const iso = (ms) => (ms ? new Date(ms).toISOString() : "");
+const EARLY_MS = 10 * 60 * 1000;   // the same rule as on Bulk Entry (app/src/lib/bulk.js)
 const HEARD_MS = 30 * 60 * 1000;   // the same entry, heard on the radio and sent by the phone
 const FASTEST_MPH = 12;            // for a race without an expected pace
 const FASTEST_TIMES_BASELINE = 2.5;
@@ -272,6 +273,13 @@ function record(tx, c, e) {
     const races = tx.findRecordsByFilter("races", "event_id = {:e}", "", 2, 0, { e: eventId });
     if (races.length === 1) p.set("race_id", races[0].id);
     tx.save(p);
+  }
+  // the phone got its connection back while net control was still typing the form: it is here already
+  const early = !isNew && form && !c.anyway && tx.findRecordsByFilter("participant_status_updates", "participant_id = {:p} && update_type = {:t} && aide_station_id = {:s} && form_code != {:f}", "", 0, 0, { p: p.id, t: type, s: station ? station.id : "", f: form })
+    .filter((r) => Math.abs(when(r) - at) <= EARLY_MS).sort((x, y) => Math.abs(when(x) - at) - Math.abs(when(y) - at))[0];
+  if (early) {
+    if (!early.getString("form_code")) { early.set("form_code", form); tx.save(early); }
+    return { ...describe(tx, p, early), joined: true };
   }
   const entries = require(`${__hooks}/lib/entries.js`), place = station ? station.getString("name") : "";
   // Net control heard this one on the radio before the phone could send it: one entry, with the phone's time.

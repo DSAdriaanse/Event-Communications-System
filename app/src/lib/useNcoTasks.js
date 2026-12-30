@@ -1,3 +1,4 @@
+import { steady } from "@/lib/steady";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
 import { now, startClock } from "@/lib/clock";
@@ -16,7 +17,7 @@ export function useNcoTasks(event) {
   useEffect(() => {
     setData(null);
     if (!id) return;
-    let gone = false, timer = null;
+    let gone = false;
     const load = async () => {
       try {
         const [tasks, assignments, operators] = await Promise.all([db.ncoTasks.filter({ event_id: id }), db.assignments.filter({ event_id: id }), db.operators.filter({ event_id: id })]);
@@ -24,9 +25,9 @@ export function useNcoTasks(event) {
       } catch { /* no connection: keep what is there, the clock goes on */ }
     };
     load();
-    const refresh = () => { clearTimeout(timer); timer = setTimeout(load, 200); };
+    const refresh = steady(load, 200);
     const offs = [db.ncoTasks.subscribe(refresh), db.assignments.subscribe(refresh), db.operators.subscribe(refresh)];
-    return () => { gone = true; clearTimeout(timer); offs.forEach((f) => f()); };
+    return () => { gone = true; refresh.stop(); offs.forEach((f) => f()); };
   }, [id]);
   const { entries } = useOutbox();
   const slotOf = (x) => [x.done_slot, mine.get(x.id)?.until > Date.now() ? mine.get(x.id).slot : "", ...entries.filter((e) => e.kind === "task" && e.data.taskId === x.id && !e.refused).map((e) => e.data.slot)].filter(Boolean).sort().pop() || "";

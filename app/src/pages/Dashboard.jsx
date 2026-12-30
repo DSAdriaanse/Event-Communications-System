@@ -1,5 +1,6 @@
+import { steady } from "@/lib/steady";
 import { useSite } from "@/lib/site";
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { db } from "@/api/ecs";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -26,8 +27,6 @@ export default function Dashboard() {
   const [selectedOperator, setSelectedOperator] = useState(null);
   const { activeEventId } = useEvent();
 
-  const debounceTimer = useRef(null);
-
   const loadData = useCallback(async () => {
     const [ops, sts, asgn, msgs, reqs, total, emergency] = await Promise.all([
       db.operators.filter({ event_id: activeEventId }),
@@ -48,16 +47,12 @@ export default function Dashboard() {
     setLoading(false);
   }, [activeEventId]);
 
-  const debouncedLoad = useCallback(() => {
-    clearTimeout(debounceTimer.current);
-    debounceTimer.current = setTimeout(() => loadData(), 1500);
-  }, [loadData]);
-
   useEffect(() => {
     if (!activeEventId) { setLoading(false); return; }
     setLoading(true);
     loadData();
 
+    const debouncedLoad = steady(loadData, 1500, 6000);
     const unsubs = [
       db.operators.subscribe(debouncedLoad),
       db.aideStations.subscribe(debouncedLoad),
@@ -65,7 +60,7 @@ export default function Dashboard() {
       db.eventLogs.subscribe(debouncedLoad),
       db.resourceRequests.subscribe(debouncedLoad),
     ];
-    return () => { unsubs.forEach(u => u()); clearTimeout(debounceTimer.current); };
+    return () => { unsubs.forEach(u => u()); debouncedLoad.stop(); };
   }, [activeEventId]);
 
   const activeStations = stations.filter(s => s.status === "Active").length;

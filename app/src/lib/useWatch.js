@@ -1,3 +1,4 @@
+import { steady } from "@/lib/steady";
 import { useEffect, useMemo, useState } from "react";
 import { db, stationReports } from "@/api/ecs";
 import { now, startClock } from "@/lib/clock";
@@ -17,7 +18,7 @@ export function useWatch(eventId, races) {
   useEffect(() => {
     setData(null);
     if (!eventId) return;
-    let gone = false, timer = null;
+    let gone = false;
     const E = { event_id: eventId };
     const load = async () => {
       try {
@@ -27,9 +28,9 @@ export function useWatch(eventId, races) {
       } catch { if (!gone) setStale(true); }
     };
     load();
-    const refresh = () => { clearTimeout(timer); timer = setTimeout(load, 300); };
+    const refresh = steady(load);
     const offs = [db.participants, db.raceStops, db.aideStations].map((c) => c.subscribe(refresh));
-    return () => { gone = true; clearTimeout(timer); offs.forEach((f) => f()); };
+    return () => { gone = true; refresh.stop(); offs.forEach((f) => f()); };
   }, [eventId]);
 
   const all = useMemo(() => (data ? watchAll(data.participants, races, data.stops, t) : []), [data, races, t]);

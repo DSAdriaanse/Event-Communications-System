@@ -1,3 +1,4 @@
+import { steady } from "@/lib/steady";
 import Logo from "@/components/Logo";
 import { ADMIN_PAGES, DEFAULT_SECTIONS, withPages } from "@/lib/nav";
 import { arrange } from "@/lib/sidebar";
@@ -205,12 +206,11 @@ function LayoutInner({ children, currentPageName }) {
     // Refresh every 10 seconds
     const interval = setInterval(loadUnackedCount, 10000);
     // Subscribe to real-time updates
-    let t = null;
-    const refresh = () => { clearTimeout(t); t = setTimeout(loadUnackedCount, 300); };
+    const refresh = steady(loadUnackedCount);
     const offs = [db.eventLogs.subscribe(refresh), db.resourceRequests.subscribe(refresh)];
     return () => {
       clearInterval(interval);
-      clearTimeout(t);
+      refresh.stop();
       offs.forEach((f) => f());
     };
   }, [activeEventId]);

@@ -1,3 +1,4 @@
+import { steady } from "@/lib/steady";
 import { useList } from "@/lib/site";
 import Logo, { BrandName } from "@/components/Logo";
 import EventClock from "@/components/EventClock";
@@ -322,9 +323,8 @@ function ViewRequestsTab({ activeEventId }) {
 
   // live updates (quiet refetch, no spinner)
   useEffect(() => {
-    let t = null;
-    const unsub = db.resourceRequests.subscribe(() => { clearTimeout(t); t = setTimeout(() => load(true), 300); });
-    return () => { clearTimeout(t); unsub(); };
+    const refresh = steady(() => load(true)), unsub = db.resourceRequests.subscribe(refresh);
+    return () => { refresh.stop(); unsub(); };
   }, [activeEventId]);
 
   const filtered = requests.filter(r =>
@@ -370,15 +370,15 @@ function BibDetailCard({ participant }) {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    let t = null;
     const fetchHistory = (silent) => {
       if (!silent) setLoading(true);
-      db.participantStatusUpdates.filter({ participant_id: participant.id }, "timestamp")
+      return db.participantStatusUpdates.filter({ participant_id: participant.id }, "timestamp")
         .then(updates => { setHistory(updates); setLoading(false); }).catch(() => setLoading(false));
     };
     fetchHistory(false);
-    const unsub = db.participantStatusUpdates.subscribe(() => { clearTimeout(t); t = setTimeout(() => fetchHistory(true), 300); });
-    return () => { clearTimeout(t); unsub(); };
+    // only this bib's entries, not everybody's
+    const refresh = steady(() => fetchHistory(true)), unsub = db.participantStatusUpdates.subscribe((e) => { if (!e.data || e.data.participant_id === participant.id) refresh(); });
+    return () => { refresh.stop(); unsub(); };
   }, [participant.id]);
 
   const badge = STATUS_BADGE[participant.status] || "bg-gray-700 text-gray-300 border-gray-600";
@@ -493,7 +493,6 @@ function MobileApp({ session, onLogout }) {
   const [races, setRaces] = useState([]);
 
   useEffect(() => {
-    let t = null;
     const fetchAll = () => Promise.all([
       db.aideStations.filter({ event_id: session.eventId }),
       db.operators.filter({ event_id: session.eventId }),
@@ -507,14 +506,14 @@ function MobileApp({ session, onLogout }) {
     }).catch(() => {});
     fetchAll();
     // live updates: other volunteers and net control change participants/stations
-    const refresh = () => { clearTimeout(t); t = setTimeout(fetchAll, 300); };
+    const refresh = steady(fetchAll);
     const unsubs = [
       db.participants.subscribe(refresh),
       db.aideStations.subscribe(refresh),
       db.operators.subscribe(refresh),
       db.races.subscribe(refresh),
     ];
-    return () => { clearTimeout(t); unsubs.forEach(u => u()); };
+    return () => { refresh.stop(); unsubs.forEach(u => u()); };
   }, [session.eventId]);
 
   return (
