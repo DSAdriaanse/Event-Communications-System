@@ -138,11 +138,11 @@ export default function Communications() {
   const bulletinByLogId = Object.fromEntries(bulletins.filter(b => b.event_log_id).map(b => [b.event_log_id, b]));
 
   return (
-    <div className="h-screen bg-gray-950 flex flex-col overflow-hidden">
+    <div className="h-[calc(100dvh-3rem-env(safe-area-inset-top,0px))] lg:h-screen bg-gray-950 flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex-none px-6 py-4 border-b border-gray-800 bg-gray-900 flex items-center justify-between flex-wrap gap-3">
+      <div className="flex-none px-4 py-2.5 sm:px-6 sm:py-4 border-b border-gray-800 bg-gray-900 flex items-center justify-between flex-wrap gap-2 sm:gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-cyan-500/20 flex items-center justify-center">
+          <div className="hidden sm:flex w-8 h-8 rounded-lg bg-cyan-500/20 items-center justify-center">
             <Radio className="w-4 h-4 text-cyan-400" />
           </div>
           <div>
@@ -151,10 +151,10 @@ export default function Communications() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
           <Link to={createPageUrl("IssueBulletin")}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-500/15 hover:bg-violet-500/25 text-violet-400 border border-violet-500/30 rounded-lg text-xs font-semibold transition-all">
-            <FileText className="w-3.5 h-3.5" /> Issue General Bulletin
+            aria-label="Issue General Bulletin" className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-500/15 hover:bg-violet-500/25 text-violet-400 border border-violet-500/30 rounded-lg text-xs font-semibold transition-all">
+            <FileText className="w-3.5 h-3.5" /> <span><span className="hidden sm:inline">Issue General </span>Bulletin</span>
           </Link>
           {/* Type filter */}
           <div className="flex items-center gap-1 bg-gray-800 rounded-lg p-1">
@@ -165,10 +165,10 @@ export default function Communications() {
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             <label className="text-xs text-gray-500">Station:</label>
             <select value={filterStation} onChange={e => setFilterStation(e.target.value)}
-              className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none">
+              className="flex-1 min-w-0 bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none">
               <option>All</option>
               {stations.map(s => <option key={s.id}>{s.name}</option>)}
             </select>
@@ -178,7 +178,7 @@ export default function Communications() {
       </div>
 
       {/* Log */}
-      <div className="flex-1 overflow-y-auto px-6 py-4 space-y-2">
+      <div className="flex-1 overflow-y-auto px-4 py-3 sm:px-6 sm:py-4 space-y-2">
         {loading ? (
           <div className="text-center text-gray-600 pt-12">Loading event log...</div>
         ) : filtered.length === 0 ? (
@@ -293,8 +293,8 @@ export default function Communications() {
       />
 
       {/* Compose panel */}
-      <div className="flex-none bg-gray-900 border-t border-gray-800 px-6 py-4">
-        <div className="max-w-4xl mx-auto space-y-3">
+      <div className="flex-none bg-gray-900 border-t border-gray-800 px-4 py-2.5 sm:px-6 sm:py-4">
+        <div className="max-w-4xl mx-auto space-y-2 sm:space-y-3">
           {/* Mode toggle */}
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1 bg-gray-800 rounded-lg p-1">
@@ -317,17 +317,17 @@ export default function Communications() {
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendNote(); } }}
                 placeholder="Add a note to the event log... (Enter to save)"
                 rows={2}
-                className="flex-1 bg-gray-800 border border-yellow-700/40 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none resize-none focus:border-yellow-500/50"
+                className="flex-1 min-w-0 bg-gray-800 border border-yellow-700/40 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none resize-none focus:border-yellow-500/50"
               />
               <button onClick={sendNote} disabled={sending || !noteContent.trim()}
-                className="flex items-center gap-2 px-5 py-2.5 bg-yellow-500 hover:bg-yellow-400 disabled:bg-gray-700 disabled:text-gray-500 text-gray-950 font-semibold rounded-lg text-sm transition-all">
+                className="flex items-center gap-2 whitespace-nowrap px-4 sm:px-5 py-2.5 bg-yellow-500 hover:bg-yellow-400 disabled:bg-gray-700 disabled:text-gray-500 text-gray-950 font-semibold rounded-lg text-sm transition-all">
                 <StickyNote className="w-4 h-4" />
                 {sending ? "..." : "Log Note"}
               </button>
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 <div>
                   <label className="text-xs text-gray-500 mb-1 block">From</label>
                   <select value={form.from_callsign || form.from_station || ""} onChange={e => {
@@ -339,7 +339,7 @@ export default function Communications() {
                       else if (operator) setForm(f => ({ ...f, from_callsign: operator.callsign, from_station: "" }));
                       else setForm(f => ({ ...f, from_callsign: "", from_station: "" }));
                     }}
-                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500/50">
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-2 sm:px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500/50">
                     <option value="">— Select —</option>
                     <optgroup label="Aide Stations">
                       {[...stations].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)).map(s => <option key={s.id} value={s.name}>{s.station_id} – {s.name}</option>)}
@@ -352,7 +352,7 @@ export default function Communications() {
                 <div>
                   <label className="text-xs text-gray-500 mb-1 block">To</label>
                   <select value={form.to_station} onChange={e => setForm(f => ({ ...f, to_station: e.target.value }))}
-                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500/50">
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-2 sm:px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500/50">
                     <option>ALL NET</option>
                     <optgroup label="Aide Stations">
                       {[...stations].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)).map(s => <option key={s.id} value={s.name}>{s.station_id} – {s.name}</option>)}
@@ -365,13 +365,13 @@ export default function Communications() {
                 <div>
                   <label className="text-xs text-gray-500 mb-1 block">Priority</label>
                   <select value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}
-                    className={`w-full bg-gray-800 border rounded-lg px-3 py-2 text-xs text-white focus:outline-none ${form.priority === "Emergency" ? "border-red-600" : form.priority === "Priority" ? "border-amber-600" : "border-gray-700"}`}>
+                    className={`w-full bg-gray-800 border rounded-lg px-2 sm:px-3 py-2 text-xs text-white focus:outline-none ${form.priority === "Emergency" ? "border-red-600" : form.priority === "Priority" ? "border-amber-600" : "border-gray-700"}`}>
                     {PRIORITIES.map(p => <option key={p}>{p}</option>)}
                   </select>
                 </div>
               </div>
               <div className="flex gap-3 items-end">
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
                     <label className="text-xs text-gray-500">Message</label>
                     <select value={form.message_type} onChange={e => setForm(f => ({ ...f, message_type: e.target.value }))}
@@ -385,8 +385,8 @@ export default function Communications() {
                     rows={2}
                     className={`w-full bg-gray-800 border rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none resize-none transition-colors ${form.priority === "Emergency" ? "border-red-600/70 focus:border-red-500" : "border-gray-700 focus:border-cyan-500/50"}`} />
                 </div>
-                <button onClick={sendCommunication} disabled={sending || !form.content.trim() || !form.from_callsign}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 disabled:bg-gray-700 disabled:text-gray-500 text-gray-950 font-semibold rounded-lg text-sm transition-all">
+                <button onClick={sendCommunication} disabled={sending || !form.content.trim() || !(form.from_callsign || form.from_station)}
+                  className="flex items-center gap-2 whitespace-nowrap px-4 sm:px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 disabled:bg-gray-700 disabled:text-gray-500 text-gray-950 font-semibold rounded-lg text-sm transition-all">
                   <Send className="w-4 h-4" />
                   {sending ? "..." : "Send"}
                 </button>

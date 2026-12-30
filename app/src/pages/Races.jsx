@@ -89,7 +89,7 @@ export default function Races() {
             <h1 className="text-2xl font-bold text-white">Races</h1>
             <p className="text-gray-500 text-sm mt-1">{activeEvent?.name}{races.length > 0 && noRace > 0 ? ` · ${noRace} bib${noRace === 1 ? "" : "s"} without a race` : ""}</p>
           </div>
-          {isAdmin && editing !== "new" && <button onClick={() => setEditing("new")} className="flex items-center gap-2 px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm"><Plus className="w-4 h-4" /> Add race</button>}
+          {isAdmin && editing !== "new" && <button onClick={() => setEditing("new")} className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm"><Plus className="w-4 h-4" /> Add race</button>}
         </div>
 
         {editing === "new" && <RaceForm count={races.length} eventId={activeEventId} tz={tz} onDone={() => setEditing(null)} />}

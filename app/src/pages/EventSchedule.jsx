@@ -232,15 +232,17 @@ export default function EventSchedule() {
 
         {/* Timeline */}
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
+        {/* On a phone the timeline scrolls sideways under a fixed label column */}
+        <div className="overflow-x-auto"><div className="min-w-[640px]">
 
           {/* Time axis */}
           <div className="flex border-b border-gray-800">
-            <div className="w-48 flex-shrink-0 border-r border-gray-800 px-3 py-2 text-xs text-gray-600 font-medium">Station / Operator</div>
+            <div className="sticky left-0 z-10 bg-gray-900 w-32 sm:w-48 flex-shrink-0 border-r border-gray-800 px-3 py-2 text-xs text-gray-600 font-medium">Station / Operator</div>
             <div className="flex-1 relative h-12" ref={timelineRef}>
               {ticks.map((t, i) => (
-                <div key={i} className="absolute top-0 h-full flex flex-col items-center" style={{ left: `${pct(t)}%` }}>
+                <div key={i} className={`absolute top-0 h-full w-0 flex flex-col ${pct(t) < 3 ? "items-start" : pct(t) > 97 ? "items-end" : "items-center"}`} style={{ left: `${pct(t)}%` }}>
                   <div className="w-px h-2 bg-gray-700 mt-1" />
-                  <span className="text-[9px] text-gray-600 whitespace-nowrap mt-0.5 -translate-x-1/2 leading-tight">
+                  <span className="text-[9px] text-gray-600 whitespace-nowrap mt-0.5 px-1 leading-tight">
                     <div>{formatDate(t)}</div>
                     <div className="text-gray-700">{formatTime(t)}</div>
                   </span>
@@ -254,7 +256,7 @@ export default function EventSchedule() {
           {/* Level 1: Event bar */}
           {hasEventTimes && (
             <div className="flex border-b border-gray-800/60">
-              <div className="w-48 flex-shrink-0 border-r border-gray-800 px-3 py-2.5 flex items-center gap-2">
+              <div className="sticky left-0 z-10 bg-gray-900 w-32 sm:w-48 flex-shrink-0 border-r border-gray-800 px-3 py-2.5 flex items-center gap-2">
                 <CalendarClock className="w-3.5 h-3.5 text-cyan-400 flex-shrink-0" />
                 <span className="text-xs font-semibold text-cyan-300 truncate">{event?.name}</span>
               </div>
@@ -285,7 +287,7 @@ export default function EventSchedule() {
                 {/* Level 2: Station row */}
                 <div className="flex hover:bg-gray-800/30 transition-colors">
                   <div
-                    className="w-48 flex-shrink-0 border-r border-gray-800 px-3 py-2.5 flex items-center gap-2 cursor-pointer"
+                    className="sticky left-0 z-10 bg-gray-900 w-32 sm:w-48 flex-shrink-0 border-r border-gray-800 px-3 py-2.5 flex items-center gap-2 cursor-pointer"
                     onClick={() => toggleCollapse(station.id)}
                   >
                     {stAssignments.length > 0 ? (
@@ -346,7 +348,7 @@ export default function EventSchedule() {
 
                   return (
                     <div key={a.id} className="flex hover:bg-gray-800/20 transition-colors bg-gray-950/40">
-                      <div className="w-48 flex-shrink-0 border-r border-gray-800 pl-8 pr-3 py-2 flex items-center gap-2">
+                      <div className="sticky left-0 z-10 bg-gray-900 w-32 sm:w-48 flex-shrink-0 border-r border-gray-800 pl-6 sm:pl-8 pr-3 py-2 flex items-center gap-2">
                         <Users className="w-3 h-3 text-gray-600 flex-shrink-0" />
                         <div className="min-w-0">
                           <div className="text-[11px] font-mono font-bold truncate" style={{ color }}>{a.operator_callsign}</div>
@@ -406,9 +408,12 @@ export default function EventSchedule() {
               </div>
             );
           })}
+        </div></div>
         </div>
 
-        <p className="text-xs text-gray-700 text-center">Click unscheduled rows to place · Drag bars to move · Drag edges to resize · Snaps to 15-min · Changes auto-save</p>
+        {/* bars are dragged with a mouse; there is no touch dragging */}
+        <p className="md:hidden text-xs text-gray-600 text-center">Swipe the timeline sideways. To change times on a phone, edit the position or assignment.</p>
+        <p className="hidden md:block text-xs text-gray-700 text-center">Click unscheduled rows to place · Drag bars to move · Drag edges to resize · Snaps to 15-min · Changes auto-save</p>
       </div>
 
       {/* Tooltip */}

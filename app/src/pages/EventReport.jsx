@@ -785,7 +785,7 @@ export default function EventReport() {
             {/* Summary stats */}
             <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-6">
               <h2 className="text-white font-semibold">Report Preview</h2>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-3 gap-2 sm:gap-4">
                 {[
                   { label: "Total Log Entries", value: data.allLogs.length },
                   { label: "Comms", value: data.messages.length },
@@ -794,7 +794,7 @@ export default function EventReport() {
                   { label: "Emergency Msgs", value: data.messages.filter(m => m.priority === "Emergency").length },
                   { label: "ACK'd", value: data.messages.filter(m => m.acknowledged).length },
                 ].map(({ label, value }) => (
-                  <div key={label} className="bg-gray-800 rounded-lg p-3 text-center">
+                  <div key={label} className="bg-gray-800 rounded-lg px-1 py-3 sm:p-3 text-center">
                     <div className="text-2xl font-bold text-cyan-400">{value}</div>
                     <div className="text-xs text-gray-500 mt-1">{label}</div>
                   </div>
@@ -904,10 +904,10 @@ export default function EventReport() {
                 {icsButtons.map(({ label, desc, onClick, issueKey, reportId }) => (
                   <div key={label} className="flex items-stretch gap-2">
                     <button onClick={onClick}
-                      className="flex-1 flex items-center justify-between gap-3 px-4 py-3 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-cyan-500/30 rounded-lg text-left transition-all group">
+                      className="flex-1 min-w-0 flex items-center justify-between gap-3 px-3 sm:px-4 py-3 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-cyan-500/30 rounded-lg text-left transition-all group">
                       <div className="flex items-start gap-2.5 min-w-0">
                         <span className="mt-0.5 flex-shrink-0 w-5 h-5 rounded bg-gray-700 group-hover:bg-cyan-500/20 text-gray-400 group-hover:text-cyan-400 text-xs font-bold flex items-center justify-center transition-colors">{reportId}</span>
-                        <div>
+                        <div className="min-w-0 break-words">
                           <div className="text-sm font-medium text-white group-hover:text-cyan-300 transition-colors">{label}</div>
                           <div className="text-xs text-gray-500 mt-0.5">{desc}</div>
                         </div>

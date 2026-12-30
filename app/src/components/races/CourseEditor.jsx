@@ -67,20 +67,21 @@ export default function CourseEditor({ race, stops: saved, stations, tz, canEdit
     <div data-course={race.id} className="space-y-2">
       {stops.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-gray-500">
+          {/* a table on wide screens; on a phone each stop is a small card */}
+          <table className="block md:table w-full text-sm">
+            <thead className="hidden md:table-header-group"><tr className="text-left text-xs text-gray-500">
               <th className="py-1 pr-2 w-8">#</th><th className="py-1 pr-2">Station</th><th className="py-1 pr-2 w-24">Mile</th><th className="py-1 pr-2 w-20">Leg</th><th className="py-1 pr-2 w-52">Cutoff</th>{canEdit && <th className="w-24" />}
             </tr></thead>
-            <tbody>
+            <tbody className="block md:table-row-group">
               {stops.map((s, i) => {
                 const leg = i ? Number(s.mile) - Number(stops[i - 1].mile) : null;
                 return (
-                  <tr key={s.id || `new${i}`} data-stop={i} className="align-top border-t border-gray-800/60">
-                    <td className="py-1.5 pr-2 text-gray-500 font-mono text-xs pt-3">{i + 1}</td>
-                    <td className="py-1.5 pr-2">
-                      <div className="flex items-center gap-2">
+                  <tr key={s.id || `new${i}`} data-stop={i} className="flex flex-wrap items-start gap-x-2 md:table-row py-1.5 md:py-0 align-top border-t border-gray-800/60">
+                    <td className="order-1 w-5 md:w-auto py-1.5 md:pr-2 text-gray-500 font-mono text-xs pt-3">{i + 1}</td>
+                    <td className="order-2 flex-1 basis-[calc(100%-9rem)] min-w-0 py-1.5 md:pr-2">
+                      <div className="flex flex-wrap md:flex-nowrap items-center gap-x-2 gap-y-1">
                         {canEdit ? (
-                          <select value={s.station_id} onChange={(e) => set(i, { station_id: e.target.value })} aria-label={`Station of stop ${i + 1}`} className={`${input} w-full min-w-[150px]`}>
+                          <select value={s.station_id} onChange={(e) => set(i, { station_id: e.target.value })} aria-label={`Station of stop ${i + 1}`} className={`${input} w-full md:min-w-[150px]`}>
                             <option value="">— Station —</option>
                             {stations.map((st) => <option key={st.id} value={st.id}>{nameOf[st.id]}</option>)}
                           </select>
@@ -89,15 +90,15 @@ export default function CourseEditor({ race, stops: saved, stations, tz, canEdit
                       </div>
                       {canEdit && problems[i] && <p className="text-xs text-amber-400 mt-1">{problems[i]}</p>}
                     </td>
-                    <td className="py-1.5 pr-2">{canEdit
+                    <td className="order-4 ml-7 md:ml-0 py-1 md:py-1.5 md:pr-2"><span className="md:hidden text-xs text-gray-500 mr-2">Mile</span>{canEdit
                       ? <input type="number" min="0" step="0.1" value={s.mile} onChange={(e) => set(i, { mile: e.target.value })} aria-label={`Mile of stop ${i + 1}`} className={`${input} w-20`} />
                       : <span className="text-gray-300 font-mono">{s.mile}</span>}</td>
-                    <td className="py-1.5 pr-2 text-xs text-gray-500 pt-3 whitespace-nowrap">{leg !== null && leg >= 0 ? `${leg.toFixed(1)} mi` : ""}</td>
-                    <td className="py-1.5 pr-2">{canEdit
+                    <td className="order-4 py-1 md:py-1.5 md:pr-2 text-xs text-gray-500 pt-3 md:pt-3 whitespace-nowrap">{leg !== null && leg >= 0 ? `${leg.toFixed(1)} mi` : ""}</td>
+                    <td className={`order-5 ml-7 md:ml-0 max-w-[calc(100%-1.75rem)] md:max-w-none py-1 md:py-1.5 md:pr-2 ${canEdit || s.cutoff ? "" : "hidden md:table-cell"}`}><span className="md:hidden text-xs text-gray-500 mr-2">Cutoff</span>{canEdit
                       ? <input type="datetime-local" value={s.cutoff} onChange={(e) => set(i, { cutoff: e.target.value })} aria-label={`Cutoff of stop ${i + 1}`} className={input} />
                       : <span className="text-gray-400 text-xs">{s.cutoff ? formatEventDateTime(fromEventLocalInput(s.cutoff, tz), tz) : "—"}</span>}</td>
-                    {canEdit && <td className="py-1.5 pt-2.5">
-                      <div className="flex gap-1.5 text-gray-500">
+                    {canEdit && <td className="order-3 md:order-none py-1.5 pt-2.5">
+                      <div className="flex gap-3 md:gap-1.5 text-gray-500">
                         <button title="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="hover:text-white disabled:opacity-25"><ArrowUp className="w-4 h-4" /></button>
                         <button title="Move down" disabled={i === stops.length - 1} onClick={() => move(i, 1)} className="hover:text-white disabled:opacity-25"><ArrowDown className="w-4 h-4" /></button>
                         <button title="Remove stop" onClick={() => change(stops.filter((_, n) => n !== i))} className="hover:text-red-400"><Trash2 className="w-4 h-4" /></button>
@@ -123,11 +124,11 @@ export default function CourseEditor({ race, stops: saved, stations, tz, canEdit
           {rep && (
             <div data-repeat className="bg-gray-950 border border-gray-800 rounded-lg p-3 flex flex-wrap items-center gap-2 text-sm text-gray-300">
               <span>Run from</span>
-              <select aria-label="First stop of the lap" value={rep.from} onChange={(e) => setRep({ ...rep, from: +e.target.value, to: Math.max(rep.to, +e.target.value) })} className={input}>
+              <select aria-label="First stop of the lap" value={rep.from} onChange={(e) => setRep({ ...rep, from: +e.target.value, to: Math.max(rep.to, +e.target.value) })} className={`${input} max-w-full`}>
                 {stops.map((_, i) => i > 0 && <option key={i} value={i}>{optionText(i)}</option>)}
               </select>
               <span>to</span>
-              <select aria-label="Last stop of the lap" value={rep.to} onChange={(e) => setRep({ ...rep, to: +e.target.value })} className={input}>
+              <select aria-label="Last stop of the lap" value={rep.to} onChange={(e) => setRep({ ...rep, to: +e.target.value })} className={`${input} max-w-full`}>
                 {stops.map((_, i) => i >= rep.from && <option key={i} value={i}>{optionText(i)}</option>)}
               </select>
               <input aria-label="Times" type="number" min="2" max="50" value={rep.times} onChange={(e) => setRep({ ...rep, times: +e.target.value })} className={`${input} w-16`} />

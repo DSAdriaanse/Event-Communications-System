@@ -134,25 +134,25 @@ export default function BibTracker() {
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-6xl mx-auto space-y-5">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex-1 min-w-[11rem]">
             <h1 className="text-2xl font-bold text-white">Bib Tracker</h1>
             <p className="text-gray-500 text-sm mt-1">{activeEvent?.name}</p>
           </div>
           <div className="flex gap-2">
             <button onClick={() => setShowImport(true)}
-              className="flex items-center gap-2 px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-300 transition-all">
+              className="flex items-center gap-2 whitespace-nowrap px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-300 transition-all">
               <Upload className="w-3.5 h-3.5" /> Import CSV
             </button>
             <button onClick={() => setShowAdd(true)}
-              className="flex items-center gap-2 px-3 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-xs transition-all">
+              className="flex items-center gap-2 whitespace-nowrap px-3 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-xs transition-all">
               <Plus className="w-3.5 h-3.5" /> Add Participant
             </button>
           </div>
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-5 gap-3">
+        <div className="grid grid-cols-5 gap-2 sm:gap-3">
           {[
             { label: "Total", value: stats.total, color: "text-white" },
             { label: "Active", value: stats.active, color: "text-emerald-400" },
@@ -160,9 +160,9 @@ export default function BibTracker() {
             { label: "DNF", value: stats.dnf, color: "text-red-400" },
             { label: "Finished", value: stats.completed, color: "text-cyan-400" },
           ].map(({ label, value, color }) => (
-            <div key={label} className="bg-gray-900 border border-gray-800 rounded-xl p-3 text-center">
+            <div key={label} className="bg-gray-900 border border-gray-800 rounded-xl px-0.5 py-3 sm:p-3 text-center">
               <div className={`text-2xl font-bold ${color}`}>{value}</div>
-              <div className="text-xs text-gray-500 mt-0.5">{label}</div>
+              <div className="text-[11px] sm:text-xs text-gray-500 mt-0.5">{label}</div>
             </div>
           ))}
         </div>

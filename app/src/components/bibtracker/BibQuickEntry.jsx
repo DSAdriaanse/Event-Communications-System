@@ -88,34 +88,34 @@ export default function BibQuickEntry({ stations, onSubmit, participants }) {
         </div>
 
         {/* Buttons */}
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1 w-full sm:w-auto">
           <label className="text-xs text-gray-500">Action</label>
-          <div className="flex gap-2">
+          <div className="grid grid-cols-4 gap-2 sm:flex">
             <button
               onClick={() => submit("Seen")}
               disabled={bibInput.trim().length === 0 || submitting}
-              className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-lg text-sm transition-all"
+              className="flex items-center justify-center gap-1 sm:gap-1.5 px-1 sm:px-4 py-2.5 sm:py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-lg text-sm transition-all"
             >
               <MapPin className="w-3.5 h-3.5" /> Seen
             </button>
             <button
               onClick={() => submit("DNF")}
               disabled={bibInput.trim().length === 0 || submitting}
-              className="flex items-center gap-1.5 px-3 py-2 bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-lg text-sm transition-all"
+              className="flex items-center justify-center gap-1 sm:gap-1.5 px-1 sm:px-3 py-2.5 sm:py-2 bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-lg text-sm transition-all"
             >
               <XCircle className="w-3.5 h-3.5" /> DNF
             </button>
             <button
               onClick={() => submit("DNS")}
               disabled={bibInput.trim().length === 0 || submitting}
-              className="flex items-center gap-1.5 px-3 py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-lg text-sm transition-all"
+              className="flex items-center justify-center gap-1 sm:gap-1.5 px-1 sm:px-3 py-2.5 sm:py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-lg text-sm transition-all"
             >
               <XCircle className="w-3.5 h-3.5" /> DNS
             </button>
             <button
               onClick={() => submit("Completed")}
               disabled={bibInput.trim().length === 0 || submitting}
-              className="flex items-center gap-1.5 px-3 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-lg text-sm transition-all"
+              className="flex items-center justify-center gap-1 sm:gap-1.5 px-1 sm:px-3 py-2.5 sm:py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-lg text-sm transition-all"
             >
               <CheckCircle className="w-3.5 h-3.5" /> Finish
             </button>

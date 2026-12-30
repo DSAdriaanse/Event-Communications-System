@@ -133,18 +133,18 @@ export default function AideStations() {
   return (
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-5xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex-1 min-w-[11rem]">
             <h1 className="text-2xl font-bold text-white">Positions</h1>
             <p className="text-gray-500 text-sm mt-1">{stations.length} positions configured{activeEvent ? ` · ${activeEvent.name}` : ""}</p>
           </div>
-          <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
+          <button onClick={openNew} className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
             <Plus className="w-4 h-4" /> Add Position
           </button>
         </div>
 
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
-          <div className="grid grid-cols-[24px_auto_1fr_1fr_1fr_auto] px-4 py-3 border-b border-gray-800 text-xs text-gray-500 font-medium uppercase tracking-wider gap-3">
+          <div className="hidden md:grid grid-cols-[24px_auto_1fr_1fr_1fr_auto] px-4 py-3 border-b border-gray-800 text-xs text-gray-500 font-medium uppercase tracking-wider gap-3">
             <span></span><span>ID</span><span>Name / Type</span><span>Frequencies</span><span>Status</span><span className="text-right">Actions</span>
           </div>
           {loading ? (
@@ -162,17 +162,19 @@ export default function AideStations() {
                           <div
                             ref={provided.innerRef}
                             {...provided.draggableProps}
-                            className={`grid grid-cols-[24px_auto_1fr_1fr_1fr_auto] px-4 py-3.5 border-b border-gray-800/50 items-center gap-3 transition-colors ${snapshot.isDragging ? "bg-gray-700" : "hover:bg-gray-800/40"}`}
+                            className={`grid grid-cols-[16px_minmax(0,1fr)_auto] md:grid-cols-[24px_auto_1fr_1fr_1fr_auto] px-4 py-3.5 border-b border-gray-800/50 items-center gap-3 transition-colors ${snapshot.isDragging ? "bg-gray-700" : "hover:bg-gray-800/40"}`}
                           >
                             <div {...provided.dragHandleProps} className="text-gray-600 hover:text-gray-400 cursor-grab active:cursor-grabbing">
                               <GripVertical className="w-4 h-4" />
                             </div>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 md:contents">
                             <span className="text-xs font-bold font-mono text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded whitespace-nowrap">{st.station_id}</span>
-                            <div>
+                            <div className="flex-1 min-w-[8rem]">
                               <div className="text-white font-medium text-sm">{st.name}</div>
                               <div className={`text-xs ${TYPE_COLORS[st.type] || "text-gray-400"}`}>{st.type}</div>
                             </div>
-                            <div className="text-xs text-gray-400">
+                            <span className="basis-full h-0 md:hidden" />
+                            <div className="text-xs text-gray-400 order-2 md:order-none">
                               {st.primary_frequency_id ? (() => {
                                 const getFreqName = (id) => {
                                   if (!id) return null;
@@ -188,6 +190,7 @@ export default function AideStations() {
                               })() : "—"}
                             </div>
                             <span className={`inline-block px-2 py-0.5 rounded-full text-xs border w-fit ${STATUS_COLORS[st.status]}`}>{st.status}</span>
+                            </div>
                             <div className="flex items-center justify-end gap-2">
                               <button onClick={() => openEdit(st)} className="p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>
                               <button onClick={() => del(st.id)} className="p-1.5 text-gray-500 hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
@@ -313,7 +316,7 @@ export default function AideStations() {
                 ))}
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Start Date/Time</label>
                   <input type="datetime-local" value={form.start_datetime || ""} onChange={e => setForm(f => ({ ...f, start_datetime: e.target.value }))}

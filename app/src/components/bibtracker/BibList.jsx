@@ -21,7 +21,7 @@ export default function BibList({ participants, updates, races = [], loading, on
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
       {/* Header */}
-      <div className="grid grid-cols-5 px-4 py-2.5 border-b border-gray-800 text-xs font-medium uppercase tracking-wider text-gray-500">
+      <div className="hidden md:grid grid-cols-5 gap-3 px-4 py-2.5 border-b border-gray-800 text-xs font-medium uppercase tracking-wider text-gray-500">
         <span>Bib #</span>
         <span className="col-span-2">Name</span>
         <span>Status</span>
@@ -36,24 +36,25 @@ export default function BibList({ participants, updates, races = [], loading, on
             <div
               key={p.id}
               onClick={() => onSelect(p)}
-              className={`grid grid-cols-5 px-4 py-3 cursor-pointer transition-colors items-center ${
+              className={`flex flex-wrap gap-x-3 gap-y-1.5 md:grid md:grid-cols-5 md:gap-3 px-4 py-3 cursor-pointer transition-colors items-center ${
                 selectedId === p.id ? "bg-cyan-500/10 border-l-2 border-cyan-500" : "hover:bg-gray-800/60"
               }`}
             >
               <span className="text-cyan-400 font-mono font-bold text-sm flex items-center gap-2 flex-wrap">{p.bib_number}<RaceTag race={races.find(r => r.id === p.race_id)} races={races} /></span>
-              <span className="col-span-2 text-white text-sm truncate">{p.runner_name}</span>
+              <span className="col-span-2 flex-1 min-w-0 text-white text-sm truncate">{p.runner_name}</span>
+              <span className="basis-full h-0 md:hidden" />
               <span>
                 <span className={`inline-block px-2 py-0.5 rounded-full text-xs border ${STATUS_STYLE[p.status] || "bg-gray-700 text-gray-300"}`}>
                   {p.status || "Active"}
                 </span>
               </span>
-              <span className="text-xs text-gray-500">
+              <span className="flex flex-wrap gap-x-2 md:block text-xs text-gray-500">
                 {p.current_location_name
                   ? <span className="text-gray-400">{p.current_location_name}</span>
                   : <span className="italic text-gray-700">—</span>
                 }
                 {lastUpdate && (
-                  <div className="text-gray-700 mt-0.5">
+                  <div className="text-gray-600 md:mt-0.5">
                     {formatEventTime(lastUpdate.timestamp, tz, false)}
                   </div>
                 )}

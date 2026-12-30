@@ -273,18 +273,18 @@ export default function NetControl() {
       <div className="max-w-5xl mx-auto space-y-6">
 
         {/* Header */}
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-white">NCO Task Assistant</h1>
             <p className="text-gray-500 text-sm mt-1">{activeEvent?.name} · NCS: {activeEvent?.net_control_callsign || "—"}</p>
           </div>
           <div className="text-right text-xs text-gray-600">
-            <div className="text-gray-400 font-mono text-lg">{formatEventTime(new Date().toISOString(), tz)}</div>
+            <div className="text-gray-400 font-mono text-lg whitespace-nowrap">{formatEventTime(new Date().toISOString(), tz)}</div>
           </div>
         </div>
 
         {/* Situational awareness bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <div className={`border rounded-xl p-4 text-center ${unackedMsgs.length > 0 ? "bg-red-500/10 border-red-500/40" : "bg-gray-900 border-gray-800"}`}>
             <div className={`text-2xl font-bold ${unackedMsgs.length > 0 ? "text-red-400" : "text-gray-400"}`}>{unackedMsgs.length}</div>
             <div className="text-xs text-gray-500 mt-1">Unacked Priority+ Msgs</div>
