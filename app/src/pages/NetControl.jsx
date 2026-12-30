@@ -1,3 +1,4 @@
+import { isModuleEnabled } from "@/lib/modules";
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Pencil, Plus, Radio, Save, Trash2, Undo2, X } from "lucide-react";
 import { db } from "@/api/ecs";
@@ -5,8 +6,8 @@ import { useEvent } from "@/components/EventContext";
 import { useAuth } from "@/components/PinGate";
 import { now } from "@/lib/clock";
 import { formatEventDate, formatEventDateTime, formatEventTime } from "@/lib/eventTime";
-import { chime, setAlertPrefs, useAlertPrefs } from "@/lib/ncoAlerts";
-import { isNetControl, nextSlot, scheduleText, STANDARD, STEPS } from "@/lib/ncoTasks";
+import { chime, setAlertPrefs, testAlert, useAlertPrefs } from "@/lib/ncoAlerts";
+import { isNetControl, LEAD_MS, nextSlot, scheduleText, STANDARD, STEPS } from "@/lib/ncoTasks";
 import { markDone, myCallsign, undoDone, useNcoTasks } from "@/lib/useNcoTasks";
 import { duration } from "@/lib/watch";
 
@@ -62,7 +63,7 @@ function TaskForm({ task, tz, onSave, onCancel }) {
 
 export default function NetControl() {
   const { activeEvent, activeEventId } = useEvent();
-  const { canEdit } = useAuth();
+  const { canEdit, isAdmin } = useAuth();
   const tz = activeEvent?.timezone || "America/Phoenix";
   const { tasks, assignments, t } = useNcoTasks(activeEvent);
   const { mode, sound } = useAlertPrefs();
@@ -102,7 +103,12 @@ export default function NetControl() {
   const remove = (x) => { if (confirm(`Delete the task "${x.label}" from this event?`)) act(() => db.ncoTasks.delete(x.id)); };
   const addStandard = () => act(async () => { for (const x of STANDARD) await db.ncoTasks.create({ ...x, event_id: activeEventId, since: iso(t) }); });
   const unackedMsgs = messages.filter((m) => m.priority === "Emergency" || m.priority === "Priority");
-  const nco = isNetControl(callsign, activeEvent, assignments, t), alerting = mode === "on" || (mode === "auto" && nco);
+// why no card would appear on this device, the first thing to fix first
+  const blocked = mode === "off" ? "No alerts: they are switched off on this device."
+    : activeEvent.status !== "Active" ? `No alerts: this event is "${activeEvent.status || "Planning"}". Set it to Active on the Events page.`
+    : !isModuleEnabled(activeEvent, "NetControl") ? "No alerts: the NCO Task Assistant is switched off for this event."
+    : mode === "auto" && !isAdmin && !isNetControl(callsign, activeEvent, assignments, t) ? `No alerts: ${callsign.trim() ? `${callsign.trim()} is not net control right now` : "enter your callsign"}. Net control is the event's NCS callsign, or an assignment with the role Net Control during its times. Or choose Always.`
+    : !tasks?.length ? "No alerts: this event has no tasks yet." : "";
 
   return (
     <div className="min-h-screen bg-gray-950 p-6">
@@ -128,9 +134,10 @@ export default function NetControl() {
 
         <div data-alert-settings className="bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-gray-400">
           <label className="flex items-center gap-2">Your callsign <input aria-label="Your callsign" value={callsign} maxLength={40} onChange={(e) => { const v = e.target.value.toUpperCase(); setCallsign(v); localStorage.setItem("ecs_nco_callsign", v.trim()); }} className={`${field} w-28`} /></label>
-          <label className="flex items-center gap-2">Alerts on this device <select aria-label="Alerts on this device" value={mode} onChange={(e) => setAlertPrefs({ mode: e.target.value })} className={field}><option value="auto">When I am net control</option><option value="on">Always</option><option value="off">Never</option></select></label>
+          <label className="flex items-center gap-2">Alerts on this device <select aria-label="Alerts on this device" value={mode} onChange={(e) => setAlertPrefs({ mode: e.target.value })} className={field}><option value="auto">Automatic</option><option value="on">Always</option><option value="off">Never</option></select></label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={sound} onChange={(e) => { setAlertPrefs({ sound: e.target.checked }); if (e.target.checked) chime(); }} className="accent-cyan-500" /> Sound</label>
-          <p data-alerting className={`text-xs w-full ${alerting ? "text-emerald-400" : "text-gray-500"}`}>{alerting ? (activeEvent.status === "Active" ? "Alerts are on." : "Alerts start when the event is set to Active.") : mode === "off" ? "Alerts are off." : `No alerts: ${callsign.trim() ? `${callsign.trim()} is not net control right now` : "enter your callsign"}. Net control is the event's NCS callsign, or an assignment with the role Net Control during its times.`}</p>
+          <button type="button" onClick={testAlert} className="px-3 py-2 rounded-lg text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200">Test alert</button>
+          <p data-alerting className={`text-xs w-full ${blocked ? "text-amber-400" : "text-emerald-400"}`}>{blocked || `Alerts are on. Next: ${tasks[0].label}, ${tasks[0].state.level === "ok" ? `card at ${time(tasks[0].state.due - LEAD_MS)}` : "now"}.`}</p>
         </div>
 
         {error && !doing && <p role="alert" className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3">{error}</p>}
