@@ -21,6 +21,7 @@ import ResourceRequests from './pages/ResourceRequests';
 import BibTracker from './pages/BibTracker';
 import Races from './pages/Races';
 import BibWatch from './pages/BibWatch';
+import BulkEntry from './pages/BulkEntry';
 import TimingReport from './pages/TimingReport';
 import EventReport from './pages/EventReport';
 import EventSchedule from './pages/EventSchedule';
@@ -46,6 +47,7 @@ const AppRoutes = () => {
       <Route path="/Landing" element={<LayoutWrapper currentPageName="Landing"><Landing /></LayoutWrapper>} />
       <Route path="/Dashboard" element={<LayoutWrapper currentPageName="Dashboard"><Dashboard /></LayoutWrapper>} />
       <Route path="/Communications" element={<LayoutWrapper currentPageName="Communications"><Communications /></LayoutWrapper>} />
+      <Route path="/BulkEntry" element={<LayoutWrapper currentPageName="BulkEntry"><BulkEntry /></LayoutWrapper>} />
       <Route path="/IncidentMap" element={<LayoutWrapper currentPageName="IncidentMap"><IncidentMap /></LayoutWrapper>} />
       <Route path="/AideStations" element={<LayoutWrapper currentPageName="AideStations"><AideStations /></LayoutWrapper>} />
       <Route path="/Frequencies" element={<LayoutWrapper currentPageName="Frequencies"><Frequencies /></LayoutWrapper>} />

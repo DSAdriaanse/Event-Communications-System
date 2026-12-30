@@ -1,3 +1,4 @@
+import { Rows3 } from "lucide-react";
 import TaskAlerts from "@/components/nco/TaskAlerts";
 import EventClock from "@/components/EventClock";
 import Copyright from "@/components/Copyright";
@@ -22,6 +23,7 @@ const DEFAULT_NAV_GROUPS = [
     items: [
       { label: "Dashboard", page: "Dashboard", icon: Shield },
       { label: "Communications Log", page: "Communications", icon: MessageSquare },
+      { label: "Bulk Entry", page: "BulkEntry", icon: Rows3 },
       { label: "Event Map", page: "IncidentMap", icon: MapPin },
       { label: "Positions", page: "AideStations", icon: Radio },
       { label: "Frequencies", page: "Frequencies", icon: Zap },

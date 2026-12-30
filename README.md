@@ -134,6 +134,15 @@ It only knows what has been logged. It is a reminder to check on people, not pro
 in bib order. Under the title it lists the settings of each race that the
 numbers rest on. It follows new entries by itself, and **Print** makes a landscape copy with the time it was made.
 
+### Bulk Entry
+For net control, when a station without a connection reads its list over the radio. One sheet per station: requests, bibs and messages, each with the time it
+happened. Enter goes to the next row and Ctrl+Enter saves everything. A time later than now is taken as yesterday's. Rows that look like something that is
+already there (the same bib and entry within 10 minutes, or the same request code or type) are pointed out and left out, unless you tick **Save it anyway**.
+Rows that could not be saved stay on the sheet, and saving again does not make anything twice.
+
+**Print blank form** makes the paper that goes with it, the Station Relay Form, with the same parts in the same order: for one station, one page for each
+station that is not closed, or without a station. Print them before the event and leave them at the stations.
+
 ### Working together
 - **Offline:** a red bar across the top says when the server cannot be reached. What is on the screen may then be out of date. It checks every 15 seconds, so
   it can take up to about 25 seconds to notice a connection that died silently.
