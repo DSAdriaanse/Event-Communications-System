@@ -29,6 +29,29 @@ export function overlayStyle(o) {
   const shape = WAYPOINT_SHAPES.includes(o?.waypoint_shape) ? o.waypoint_shape : "diamond";
   return { track, waypoint: wp, shape, outline: brightness(wp) > 0.5 ? "#111827" : "#ffffff" };
 }
+/**
+ * The tracks, routes and areas of an overlay that can be colored one by one.
+ * key is the feature's name when that name is unique among them, otherwise "#<position in the file>",
+ * so a color override survives replacing the file with a newer version that keeps the same names.
+ */
+export function trackItems(geojson) {
+  const items = [];
+  (geojson?.features || []).forEach((feature, i) => {
+    const kind = feature.properties?.kind;
+    if (kind === "line" || kind === "area") items.push({ feature, kind, index: i, name: (feature.properties?.name || "").trim() });
+  });
+  const count = {};
+  items.forEach((t) => { count[t.name.toLowerCase()] = (count[t.name.toLowerCase()] || 0) + 1; });
+  items.forEach((t) => { t.key = t.name && count[t.name.toLowerCase()] === 1 ? t.name : `#${t.index + 1}`; });
+  return items;
+}
+
+/** Color a track is drawn in: its own override, otherwise the overlay's color. */
+export function trackColor(overlay, key) {
+  const c = overlay?.track_colors?.[key];
+  return /^#[0-9a-f]{6}$/i.test(c || "") ? c : overlayStyle(overlay).track;
+}
+
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;     // what we are willing to read
 const MAX_GEOJSON_BYTES = 4 * 1024 * 1024;          // what we store (the server field allows 6 MB)
 const MAX_WAYPOINTS = 5000;

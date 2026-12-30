@@ -12,6 +12,19 @@ function check(record) {
   });
   const shape = record.getString("waypoint_shape");
   if (shape && SHAPES.indexOf(shape) === -1) throw new BadRequestError("Waypoint symbol must be one of: " + SHAPES.join(", ") + ".");
+  const tc = record.getString("track_colors");
+  if (tc && tc !== "null") {
+    let o;
+    try { o = JSON.parse(tc); } catch (_) { throw new BadRequestError("Track colors are not valid JSON."); }
+    if (!o || typeof o !== "object" || Array.isArray(o)) throw new BadRequestError("Track colors must be an object of track to color.");
+    const keys = Object.keys(o);
+    if (keys.length > 2000) throw new BadRequestError("Too many track colors (limit 2000).");
+    keys.forEach((k) => {
+      if (k.length > 250 || typeof o[k] !== "string" || !/^#[0-9a-fA-F]{6}$/.test(o[k])) {
+        throw new BadRequestError("Track colors must look like #22c55e.");
+      }
+    });
+  }
   const raw = record.getString("geojson");
   if (!raw || raw === "null") return;
   let gj;

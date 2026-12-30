@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { db } from "@/api/ecs";
-import { OVERLAY_COLORS, WAYPOINT_COLORS, WAYPOINT_SHAPES, overlayStats, overlayStyle, parseOverlayFile, syncWaypointPositions } from "@/lib/overlays";
+import { OVERLAY_COLORS, WAYPOINT_COLORS, WAYPOINT_SHAPES, overlayStats, overlayStyle, parseOverlayFile, syncWaypointPositions, trackColor, trackItems } from "@/lib/overlays";
 import { Eye, EyeOff, Maximize2, Palette, Trash2, Upload } from "lucide-react";
 
 // Side-panel section on the Event Map: upload GPX / KML / KMZ, show or hide (just for you), zoom, style, delete.
@@ -31,6 +31,39 @@ function Swatches({ colors, value, onPick }) {
   ));
 }
 
+const MAX_TRACK_ROWS = 200;
+
+/** One row per track, route or area in the file: its color (the overlay's color unless changed) and a Reset. */
+function TrackColors({ overlay, save }) {
+  const items = trackItems(overlay.geojson);
+  if (!items.length) return null;
+  const set = overlay.track_colors || {};
+  const put = (key, color) => {
+    const next = { ...(overlay.track_colors || {}) };
+    if (color) next[key] = color; else delete next[key];
+    save({ track_colors: next });
+  };
+  const changed = items.filter((t) => set[t.key]).length;
+  return (
+    <div data-track-colors>
+      <div className="flex items-center justify-between mb-1">
+        <p className="text-[11px] text-gray-500">Individual tracks ({items.length}). Unchanged ones use the color above.</p>
+        {changed > 0 && <button onClick={() => save({ track_colors: {} })} className="text-[11px] text-gray-300 underline cursor-pointer flex-shrink-0 ml-2">Reset all</button>}
+      </div>
+      <div className="max-h-44 overflow-y-auto space-y-1 pr-1">
+        {items.slice(0, MAX_TRACK_ROWS).map((t) => (
+          <div key={t.key} data-track={t.key} className="flex items-center gap-2">
+            <ColorPick value={trackColor(overlay, t.key)} title="Color for this track" onCommit={(c) => put(t.key, c)} />
+            <span className="text-xs text-gray-200 truncate flex-1" title={t.name || "Unnamed"}>{t.name || <em className="text-gray-500">Unnamed {t.kind === "area" ? "area" : "track"}</em>}</span>
+            <button onClick={() => put(t.key, null)} disabled={!set[t.key]} className="px-1.5 py-0.5 text-[11px] rounded border border-gray-600 text-gray-300 disabled:opacity-30 cursor-pointer">Reset</button>
+          </div>
+        ))}
+      </div>
+      {items.length > MAX_TRACK_ROWS && <p className="text-[11px] text-gray-500 mt-1">Showing the first {MAX_TRACK_ROWS} of {items.length}.</p>}
+    </div>
+  );
+}
+
 /** Track color, waypoint color and waypoint symbol for one overlay. Saved for everybody. */
 function StyleEditor({ overlay, save }) {
   const st = overlayStyle(overlay);
@@ -38,12 +71,13 @@ function StyleEditor({ overlay, save }) {
   return (
     <div className="mt-2 pt-2 border-t border-gray-700 space-y-2" data-style-editor>
       <div>
-        <p className="text-[11px] text-gray-500 mb-1">Track and area color</p>
+        <p className="text-[11px] text-gray-500 mb-1">Overlay color (all tracks and areas)</p>
         <div className="flex flex-wrap items-center gap-1.5">
           <Swatches colors={OVERLAY_COLORS} value={st.track} onPick={(c) => save({ color: c })} />
           <ColorPick value={st.track} title="Pick any color" onCommit={(c) => save({ color: c })} />
         </div>
       </div>
+      <TrackColors overlay={overlay} save={save} />
       <div>
         <p className="text-[11px] text-gray-500 mb-1">Waypoint color {auto && <span className="text-gray-600">(automatic: contrasts with the track)</span>}</p>
         <div className="flex flex-wrap items-center gap-1.5">
