@@ -42,11 +42,14 @@ const pace = (stops, list, opt = {}) => {
 };
 is("first leg from the start", pace(line, ["1 In 4"]), "2.5 mph, clock - at 10, in 4");
 is("time in the station does not count", pace(line, ["1 In 4", "1 Out 9", "2 In 13", "2 Out 14"]), "2.5 mph, clock 14 at 20, in -");
-is("seen only: it does", pace(line, ["1 Seen 4", "2 Seen 10"], { inOut: false }), "2 mph, clock 10 at 20, in -");
+is("seen only: it does", pace(line, ["1 Seen 4", "2 Seen 10"], { inOut: false }), "1.667 mph, clock 10 at 20, in -");
 is("an Out without an In", pace(line, ["1 Out 5"]), "2 mph, clock 5 at 10, in -");
 is("in again after going out", pace(line, ["1 In 4", "1 Out 5", "1 In 5.5"]), "2.5 mph, clock - at 10, in 5.5");
 is("tapped before the start", pace(line, ["0 Out -0.5"]), "0 mph, clock 0 at 0, in -");
 is("a skipped station", pace(line, ["1 Out 4", "3 In 12"]), "2.5 mph, clock - at 30, in 12");
+is("the last leg counts, not the average", pace(line, ["1 In 4", "1 Out 5", "2 In 10"]), "2 mph, clock - at 20, in 10");
+is("In at one, nothing at the next, Out at the third", pace(line, ["1 In 4", "3 Out 14"]), "2 mph, clock 14 at 30, in -");
+{ const g = progress(course(line), [{ stop: 1, t: 104 * H, type: "Out" }, { stop: 3, t: 114 * H, type: "Out" }], { start: 100 * H, inOut: true }); is("and says which miles", [g.pace, g.paceFrom, g.paceTo].join(), "2,10,30"); }
 is("no start time", pace(line, ["1 Out 4"], { start: null }), "0 mph, clock 4 at 10, in -");
 is("a leg nobody can run says nothing about pace", pace(line, ["1 In 0.1", "1 Out 1", "2 In 5"], { fastMph: 12 }), "2.5 mph, clock - at 20, in 5");
 is("placed by hand before the start: the clock runs from the entry", pace(line, ["1 Out -1"], { fastMph: 12 }), "0 mph, clock -1 at 10, in -");

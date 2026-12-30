@@ -92,6 +92,14 @@ export default function BibWatch() {
       </table>
     );
   };
+  /** The pace behind the projection, and where it comes from. */
+  const paceText = (p, race, w) => {
+    const own = p.pace_mph ? `from mile ${p.pace_from} to ${p.pace_to}` : "";
+    if (!w.estimated) return `${formatPace(w.pace)}, their own ${own}`;
+    if (own) return `${formatPace(w.pace)}, the race's expected pace. Their own ${own}: ${formatPace(p.pace_mph)}`;
+    const why = race.start_time && p.clock_mile > 0 ? ". Their own was too fast to count" : "";
+    return (w.pace ? `${formatPace(w.pace)}, the race's expected pace` : "No expected pace set for the race") + why;
+  };
   const settle = async (p, right) => {
     if (!right && !confirm(`Delete this entry of bib ${p.bib_number}: ${odd(p)}?`)) return;
     try { await (right ? acceptSighting(activeEventId, p.odd_id) : db.participantStatusUpdates.delete(p.odd_id)); }
@@ -119,7 +127,7 @@ export default function BibWatch() {
           {w.plan ? <>
             {planTable(w)}
             {w.leaveBy && w.level === "in" && <p className={w.leaveBy < t ? "text-red-400" : "text-gray-300"}>{w.leaveBy < t ? "Had to leave by" : "Leave by"} {time(w.leaveBy)} to make the gates</p>}
-            <p className="text-gray-600">{w.pace ? `${formatPace(w.pace)}${w.estimated ? ", the race's expected pace" : " so far"}` : "No expected pace set for the race"}{w.plan.some((g) => g.kind === "finish" && g.arrive) && inOut ? ". Finish without more rest" : ""}{w.skipped?.length ? `. ${w.skipped.map((s) => station(s.station_id)).join(", ")} will be closed` : ""}</p>
+            <p className="text-gray-600">{paceText(p, race, w)}{w.plan.some((g) => g.kind === "finish" && g.arrive) && inOut ? ". Finish without more rest" : ""}{w.skipped?.length ? `. ${w.skipped.map((s) => station(s.station_id)).join(", ")} will be closed` : ""}</p>
           </> : w.level === "waiting" ? <>Starts {time(w.from)}</> : REASON[w.level]?.(w, race)}
         </div>
       </div>
