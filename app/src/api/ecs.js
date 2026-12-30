@@ -17,6 +17,7 @@ const COLLECTIONS = {
   eventDocuments: 'event_documents',
   bulletins: 'bulletins',
   appConfig: 'app_config',
+  eventOverlays: 'event_overlays',
 };
 
 const PB_DATE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?Z$/;

@@ -71,6 +71,7 @@ const EXPORT_MAP = [
   ["participants", "participants"],
   ["participant_updates", "participant_status_updates"],
   ["documents", "event_documents"],
+  ["overlays", "event_overlays"],
 ];
 
 function strip(o) {

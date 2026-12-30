@@ -4,6 +4,7 @@ import { useEvent } from "@/components/EventContext";
 import { Plus, Edit2, Trash2, X, Save, MapPin, Radio, GripVertical } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { parseAsUTC } from "@/lib/eventTime";
+import { findWaypoint, waypointsOf } from "@/lib/overlays";
 
 const STATUS_COLORS = {
   Active: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
@@ -22,11 +23,12 @@ const TYPE_COLORS = {
   "Other": "text-gray-400",
 };
 
-const empty = { name: "", station_id: "", latitude: "", longitude: "", address: "", type: "Aide Station", status: "Standby", start_datetime: "", end_datetime: "", primary_frequency_id: "", backup_frequency_id: "", assets: [], notes: "", position_source: "None", tracking_identifier: "" };
+const empty = { name: "", station_id: "", latitude: "", longitude: "", address: "", type: "Aide Station", status: "Standby", start_datetime: "", end_datetime: "", primary_frequency_id: "", backup_frequency_id: "", assets: [], notes: "", position_source: "None", tracking_identifier: "", waypoint_name: "" };
 
 export default function AideStations() {
   const [stations, setStations] = useState([]);
   const [frequencies, setFrequencies] = useState([]);
+  const [overlays, setOverlays] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(empty);
@@ -68,10 +70,12 @@ export default function AideStations() {
 
   const load = async () => {
     setLoading(true);
-    const [all, allFreqs] = await Promise.all([
+    const [all, allFreqs, ovs] = await Promise.all([
       db.aideStations.list(),
       db.frequencies.list(),
+      activeEventId ? db.eventOverlays.filter({ event_id: activeEventId }).catch(() => []) : Promise.resolve([]),
     ]);
+    setOverlays(ovs);
     const filtered = activeEventId ? all.filter(s => s.event_id === activeEventId) : all;
     filtered.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     setStations(filtered);
@@ -98,10 +102,14 @@ export default function AideStations() {
 
   const save = async () => {
     const isNoneSource = !form.position_source || form.position_source === "None";
+    const isWaypoint = form.position_source === "Waypoint";
+    // A waypoint position takes its coordinates from the overlay (if the waypoint is gone, it keeps the last ones)
+    const wp = isWaypoint ? findWaypoint(overlays, form.waypoint_name) : null;
     const data = {
       ...form,
-      latitude: isNoneSource ? null : (form.latitude ? parseFloat(form.latitude) : undefined),
-      longitude: isNoneSource ? null : (form.longitude ? parseFloat(form.longitude) : undefined),
+      latitude: isNoneSource ? null : wp ? wp.lat : (form.latitude ? parseFloat(form.latitude) : undefined),
+      longitude: isNoneSource ? null : wp ? wp.lng : (form.longitude ? parseFloat(form.longitude) : undefined),
+      waypoint_name: isWaypoint ? (form.waypoint_name || "") : "",
       event_id: activeEventId,
     };
     // Convert event-local datetime-local strings to UTC ISO strings for storage
@@ -228,8 +236,35 @@ export default function AideStations() {
                     <option value="None">None</option>
                     <option value="Manual">Manual</option>
                     <option value="APRS.fi">APRS.fi</option>
+                    <option value="Waypoint">Map waypoint (GPX/KML)</option>
                   </select>
                 </div>
+                {form.position_source === "Waypoint" && (() => {
+                  const wps = waypointsOf(overlays);
+                  const current = findWaypoint(overlays, form.waypoint_name);
+                  return (
+                    <div>
+                      <label className="text-xs text-gray-400 mb-1 block">Waypoint</label>
+                      {wps.length === 0 ? (
+                        <p className="text-xs text-amber-400">No waypoints yet. Upload a GPX or KML file on the Event Map page first.</p>
+                      ) : (
+                        <select value={current ? current.name : ""} data-testid="waypoint-select"
+                          onChange={e => {
+                            const w = wps.find(x => x.name === e.target.value);
+                            setForm(f => ({ ...f, waypoint_name: w ? w.name : "", latitude: w ? w.lat : "", longitude: w ? w.lng : "" }));
+                          }}
+                          className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50">
+                          <option value="">Choose a waypoint…</option>
+                          {wps.map(w => <option key={w.name} value={w.name}>{w.name} ({w.overlayName})</option>)}
+                        </select>
+                      )}
+                      {form.waypoint_name && !current && wps.length > 0 && (
+                        <p className="text-xs text-amber-400 mt-1">"{form.waypoint_name}" is not in the current overlays. The position keeps its last location ({form.latitude}, {form.longitude}).</p>
+                      )}
+                      {current && <p className="text-xs text-gray-500 mt-1 font-mono">{current.lat.toFixed(6)}, {current.lng.toFixed(6)} · follows the file when it is re-uploaded</p>}
+                    </div>
+                  );
+                })()}
                 {form.position_source === "APRS.fi" && (
                   <div>
                     <label className="text-xs text-gray-400 mb-1 block">Tracking Identifier</label>

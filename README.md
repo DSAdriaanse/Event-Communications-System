@@ -68,6 +68,17 @@ Behind a proxy the bootstrap sets PocketBase's trusted-proxy header (`X-Forwarde
 `generatePrintableReport` (ICS 201/204/205A/213/309, resource requests, bib report, offline snapshot, full report) is
 public by event id, so printed and emailed report links work without a login.
 
+### Map overlays (GPX / KML / KMZ)
+On the **Event Map**, **Upload** adds a course, route or area file (GPX, KML, or zipped KML/KMZ) as an overlay: tracks, routes, areas
+and waypoints are drawn on the map. The browser converts the file to small GeoJSON (no elevation or time; long tracks are simplified
+to fit, 25 MB file limit) and stores it with the event. Each person can hide an overlay for themselves; recoloring, zooming and
+deleting are shared. Uploading a file with the same file name replaces that overlay.
+
+A **position** can take its location from a waypoint instead of typed GPS: in Positions, set *Position Source* to
+*Map waypoint (GPX/KML)* and pick the waypoint. When the file is re-uploaded the position moves with the waypoint (matched by name).
+Waypoints are not turned into positions on their own, so a course file that also lists the aid stations does not create duplicates.
+An event's export and import include its overlays. Behind your own reverse proxy allow request bodies of at least 8 MB.
+
 ### E-mail
 Bulletins and ICS forms are sent with PocketBase's mailer (**Settings → Mail settings** in `/_/`, or `--smtp-*` at install).
 Without SMTP the UI reports that mail is not configured; nothing else is affected.
