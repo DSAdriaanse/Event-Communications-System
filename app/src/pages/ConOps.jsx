@@ -4,6 +4,7 @@ import { useEvent } from "@/components/EventContext";
 import { useAuth } from "@/components/PinGate";
 import { Save, Loader2, BookOpen } from "lucide-react";
 import ReactQuill from "react-quill";
+import { cleanRich } from "@/lib/safeHtml";
 import "react-quill/dist/quill.snow.css";
 
 const quillModules = {
@@ -132,7 +133,7 @@ export default function ConOps() {
 
   useEffect(() => {
     if (activeEvent) {
-      setComms(activeEvent.conops_comms || "");
+      setComms(cleanRich(activeEvent.conops_comms));
       setLoaded(true);
     }
   }, [activeEvent?.id]);

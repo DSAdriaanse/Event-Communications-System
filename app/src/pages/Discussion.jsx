@@ -4,6 +4,7 @@ import { useEvent } from "@/components/EventContext";
 import { useAuth } from "@/components/PinGate";
 import { Save, Loader2, MessageSquareText } from "lucide-react";
 import ReactQuill from "react-quill";
+import { cleanRich } from "@/lib/safeHtml";
 import "react-quill/dist/quill.snow.css";
 
 const quillModules = {
@@ -37,7 +38,7 @@ export default function Discussion() {
 
   useEffect(() => {
     if (activeEvent) {
-      setContent(activeEvent.discussion || "");
+      setContent(cleanRich(activeEvent.discussion));
       setLoaded(true);
     }
   }, [activeEvent?.id]);

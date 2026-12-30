@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
+import { escapeDeep, eventForPrint, openPrint } from "@/lib/safeHtml";
 import { Plus, Edit2, Trash2, X, Save, Zap, Download, GripVertical } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 
@@ -58,12 +59,9 @@ function exportICS205A(freqs, event) {
   </tbody>
 </table>
 <div class="footer">SWCRS Event Communications Suite &mdash; ICS 205A</div>
-<script>window.onload = () => { window.print(); }<\/script>
 </body></html>`;
 
-  const win = window.open("", "_blank");
-  win.document.write(html);
-  win.document.close();
+  openPrint(html);
 }
 
 export default function Frequencies() {
@@ -116,7 +114,7 @@ export default function Frequencies() {
           </div>
           <div className="flex items-center gap-2">
             {freqs.length > 0 && (
-              <button onClick={() => exportICS205A(freqs, activeEvent)}
+              <button onClick={() => exportICS205A(escapeDeep(freqs), eventForPrint(activeEvent))}
                 className="flex items-center gap-2 px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 font-medium rounded-lg text-sm transition-all">
                 <Download className="w-4 h-4" /> ICS-205A
               </button>

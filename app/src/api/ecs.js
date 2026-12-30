@@ -3,6 +3,7 @@
 //   callFunction(name, params)  -> POST /api/functions/<name>
 // Records are returned as plain objects with ISO "T...Z" timestamps.
 import pb from './pb';
+import { onResync } from './live';
 
 const COLLECTIONS = {
   events: 'events',
@@ -35,12 +36,14 @@ function norm(rec) {
   return out;
 }
 
-function cleanBody(data, creating) {
+function cleanBody(data, creating, col) {
   const out = {};
   for (const [k, v] of Object.entries(data || {})) {
     if (READONLY_ON_WRITE.includes(k) && !(creating && k === 'id' && v)) continue;
     out[k] = v === undefined ? null : v;
   }
+  // an event's PIN is hidden on the server and is set through a field of its own (admins only)
+  if (col === 'events' && 'pin' in out) { out.new_pin = out.pin; delete out.pin; }
   return out;
 }
 
@@ -71,19 +74,25 @@ function entity(name) {
   return {
     list: (sort, limit) => fetchList('', sort, limit),
     filter: (query, sort, limit) => fetchList(buildFilter(query), sort, limit),
+    /** Number of matching records, without downloading them. */
+    count: async (query) => (await c().getList(1, 1, { filter: buildFilter(query), fields: 'id' })).totalItems,
     get: async (id) => norm(await c().getOne(id)),
-    create: async (data) => norm(await c().create(cleanBody(data, true))),
-    update: async (id, data) => norm(await c().update(id, cleanBody(data, false))),
+    create: async (data) => norm(await c().create(cleanBody(data, true, col))),
+    update: async (id, data) => norm(await c().update(id, cleanBody(data, false, col))),
     delete: async (id) => { await c().delete(id); return { success: true }; },
-    bulkCreate: async (rows) => Promise.all((rows || []).map((r) => c().create(cleanBody(r, true)).then(norm))),
-    /** Realtime: returns an unsubscribe function synchronously. callback({type, id, data}) */
+    bulkCreate: async (rows) => Promise.all((rows || []).map((r) => c().create(cleanBody(r, true, col)).then(norm))),
+    /**
+     * Realtime: returns an unsubscribe function synchronously. callback({type, id, data}).
+     * type is create | update | delete, or "resync" (no id, no data) when changes may have been missed: fetch again.
+     */
     subscribe(callback) {
       let off = null;
       let dead = false;
       c().subscribe('*', (e) => {
         try { callback({ type: e.action, id: e.record?.id, data: norm(e.record) }); } catch (err) { console.error(err); }
-      }).then((fn) => { if (dead) fn(); else off = fn; }).catch((err) => console.warn('realtime subscribe failed', err));
-      return () => { dead = true; if (off) off(); };
+      }).then((fn) => { off = () => fn().catch(() => {}); if (dead) off(); }).catch((err) => console.warn('realtime subscribe failed', err));
+      const offResync = onResync(() => callback({ type: 'resync', id: null, data: null }));
+      return () => { dead = true; offResync(); if (off) off(); };
     },
   };
 }
@@ -110,6 +119,13 @@ export async function callFunction(fn, params) {
     throw err;
   }
   return { data, status: res.status };
+}
+
+/** The key that makes an event's report links work without a login. */
+export async function fetchReportKey(eventId) {
+  const res = await fetch(`/api/ecs/report-key?eventId=${encodeURIComponent(eventId)}`, { headers: { authorization: pb.authStore.token } });
+  if (!res.ok) throw new Error(`Could not load the report key (${res.status})`);
+  return (await res.json()).key;
 }
 
 /** Admin-only server routes (/api/ecs/admin/...). Resolves to the parsed JSON; rejects with a readable message. */

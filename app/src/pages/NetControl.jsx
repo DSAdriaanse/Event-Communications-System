@@ -186,6 +186,8 @@ export default function NetControl() {
   };
 
   const deleteTask = async (taskId) => {
+    const label = tasks.find(t => t.id === taskId)?.label || "this task";
+    if (!confirm(`Delete the task "${label}"?\nIt is removed for every event.`)) return;
     const updated = tasks.filter(t => t.id !== taskId);
     setTasks(updated);
     await saveTasks(updated);

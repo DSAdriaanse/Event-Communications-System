@@ -256,18 +256,19 @@ function LayoutInner({ children, currentPageName }) {
         setUnackedMsgs(0);
         return;
       }
-      const msgs = await db.eventLogs.filter({ event_id: activeEventId });
-      const msgArray = Array.isArray(msgs) ? msgs : (msgs?.data || []);
-      const unacked = msgArray.filter(m => m.type === "communication" && !m.acknowledged).length;
+      let unacked;
+      try { unacked = await db.eventLogs.count({ event_id: activeEventId, type: "communication", acknowledged: false }); } catch { return; }   // offline: keep the last count
       setUnackedMsgs(unacked);
     };
     loadUnackedCount();
     // Refresh every 10 seconds
     const interval = setInterval(loadUnackedCount, 10000);
     // Subscribe to real-time updates
-    const unsubscribe = db.eventLogs.subscribe(() => loadUnackedCount());
+    let t = null;
+    const unsubscribe = db.eventLogs.subscribe(() => { clearTimeout(t); t = setTimeout(loadUnackedCount, 300); });
     return () => {
       clearInterval(interval);
+      clearTimeout(t);
       unsubscribe();
     };
   }, [activeEventId]);

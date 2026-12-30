@@ -56,7 +56,7 @@ the importer from any computer with Node 18 or later. Ids and timestamps are pre
 `POST /api/ecs/login` verifies the PIN on the server and issues a real
 PocketBase token for a service account in `ecs_users` (`admin`, or `event` bound to one event). The collection rules
 then enforce access: an event session can only read/write records whose `event_id` is its own event; the admin session
-can do everything. Brute force is throttled (10 failures / 10 min / IP). Changing a PIN revokes the sessions of that scope.
+can do everything. Brute force is throttled (10 failures / 10 min / address, counted separately for the admin PIN and for each event). Changing a PIN revokes the sessions of that scope.
 Event PINs and other events' briefing text are hidden from non-admin API responses; the admin PIN lives in `app_config`
 and is readable by admins only. The PIN **list of events** on the login screen comes from `/api/ecs/public-events`
 (names/status only).
@@ -65,8 +65,9 @@ Behind a proxy the bootstrap sets PocketBase's trusted-proxy header (`X-Forwarde
 
 ### Server functions (`/api/functions/<name>`)
 `exportEventData`, `importEventData`, `sendICSEmail`, `aprsFiTracker` require a session.
-`generatePrintableReport` (ICS 201/204/205A/213/309, resource requests, bib report, offline snapshot, full report) is
-public by event id, so printed and emailed report links work without a login.
+`generatePrintableReport` (ICS 201/204/205A/213/309, resource requests, bib report, offline snapshot, full report) opens
+from a plain link that carries the event's report key, so it works without a login. Copy links from **API Interface**. Changing the
+event PIN replaces the key and old links stop working.
 
 ### Bulk edit on Resource Requests
 The **Bulk edit** button on the Resource Requests page shows a checkbox on every request (clicking a row also ticks it). The bar at the top

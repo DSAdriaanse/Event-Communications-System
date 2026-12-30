@@ -48,6 +48,28 @@ export function parseAsUTC(isoStr) {
   return new Date(str + "Z");
 }
 
+/** UTC ISO string -> "YYYY-MM-DDTHH:MM" on the event's clock, for datetime-local inputs. */
+export function toEventLocalInput(iso, tz = "America/Phoenix") {
+  const d = parseAsUTC(iso);
+  if (!d || isNaN(d.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(d);
+  const get = (type) => parts.find((p) => p.type === type)?.value || "00";
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}
+
+/** "YYYY-MM-DDTHH:MM" on the event's clock -> UTC ISO string. */
+export function fromEventLocalInput(val, tz = "America/Phoenix") {
+  if (!val) return "";
+  const want = new Date(val + ":00Z").getTime();
+  if (isNaN(want)) return "";
+  let utc = want;
+  // the offset depends on the answer around a clock change, so correct twice
+  for (let i = 0; i < 2; i++) utc += want - new Date(toEventLocalInput(new Date(utc).toISOString(), tz) + ":00Z").getTime();
+  return new Date(utc).toISOString();
+}
+
 /**
  * Returns the timezone abbreviation for a given IANA tz string and date.
  * Falls back to the short offset string (e.g. "GMT-7") if not in our map.

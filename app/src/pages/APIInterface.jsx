@@ -1,6 +1,6 @@
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useEvent } from "@/components/EventContext";
-import { callFunction } from "@/api/ecs";
+import { callFunction, fetchReportKey } from "@/api/ecs";
 import { Copy, Check, Terminal, BookOpen, ExternalLink, Download, Upload, FileJson, ChevronDown, ChevronRight } from "lucide-react";
 
 const FUNCTION_BASE = `${window.location.origin}/api/functions/generatePrintableReport`;
@@ -75,7 +75,6 @@ const SCHEMA_DOCS = [
       { name: "location", type: "string", desc: "Physical location" },
       { name: "net_control_callsign", type: "string", desc: "NCS callsign" },
       { name: "status", type: "enum", desc: "Planning | Active | Completed | Archived" },
-      { name: "pin", type: "string", desc: "Access PIN (omit to leave unprotected)" },
       { name: "notes", type: "string", desc: "Free-text notes" },
     ],
   },
@@ -277,8 +276,17 @@ export default function APIInterface() {
 
   const eventId = activeEvent?.id || "<EVENT_ID>";
 
+  const [reportKey, setReportKey] = useState("");
+  useEffect(() => {
+    setReportKey("");
+    if (!activeEvent?.id) return;
+    let gone = false;
+    fetchReportKey(activeEvent.id).then(k => { if (!gone) setReportKey(k); }).catch(() => {});
+    return () => { gone = true; };
+  }, [activeEvent?.id]);
+
   const buildUrl = (reportId) =>
-    `${FUNCTION_BASE}?eventId=${eventId}&reportType=${reportId}`;
+    `${FUNCTION_BASE}?eventId=${eventId}&reportType=${reportId}&key=${reportKey || "<KEY>"}`;
 
   const handleExport = async () => {
     if (!activeEvent) return;
@@ -320,7 +328,7 @@ export default function APIInterface() {
           <div>
             <h1 className="text-2xl font-bold text-white">API Interface</h1>
             <p className="text-gray-500 text-sm mt-1">
-              Use these pre-formatted URLs to pull live HTML reports directly from the ECS backend — no authentication required.
+              Use these pre-formatted URLs to pull live HTML reports directly from the ECS backend. The key in each link opens it without a login, so only share links with people who may see the event's contact details and log. Changing the event PIN makes old links stop working.
             </p>
           </div>
         </div>
@@ -351,11 +359,12 @@ export default function APIInterface() {
             <code className="text-xs text-gray-300 font-mono block">
               GET {FUNCTION_BASE}<br />
               &nbsp;&nbsp;?eventId=<span className="text-amber-300">{"<EVENT_ID>"}</span><br />
-              &nbsp;&nbsp;&amp;reportType=<span className="text-green-400">{"<REPORT_ID>"}</span>
+              &nbsp;&nbsp;&amp;reportType=<span className="text-green-400">{"<REPORT_ID>"}</span><br />
+              &nbsp;&nbsp;&amp;key=<span className="text-violet-300">{"<KEY>"}</span>
             </code>
           </div>
           <p className="text-xs text-gray-500">
-            Both parameters are required. The response is an HTML document — open it directly in a browser tab or use it in automation pipelines.
+            All three parameters are required. The response is an HTML document — open it directly in a browser tab or use it in automation pipelines.
           </p>
         </div>
 

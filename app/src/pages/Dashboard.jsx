@@ -18,6 +18,7 @@ export default function Dashboard() {
   const [assignments, setAssignments] = useState([]);
   const [resourceRequests, setResourceRequests] = useState([]);
   const [messages, setMessages] = useState([]);
+  const [msgCounts, setMsgCounts] = useState({ total: 0, emergency: 0 });
   const [loading, setLoading] = useState(true);
   const [selectedStation, setSelectedStation] = useState(null);
   const [selectedOperator, setSelectedOperator] = useState(null);
@@ -26,18 +27,22 @@ export default function Dashboard() {
   const debounceTimer = useRef(null);
 
   const loadData = useCallback(async () => {
-    const [ops, sts, asgn, msgs, reqs] = await Promise.all([
+    const [ops, sts, asgn, msgs, reqs, total, emergency] = await Promise.all([
       db.operators.filter({ event_id: activeEventId }),
       db.aideStations.filter({ event_id: activeEventId }),
       db.assignments.filter({ event_id: activeEventId }),
-      db.eventLogs.filter({ event_id: activeEventId }, "-created_date", 20),
+      db.eventLogs.filter({ event_id: activeEventId, type: "communication" }, "-created_date", 5),
       db.resourceRequests.filter({ event_id: activeEventId }),
+      db.eventLogs.count({ event_id: activeEventId, type: "communication" }),
+      // every Emergency nobody has acknowledged yet, however old
+      db.eventLogs.count({ event_id: activeEventId, type: "communication", priority: "Emergency", acknowledged: false }),
     ]);
     setOperators(ops);
     setStations(sts);
     setAssignments(asgn);
     setResourceRequests(reqs);
-    setMessages(msgs.filter(m => m.type === "communication").slice(0, 5));
+    setMessages(msgs);
+    setMsgCounts({ total, emergency });
     setLoading(false);
   }, [activeEventId]);
 
@@ -64,13 +69,13 @@ export default function Dashboard() {
   const activeStations = stations.filter(s => s.status === "Active").length;
   const assignedOps = operators.filter(o => o.status === "Assigned").length;
   const activeAssignments = assignments.filter(a => a.status === "Active").length;
-  const emergencyMsgs = messages.filter(m => m.type === "communication" && m.priority === "Emergency").length;
+  const emergencyMsgs = msgCounts.emergency;
 
   const stats = [
     { label: "Operators", value: operators.length, sub: `${assignedOps} assigned`, icon: Users, color: "cyan", page: "Operators" },
     { label: "Stations", value: stations.length, sub: `${activeStations} active`, icon: Radio, color: "emerald", page: "AideStations" },
     { label: "Assignments", value: assignments.length, sub: `${activeAssignments} active`, icon: ClipboardList, color: "violet", page: "Assignments" },
-    { label: "Messages", value: messages.length, sub: emergencyMsgs > 0 ? `${emergencyMsgs} EMERGENCY` : "no alerts", icon: MessageSquare, color: emergencyMsgs > 0 ? "red" : "amber", page: "Communications" },
+    { label: "Messages", value: msgCounts.total, sub: emergencyMsgs > 0 ? `${emergencyMsgs} EMERGENCY not acknowledged` : "no open emergencies", icon: MessageSquare, color: emergencyMsgs > 0 ? "red" : "amber", page: "Communications" },
   ];
 
   const colorMap = {

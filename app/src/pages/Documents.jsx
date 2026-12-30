@@ -1,10 +1,11 @@
 import { useEffect } from "react";
 import { useEvent } from "@/components/EventContext";
+import { webUrl } from "@/lib/safeHtml";
 import { FolderOpen, ExternalLink } from "lucide-react";
 
 export default function Documents() {
   const { activeEvent } = useEvent();
-  const url = activeEvent?.documents_url;
+  const url = webUrl(activeEvent?.documents_url);
 
   useEffect(() => {
     if (url) {

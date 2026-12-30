@@ -7,7 +7,7 @@
 //   role "event"  -> only records whose event_id equals the token's event_id
 
 const MAX_FAILURES = 10;           // failed PIN attempts ...
-const WINDOW_MS = 10 * 60 * 1000;  // ... per client IP per 10 minutes
+const WINDOW_MS = 10 * 60 * 1000;  // ... per client IP and per PIN (admin, or one event) per 10 minutes
 
 function safeEqual(a, b) {
   a = String(a == null ? "" : a);
@@ -84,7 +84,8 @@ function login(e) {
   const body = e.requestInfo().body || {};
   const mode = body.mode === "admin" ? "admin" : "event";
   const pin = String(body.pin == null ? "" : body.pin).trim();
-  const bucket = "ip:" + e.realIP();
+  // Each PIN has its own count, and only that PIN's own success clears it.
+  const bucket = (mode === "admin" ? "admin" : "event:" + String(body.eventId || "").slice(0, 40)) + "|" + e.realIP();
 
   if (throttleBlocked(bucket)) {
     return e.json(429, { message: "Too many incorrect PIN attempts. Try again in a few minutes." });
@@ -118,6 +119,17 @@ function login(e) {
   return e.json(200, { token: user.newAuthToken(), role: "event", eventId: ev.id, eventName: ev.getString("name") });
 }
 
+/**
+ * App admins set an event's PIN by sending `new_pin`: PocketBase drops the hidden field `pin` itself from
+ * every request that does not come from a superuser.
+ */
+function takePin(e) {
+  const body = e.requestInfo().body || {};
+  if (!Object.prototype.hasOwnProperty.call(body, "new_pin")) return;
+  if (!e.auth || e.auth.getString("role") !== "admin") throw new ForbiddenError("Only an admin can change the PIN.");
+  e.record.set("pin", String(body.new_pin == null ? "" : body.new_pin).trim());
+}
+
 /** Invalidate outstanding tokens after a PIN change. */
 function revokeSessions(role, eventId) {
   const email = role === "admin" ? "admin@ecs.local" : `event-${eventId}@ecs.local`;
@@ -140,4 +152,4 @@ function seedAdminPin() {
   console.log("[ecs] admin PIN seeded from ECS_ADMIN_PIN");
 }
 
-module.exports = { login, revokeSessions, seedAdminPin, safeEqual };
+module.exports = { login, takePin, revokeSessions, seedAdminPin, safeEqual };
