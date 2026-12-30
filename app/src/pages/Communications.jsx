@@ -27,6 +27,7 @@ const PRIORITIES = ["Routine", "Welfare", "Priority", "Emergency"];
 
 export default function Communications() {
   const [entries, setEntries] = useState([]);
+  const [capped, setCapped] = useState(false);      // the page loads the latest 500
   const [stations, setStations] = useState([]);
   const [operators, setOperators] = useState([]);
   const [bulletins, setBulletins] = useState([]);
@@ -51,6 +52,7 @@ export default function Communications() {
       db.bulletins.filter({ event_id: activeEventId }, "-created_date"),
     ]);
     setEntries([...logs].reverse());
+    setCapped(logs.length === 500);
     setStations(sts);
     setOperators(ops);
     setBulletins(bltns);
@@ -143,7 +145,7 @@ export default function Communications() {
           </div>
           <div>
             <h1 className="text-white font-bold">Communications Log</h1>
-            <p className="text-gray-500 text-xs">{entries.length} entries{activeEvent ? ` · ${activeEvent.name}` : ""}{unackedComms.length > 0 ? ` · ${unackedComms.length} unacked` : ""}</p>
+            <p className="text-gray-500 text-xs">{capped ? "Latest " : ""}{entries.length} entries{capped ? " (older ones are in Event Report)" : ""}{activeEvent ? ` · ${activeEvent.name}` : ""}{unackedComms.length > 0 ? ` · ${unackedComms.length} unacked` : ""}</p>
           </div>
         </div>
 

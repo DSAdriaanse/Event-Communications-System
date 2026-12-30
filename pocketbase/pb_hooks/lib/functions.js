@@ -411,7 +411,7 @@ function generatePrintableReport(e) {
   const event = escapeDeep(plain(rec));
 
   const R = require(`${__hooks}/lib/reports.js`);
-  const allLogs = escapeDeep(byEvent("event_logs", eventId, "-created_date", 500));
+  const allLogs = escapeDeep(byEvent("event_logs", eventId, "-created_date"));
   const stations = escapeDeep(byEvent("aide_stations", eventId));
   const assignments = escapeDeep(byEvent("assignments", eventId));
   const frequencies = escapeDeep(byEvent("frequencies", eventId));

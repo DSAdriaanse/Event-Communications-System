@@ -501,7 +501,7 @@ export default function EventReport() {
     if (!activeEventId) return;
     setLoading(true);
     const [eventLogs, stations, assignments, frequencies, operators, participants, bibUpdates, resourceRequests, bulletins] = await Promise.all([
-      db.eventLogs.filter({ event_id: activeEventId }, "-created_date", 500),
+      db.eventLogs.filter({ event_id: activeEventId }, "-created_date"),
       db.aideStations.list(),
       db.assignments.list(),
       db.frequencies.list(),

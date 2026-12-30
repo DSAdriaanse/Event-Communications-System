@@ -73,6 +73,8 @@ function entity(name) {
   return {
     list: (sort, limit) => fetchList('', sort, limit),
     filter: (query, sort, limit) => fetchList(buildFilter(query), sort, limit),
+    /** Number of matching records, without downloading them. */
+    count: async (query) => (await c().getList(1, 1, { filter: buildFilter(query), fields: 'id' })).totalItems,
     get: async (id) => norm(await c().getOne(id)),
     create: async (data) => norm(await c().create(cleanBody(data, true, col))),
     update: async (id, data) => norm(await c().update(id, cleanBody(data, false, col))),
