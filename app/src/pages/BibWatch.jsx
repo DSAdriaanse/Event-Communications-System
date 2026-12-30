@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Timer } from "lucide-react";
 import { acceptSighting, db } from "@/api/ecs";
-import { FLAG_TEXT, typeLabel } from "@/lib/sightings";
+import { FLAG_TEXT, tracksInOut, typeLabel } from "@/lib/sightings";
 import { useEvent } from "@/components/EventContext";
 import RaceTag from "@/components/RaceTag";
 import CheckDialog from "@/components/bibwatch/CheckDialog";
@@ -69,10 +69,28 @@ export default function BibWatch() {
 
   const odd = (p) => `${typeLabel(p.last_sighting_type)}${p.current_location_name ? ` at ${p.current_location_name}` : ""} ${time(Date.parse(p.last_update_date))}`;
   const missed = (p) => (p.missed_gates || "").split(",").map((id) => data.stops.find((s) => s.id === id)).filter(Boolean).map((s) => station(s.station_id));
-  const gateText = (g) => {
-    const name = g.kind === "finish" ? "the finish" : station(g.stop.station_id);
-    if (!g.pace) return `${name} closed at ${time(g.close)} without them`;
-    return `needs ${formatPace(g.pace)} to ${name}, which closes at ${time(g.close)}`;
+  const gateText = (g) => `${g.kind === "finish" ? "the finish" : station(g.stop.station_id)} closed at ${time(g.close)} without them`;
+  const inOut = tracksInOut(activeEvent);
+  /** Next station, next gate, finish: when they get there at their own pace, when it closes, and the pace it takes to be in time. */
+  const planTable = (w) => {
+    return (
+      <table className="w-full text-left tabular-nums">
+        <thead className="text-gray-600"><tr><th className="font-normal pr-2" /><th className="font-normal pr-2 w-[4.5rem] sm:w-24">{w.since ? "If leaving now" : "Expected"}</th><th className="font-normal pr-2 w-[4.5rem]">Closes</th><th className="font-normal w-[4.5rem]">Needs /mi</th></tr></thead>
+        <tbody>
+          {w.plan.map((g) => {
+            const due = w.due && g.stop === w.next, over = g.close && (g.close <= t || (g.max && g.need > g.max));
+            return (
+              <tr key={g.kind} data-plan={g.kind} className="align-top">
+                <td className="pr-2"><b className="text-gray-200">{g.kind === "finish" ? "Finish" : station(g.stop.station_id)}</b> <span className="text-gray-500 whitespace-nowrap">mi {g.stop.mile}</span></td>
+                <td className={`pr-2 ${g.close && g.arrive > g.close ? "text-amber-400" : "text-gray-300"}`}>{g.arrive ? time(g.arrive) : "?"}
+                  {due && <b className={`block ${{ overdue: "text-red-400", late: "text-amber-400" }[w.level] || (w.late > 0 ? "text-gray-200" : "text-gray-500 font-normal")}`}>{w.late > 0 ? `${duration(w.late)} late` : `in ${duration(w.late)}`}</b>}</td>
+                <td className={`pr-2 ${g.close && g.close <= t ? "text-red-400" : ""}`}>{g.close ? time(g.close) : "–"}</td><td className={over ? "text-red-400 font-semibold" : ""}>{g.need ? formatPace(g.need, "") : g.close && g.close <= t ? "closed" : "–"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    );
   };
   const settle = async (p, right) => {
     if (!right && !confirm(`Delete this entry of bib ${p.bib_number}: ${odd(p)}?`)) return;
@@ -86,8 +104,8 @@ export default function BibWatch() {
 
   // plain functions, not components: the list is redrawn every few seconds and a button must not be replaced under a finger
   const showRow = ({ p, race, w }, alert, gate) => (
-    <div key={p.id} data-bib={p.bib_number} data-level={w.level} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 px-4 py-3 border-t border-gray-800/60 items-center">
-      <div className="min-w-0 grid gap-x-4 gap-y-1 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,1.3fr)] items-start">
+    <div key={p.id} data-bib={p.bib_number} data-level={w.level} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 px-4 py-3 border-t border-gray-800/60 items-start">
+      <div className="min-w-0 grid gap-x-4 gap-y-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] items-start">
         <div className="flex items-center gap-2 min-w-0"><span className="font-mono font-bold text-cyan-400">{p.bib_number}</span><RaceTag race={race} races={races} /><span className="text-sm text-white truncate">{p.runner_name}</span></div>
         <div className="text-xs text-gray-400">
           {w.level === "in" ? <>In at <b className="text-gray-200">{w.at ? station(w.at.station_id) : p.current_location_name}</b> for {duration(t - w.since)}</>
@@ -97,11 +115,12 @@ export default function BibWatch() {
           {missed(p).length > 0 && <span className="block text-gray-500">Got to {missed(p).join(", ")} after closing time</span>}
         </div>
         <div className="text-xs text-gray-400">
-          {gate && w.behind.map((g) => <span key={g.kind} className="block text-red-400 font-semibold first-letter:uppercase">{gateText(g)}</span>)}
-          {w.due ? <>Due at <b className="text-gray-200">{station(w.next.station_id)}</b> (mi {w.next.mile}) {time(w.due)}{" "}
-            <b className={{ overdue: "text-red-400", late: "text-amber-400" }[w.level] || (w.late > 0 ? "text-gray-200" : "text-gray-500")}>{w.late > 0 ? `${duration(w.late)} late` : `in ${duration(w.late)}`}</b>
-            <span className="block text-gray-600">{formatPace(w.pace)}{w.estimated ? ", the race's expected pace" : " so far"}{w.skipped.length ? ` · ${w.skipped.map((s) => station(s.station_id)).join(", ")} will be closed` : ""}</span></>
-            : w.level === "waiting" ? <>Starts {time(w.from)}</> : w.level === "in" ? <>Next: {station(w.next.station_id)} (mi {w.next.mile}){w.leaveBy && <span className={`block ${w.leaveBy < t ? "text-red-400" : "text-gray-500"}`}>{w.leaveBy < t ? "Had to leave by" : "Leave by"} {time(w.leaveBy)} to make the gates</span>}</> : REASON[w.level]?.(w, race)}
+          {gate && w.behind.filter((g) => !g.pace).map((g) => <p key={g.kind} className="text-red-400 font-semibold first-letter:uppercase">{gateText(g)}</p>)}
+          {w.plan ? <>
+            {planTable(w)}
+            {w.leaveBy && w.level === "in" && <p className={w.leaveBy < t ? "text-red-400" : "text-gray-300"}>{w.leaveBy < t ? "Had to leave by" : "Leave by"} {time(w.leaveBy)} to make the gates</p>}
+            <p className="text-gray-600">{w.pace ? `${formatPace(w.pace)}${w.estimated ? ", the race's expected pace" : " so far"}` : "No expected pace set for the race"}{w.plan.some((g) => g.kind === "finish" && g.arrive) && inOut ? ". Finish without more rest" : ""}{w.skipped?.length ? `. ${w.skipped.map((s) => station(s.station_id)).join(", ")} will be closed` : ""}</p>
+          </> : w.level === "waiting" ? <>Starts {time(w.from)}</> : REASON[w.level]?.(w, race)}
         </div>
       </div>
       <button onClick={() => setOpen(p.id)} className={`px-3 py-2 rounded-lg text-xs font-semibold ${alert ? "bg-cyan-500 hover:bg-cyan-400 text-gray-950" : "bg-gray-800 hover:bg-gray-700 text-gray-300"}`}>Check</button>

@@ -12,6 +12,9 @@ const SNOOZES = ["Seems OK", "Resting"];
  *            | waiting (race not started) | unknown (no pace to go by, or no start time) | end (past the last stop)
  *   next     the stop they are expected at; skipped: stops that will have closed before they can get there
  *   behind   null, or why they are not expected to make a closing gate (see gates below); leaveBy: ms, for somebody in a station
+ *   plan     what lies ahead: [{ kind: "next" | "gate" | "finish", stop, arrive, close, need, max }]. arrive: ms at their own pace, for
+ *            somebody in a station if they left now. need: the mph it takes to be there before it closes. gate is the next stop
+ *            with a closing time, when that is not the next stop.
  *   due      ms, late: ms past it (negative = still to come), pace, estimated: true when it is the race's expected pace
  */
 export function watchRunner(p, race, course, t) {
@@ -30,21 +33,28 @@ export function watchRunner(p, race, course, t) {
   const ahead = course.filter((s, i) => i > at && s.mile > mile);
   if (!ahead.length) return level(started ? "end" : "unknown");
   out.next = ahead[0];
-  if (p.in_since) { gates(out, race, course, ahead, t, mile); return { ...level("in"), since: Date.parse(p.in_since) }; }
+  out.pace = p.pace_mph || race.baseline_mph || 0;
+  out.estimated = !p.pace_mph;
+  if (p.in_since) {
+    gates(out, race, course, ahead, t, mile);
+    plan(out, race, course, ahead, t, mile, (s) => t + ((s.mile - mile) / out.pace) * HOUR);
+    return { ...level("in"), since: Date.parse(p.in_since) };
+  }
   if (!from) return level("unknown");
   if (!started && t < from) return level("waiting");
 
-  out.pace = p.pace_mph || race.baseline_mph || 0;
-  out.estimated = !p.pace_mph;
   if (!out.pace) return level("unknown");
   const arrive = (s) => from + ((s.mile - mile) / out.pace) * HOUR;
   // nobody may be left at a station that closed: look for them at the next one that is open, or at the finish
   const open = ahead.find((s, i) => i === ahead.length - 1 || !s.cutoff || arrive(s) <= Date.parse(s.cutoff));
-  gates(out, race, course, ahead, t, Math.min(mile + ((t - from) / HOUR) * out.pace, ahead[0].mile));
+  const now = Math.min(mile + ((t - from) / HOUR) * out.pace, ahead[0].mile);
+  gates(out, race, course, ahead, t, now);
   out.next = open;
   out.skipped = ahead.slice(0, ahead.indexOf(open));
   out.due = arrive(open);
   out.late = t - out.due;
+  // somebody who is late is at best about to arrive, so everything after the next stop moves along with the clock
+  plan(out, race, course, ahead, t, now, (s) => (s === open ? out.due : Math.max(out.due, t) + ((s.mile - open.mile) / out.pace) * HOUR));
 
   const share = ((race.margin_pct || 0) / 100) * (out.due - from);
   const lateAfter = Math.max((race.late_min || DEFAULTS.late_min) * MIN, share);
@@ -79,6 +89,19 @@ function gates(out, race, course, ahead, t, mile) {
   test("finish", close(last) ? last : null, race.finish_mph);
   out.behind = behind.length ? behind : null;
   out.leaveBy = leave.length ? Math.min(...leave) : null;
+}
+
+/** The next stop, the next closing gate and the finish: when they would get there and what it takes to be in time. */
+function plan(out, race, course, ahead, t, mile, arrive) {
+  const last = course[course.length - 1], close = (s) => Date.parse(s.cutoff) || null;
+  const row = (kind, stop) => {
+    const left = close(stop) ? (close(stop) - t) / HOUR : 0, miles = stop.mile - mile;
+    return { kind, stop, arrive: out.pace ? arrive(stop) : null, close: close(stop), need: left > 0 && miles > 0 ? miles / left : null, max: (stop === last ? race.finish_mph : race.gate_mph) || 0 };
+  };
+  const gate = ahead.find((s) => s !== last && close(s) > t);
+  out.plan = [row(out.next === last ? "finish" : "next", out.next)];
+  if (gate && gate !== out.next && gate.mile > out.next.mile) out.plan.push(row("gate", gate));
+  if (out.next !== last) out.plan.push(row("finish", last));
 }
 
 const ORDER = ["pinned", "overdue", "late", "checked", "in", "ok", "waiting", "unknown", "end"];
