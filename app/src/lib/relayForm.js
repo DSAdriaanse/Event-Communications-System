@@ -8,13 +8,13 @@ const pick = (...names) => `<td class="pick">${names.join(" &nbsp; ")}</td>`;
 
 function page(event, station, inOut) {
   const kinds = inOut ? ["In", "Out", "DNF", "DNS", "Fin"] : ["Seen", "DNF", "DNS", "Fin"];
-  const bibs = table("bibs", [["Entry", "44%"], ["Bib", "20%"], ["Time", "18%"], ["Comment", "18%"]], lines(16, `${pick(...kinds)}<td></td><td></td><td></td>`));
+  const bibs = table("bibs", [["Entry", "44%"], ["Bib", "20%"], ["Time", "18%"], ["Comment", "18%"]], lines(10, `${pick(...kinds)}<td></td><td></td><td></td>`));
   return `<section>
     <header><h1>Station Relay Form</h1><div>${e(event?.name)}</div></header>
     <table class="top"><tr><td><small>Station</small>${station ? `<b>${e(station.name)}</b>` : ""}</td><td><small>Date</small></td><td><small>Written by</small></td><td><small>Read by (callsign)</small></td><td><small>Sheet</small></td></tr></table>
     <p class="how"><b>Emergency? Use the radio now, do not fill this in first.</b> 24-hour time, when it happened. Circle the entry. Read from the top; net control enters it in this order.</p>
     <h2>1. Requests</h2>
-    ${table("", [["Code", "8%"], ["Type (water, food, medical, SAG ...)", "20%"], ["What do they need?", "32%"], ["Priority", "20%"], ["Time", "8%"], ["Notes", "12%"]], lines(4, `<td></td><td></td><td></td>${pick("Routine", "Urgent")}<td></td><td></td>`))}
+    ${table("", [["Code", "8%"], ["Type (water, food, medical, SAG ...)", "20%"], ["What do they need?", "32%"], ["Priority", "20%"], ["Time", "8%"], ["Notes", "12%"]], lines(10, `<td></td><td></td><td></td>${pick("Routine", "Urgent")}<td></td><td></td>`))}
     <h2>2. Bibs</h2>
     <div class="two">${bibs}${bibs}</div>
     <h2>3. Messages</h2>
