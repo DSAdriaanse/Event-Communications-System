@@ -97,7 +97,7 @@ export default function Events() {
   };
 
   const duplicate = async (ev) => {
-    if (!window.confirm(`Duplicate "${ev.name}"? Frequencies, positions, operators, assignments, races with their courses, and map overlays are copied. The log, requests, bibs and bulletins are not. The copy gets a new PIN.`)) return;
+    if (!window.confirm(`Duplicate "${ev.name}"? Frequencies, positions, operators, assignments, races with their courses, NCO tasks, and map overlays are copied. The log, requests, bibs and bulletins are not. The copy gets a new PIN.`)) return;
     // Create new event (reset date and status to Planning)
     const newEvent = await db.events.create({
       name: ev.name + " (Copy)",
@@ -116,7 +116,7 @@ export default function Events() {
     });
     const newId = newEvent.id;
     const strip = ({ id, created_date, updated_date, created_by, ...rest }) => rest;
-    const [operators, stations, assignments, frequencies, overlays, races, stops] = await Promise.all([
+    const [operators, stations, assignments, frequencies, overlays, races, stops, ncoTasks] = await Promise.all([
       db.operators.filter({ event_id: ev.id }),
       db.aideStations.filter({ event_id: ev.id }),
       db.assignments.filter({ event_id: ev.id }),
@@ -124,6 +124,7 @@ export default function Events() {
       db.eventOverlays.filter({ event_id: ev.id }),
       db.races.filter({ event_id: ev.id }),
       db.raceStops.filter({ event_id: ev.id }, "position"),
+      db.ncoTasks.filter({ event_id: ev.id }),
     ]);
     const opIdMap = {}, stationIdMap = {};
     // Create frequencies first and build an old-ID → new-ID map
@@ -149,6 +150,7 @@ export default function Events() {
       const course = stops.filter(s => s.race_id === r.id).map(s => ({ station_id: stationIdMap[s.station_id], mile: s.mile, cutoff: "" }));
       if (course.length) await saveCourse(copy.id, course);
     }
+    for (const x of ncoTasks) await db.ncoTasks.create({ ...strip(x), event_id: newId, since: new Date().toISOString(), done_slot: "", done_at: "", done_by: "" });
     for (const o of overlays) await db.eventOverlays.create({ ...strip(o), event_id: newId });
     load();
     loadEvents();

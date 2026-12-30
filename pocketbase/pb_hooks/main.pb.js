@@ -97,7 +97,7 @@ cronAdd("ecs_orphan_cleanup", "30 3 * * *", () => {
 const ECS_COLLECTIONS = [
   "events", "aide_stations", "frequencies", "operators", "assignments", "event_logs",
   "resource_requests", "participants", "participant_status_updates", "event_documents",
-  "bulletins", "app_config", "event_overlays", "races", "race_stops",
+  "bulletins", "app_config", "event_overlays", "races", "race_stops", "nco_tasks",
 ];
 
 // Browser requests can never forge audit fields.

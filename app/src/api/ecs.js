@@ -21,6 +21,7 @@ const COLLECTIONS = {
   eventOverlays: 'event_overlays',
   races: 'races',
   raceStops: 'race_stops',
+  ncoTasks: 'nco_tasks',
 };
 
 const PB_DATE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
