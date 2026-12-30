@@ -78,7 +78,7 @@ function RaceForm({ race, count, eventId, tz, onDone }) {
         </label>
       </fieldset>
       <fieldset className="border-t border-gray-800 pt-3">
-        <legend className="text-xs text-gray-400 pr-2">Bib Watch: minutes past the expected arrival at the next station</legend>
+        <legend className="text-xs text-gray-400 pr-2">Race Timing: minutes past the expected arrival at the next station</legend>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
           {MARGINS.map(({ key, label, placeholder }) => (
             <div key={key}><label className="text-xs text-gray-500 mb-1 block">{label}</label>
