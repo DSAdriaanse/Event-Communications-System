@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Plus, Repeat, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Repeat, Route, Save, Trash2 } from "lucide-react";
 import { saveCourse } from "@/api/ecs";
+import DraftCourse from "@/components/races/DraftCourse";
 import { courseProblems, repeatSection, visitNumbers } from "@/lib/course";
 import { formatEventDateTime, fromEventLocalInput, toEventLocalInput } from "@/lib/eventTime";
 
@@ -14,6 +15,7 @@ export default function CourseEditor({ race, stops: saved, stations, tz, canEdit
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [drafting, setDrafting] = useState(false);
   const [rep, setRep] = useState(null);      // { from, to, times } while the repeat form is open
 
   // follow changes made elsewhere, but never over somebody's unsaved edits
@@ -108,6 +110,14 @@ export default function CourseEditor({ race, stops: saved, stations, tz, canEdit
           </table>
         </div>
       )}
+      {drafting && (
+        <DraftCourse eventId={race.event_id} stations={stations} hasStops={stops.length > 0} onClose={() => setDrafting(false)}
+          onDraft={(next, added) => {
+            change(next); setDrafting(false); setRep(null);
+            setMsg({ ok: true, text: `Drafted ${next.length} stops${added ? ` and added ${added} position${added === 1 ? "" : "s"}` : ""}. Check them, then save the course.` });
+            if (added) onSaved?.();
+          }} />
+      )}
       {canEdit && (
         <>
           {rep && (
@@ -129,6 +139,7 @@ export default function CourseEditor({ race, stops: saved, stations, tz, canEdit
           )}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <button onClick={() => change([...stops, { station_id: "", mile: stops.length ? "" : 0, cutoff: "" }])} className={small}><Plus className="w-3.5 h-3.5" /> Add stop</button>
+            <button onClick={() => setDrafting(true)} className={small}><Route className="w-3.5 h-3.5" /> Draft from a track</button>
             {!rep && stops.length > 1 && !Object.keys(problems).length && <button onClick={() => setRep({ from: 1, to: stops.length - 1, times: 2 })} className={small}><Repeat className="w-3.5 h-3.5" /> Repeat a section</button>}
             <button onClick={save} disabled={!dirty || busy || Object.keys(problems).length > 0}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-gray-950 disabled:opacity-40 flex items-center gap-1.5"><Save className="w-3.5 h-3.5" /> Save course</button>

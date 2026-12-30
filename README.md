@@ -78,7 +78,9 @@ Requests hidden by a filter are never changed. **Done** leaves bulk mode.
 ### Races and courses
 Optional. On the **Races** page an admin adds a race for each distance or start in the event, with a name, a short label, a color and a start
 time. Each race has a **course**: its stops in order, with a mile and an optional cutoff. A stop is one visit, so a station that is passed
-several times is listed several times ("visit 2 of 3"). **Repeat a section** adds laps. A course is saved as a whole.
+several times is listed several times ("visit 2 of 3"). **Repeat a section** adds laps. **Draft from a track** fills a course in
+from a GPX or KML file on the Event Map: it finds the stations the track passes, in order, with their miles, and can add positions for
+waypoints that have none. A course is saved as a whole.
 Bibs are put in a race one by one or with the CSV import (a `race` column with the race's name or label, or one race for the whole file). With two
 or more races, bibs show the race's label. Operators can see courses but not change them. Duplicating an event copies races and courses
 without their dates. The JSON export does not contain races yet.
