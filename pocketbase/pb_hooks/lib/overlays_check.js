@@ -25,6 +25,13 @@ function check(record) {
       }
     });
   }
+  const ht = record.getString("hidden_tracks");
+  if (ht && ht !== "null") {
+    let a;
+    try { a = JSON.parse(ht); } catch (_) { throw new BadRequestError("Hidden tracks are not valid JSON."); }
+    if (!Array.isArray(a) || a.length > 2000) throw new BadRequestError("Hidden tracks must be a list of at most 2000 track names.");
+    a.forEach((k) => { if (typeof k !== "string" || k.length > 250) throw new BadRequestError("Hidden tracks must be a list of track names."); });
+  }
   const raw = record.getString("geojson");
   if (!raw || raw === "null") return;
   let gj;

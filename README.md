@@ -83,6 +83,9 @@ Every track, route and area in a file can also have its own color. Open the pale
 color until you pick another, **Reset** puts it back, and **Reset all** clears every override. Tracks are matched by name, so colors survive
 replacing the file with a newer version that keeps the names. Tracks with no name, or with a name used more than once in the file, are matched by
 their position in the file instead.
+The eye next to each track turns it on or off on the map for everyone (the file keeps it, so it can be turned back on), and **Turn all off** or
+**Turn all on** do the same for the whole file. A color is saved when you close the color picker, not while you drag.
+
 
 A **position** can take its location from a waypoint instead of typed GPS: in Positions, set *Position Source* to
 *Map waypoint (GPX/KML)* and pick the waypoint. When the file is re-uploaded the position moves with the waypoint (matched by name).
