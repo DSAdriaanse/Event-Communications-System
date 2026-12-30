@@ -145,6 +145,12 @@ Blank forms to print before the event: the **Station Relay Form** (same parts an
 Each page has the event, dates, net control callsign and time zone on it, and for a station its name, frequencies, miles and closing times. Print them again
 after changing any of that. Choose the forms, the stations and the number of copies; a station that is closed is left out unless you tick it.
 
+### ECS Configuration
+For admins only, and for every event on the server: **branding** (names and logo in the app, names on reports and e-mails), the **sections of the sidebar**, the
+aprs.fi key, the map tile server, the admin PIN and the check for records without an event. Everybody can still arrange the sidebar on their own device with
+**Edit Sidebar**, until an admin changes the sections. The name and icon of a page saved to a phone's home screen are fixed in `app/index.html` and
+`app/public/manifest.json`.
+
 ### Working together
 - **Offline:** a red bar across the top says when the server cannot be reached. What is on the screen may then be out of date. It checks every 15 seconds, so
   it can take up to about 25 seconds to notice a connection that died silently.
@@ -192,12 +198,12 @@ Bulletins and ICS forms are sent with PocketBase's mailer (**Settings → Mail s
 Without SMTP the UI reports that mail is not configured; nothing else is affected.
 
 ### APRS.fi
-An admin enters the aprs.fi API key in the app: **Events > aprs.fi position tracking**. The key is stored on the server and
+An admin enters the aprs.fi API key in the app: **ECS Configuration > aprs.fi position tracking**. The key is stored on the server and
 never shown again (only its last 4 characters); **Poll now** checks it. A cron job polls every 5 minutes.
 `APRS_FI_API_KEY` in `/etc/<name>/env` (or `--aprs-key` at install) still works as a fallback when no key is set in the app.
 
 ### Map tiles
-An admin sets the tile server in the app: **Events > Map tile server** (URL, optional API key, attribution, "darken").
+An admin sets the tile server in the app: **ECS Configuration > Map tile server** (URL, optional API key, attribution, "darken").
 Put `{key}` in the URL where the provider wants the key, e.g. `https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png?api_key={key}`.
 With nothing set the map uses the public OpenStreetMap tiles (no key), darkened. Every logged-in browser loads the tiles itself,
 so the tile key is visible to operators; use the provider's domain restriction. For offline events point the URL at your own tile

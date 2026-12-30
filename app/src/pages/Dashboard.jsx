@@ -1,3 +1,4 @@
+import { useSite } from "@/lib/site";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { db } from "@/api/ecs";
 import { Link } from "react-router-dom";
@@ -13,6 +14,7 @@ const ST_COLOR = { Active: "text-emerald-400", Standby: "text-amber-400", Closed
 const ST_DOT   = { Active: "bg-emerald-400", Standby: "bg-amber-400", Closed: "bg-gray-500", Requested: "bg-blue-400" };
 
 export default function Dashboard() {
+  const brand = useSite().branding;
   const [operators, setOperators] = useState([]);
   const [stations, setStations] = useState([]);
   const [assignments, setAssignments] = useState([]);
@@ -106,7 +108,7 @@ export default function Dashboard() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex-1 min-w-[11rem]">
             <h1 className="text-2xl font-bold text-white tracking-tight">Operations Dashboard</h1>
-            <p className="text-gray-500 text-sm mt-1">SWCRS Event Communications Systems</p>
+            <p className="text-gray-500 text-sm mt-1">{`${brand.short} ${brand.app}`.trim()}</p>
           </div>
           <div className="flex items-center gap-2 whitespace-nowrap px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full">
             <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />

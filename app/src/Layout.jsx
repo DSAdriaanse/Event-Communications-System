@@ -1,4 +1,7 @@
-import { Printer, Rows3 } from "lucide-react";
+import Logo from "@/components/Logo";
+import { ADMIN_PAGES, DEFAULT_SECTIONS, withPages } from "@/lib/nav";
+import { arrange } from "@/lib/sidebar";
+import { useSite } from "@/lib/site";
 import TaskAlerts from "@/components/nco/TaskAlerts";
 import EventClock from "@/components/EventClock";
 import Copyright from "@/components/Copyright";
@@ -6,7 +9,7 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { useState, useEffect } from "react";
 import {
-  Radio, Timer, Users, MapPin, Zap, ClipboardList, MessageSquare, Menu, X, Shield, CalendarDays, ChevronDown, FileText, Maximize, Minimize, ListChecks, Flag, CalendarClock, FolderOpen, LogOut, PackageSearch, Hash, Smartphone, BookOpen, GripVertical, Settings2, Terminal, Sun, Moon
+  Menu, X, ChevronDown, Maximize, Minimize, LogOut, GripVertical, Settings2, Sun, Moon
 } from "lucide-react";
 import { useTheme } from "@/lib/useTheme";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
@@ -17,95 +20,22 @@ import { isModuleEnabled, MODULES } from "@/lib/modules";
 
 const MODULE_PAGES = MODULES.map(m => m.page);
 
-const DEFAULT_NAV_GROUPS = [
-  {
-    label: "Event Management",
-    items: [
-      { label: "Dashboard", page: "Dashboard", icon: Shield },
-      { label: "Communications Log", page: "Communications", icon: MessageSquare },
-      { label: "Event Map", page: "IncidentMap", icon: MapPin },
-      { label: "Positions", page: "AideStations", icon: Radio },
-      { label: "Frequencies", page: "Frequencies", icon: Zap },
-      { label: "Operators", page: "Operators", icon: Users },
-      { label: "Assignments", page: "Assignments", icon: ClipboardList },
-      { label: "Resource Requests", page: "ResourceRequests", icon: PackageSearch },
-      { label: "Races", page: "Races", icon: Flag },
-      { label: "Bib Tracker", page: "BibTracker", icon: Hash },
-      { label: "Race Timing", page: "BibWatch", icon: Timer },
-      { label: "Event Report", page: "EventReport", icon: FileText },
-      { label: "Event Schedule", page: "EventSchedule", icon: CalendarClock },
-      { label: "Briefing", page: "Discussion", icon: MessageSquare },
-      { label: "ConOps", page: "ConOps", icon: BookOpen },
-      { label: "Documents", page: "Documents", icon: FolderOpen },
-    ],
-  },
-  {
-    label: "Station Relay",
-    items: [
-      { label: "Bulk Entry", page: "BulkEntry", icon: Rows3 },
-      { label: "Paper Forms", page: "PaperForms", icon: Printer },
-    ],
-  },
-  {
-    label: "ECS Management",
-    items: [
-      { label: "Events", page: "Events", icon: CalendarDays },
-      { label: "NCO Task Assistant", page: "NetControl", icon: ListChecks },
-    ],
-  },
-  {
-    label: "Additional Tools",
-    items: [
-      { label: "Mobile Entry", page: "VolunteerMobile", icon: Smartphone },
-      { label: "API Interface", page: "APIInterface", icon: Terminal },
-    ],
-  },
-];
-
-// Icon lookup by page name for persistence/restore
-const PAGE_ICONS = Object.fromEntries(
-  DEFAULT_NAV_GROUPS.flatMap(g => g.items.map(i => [i.page, i.icon]))
-);
-
-const PAGE_LABELS = Object.fromEntries(
-  DEFAULT_NAV_GROUPS.flatMap(g => g.items.map(i => [i.page, i.label]))
-);
-
 const NAV_ORDER_KEY = "ecs_nav_order";
 
-function loadNavGroups() {
+/** The sidebar: the sections set for everybody, in the order of this device if it has its own and they did not change since. */
+function loadNavGroups(system) {
+  const base = arrange(DEFAULT_SECTIONS, system);
   try {
-    const raw = localStorage.getItem(NAV_ORDER_KEY);
-    if (!raw) return DEFAULT_NAV_GROUPS;
-    const saved = JSON.parse(raw);
-    // Re-attach icon references (can't serialize functions)
-    const restored = saved.map(g => ({
-      ...g,
-      items: g.items.filter(i => PAGE_LABELS[i.page]).map(i => ({ ...i, label: PAGE_LABELS[i.page] || i.label, icon: PAGE_ICONS[i.page] || Shield })),
-    }));
-    // Sections and items that are new since the layout was saved: a section by its name, at its own place
-    const savedPages = new Set(restored.flatMap(g => g.items.map(i => i.page)));
-    DEFAULT_NAV_GROUPS.forEach((defGroup, gi) => {
-      const added = defGroup.items.filter(item => !savedPages.has(item.page));
-      if (!added.length) return;
-      const target = restored.find(g => g.label === defGroup.label);
-      if (target) target.items.push(...added);
-      else restored.splice(gi, 0, { label: defGroup.label, items: added });
-    });
-    return restored;
-  } catch { return DEFAULT_NAV_GROUPS; }
+    const own = JSON.parse(localStorage.getItem(NAV_ORDER_KEY));
+    const since = Array.isArray(own) ? "null" : own?.system;         // a plain list is from before there was a system-wide one
+    return arrange(base, since === JSON.stringify(system) ? own.groups || own : null);
+  } catch { return base; }
 }
 
-function saveNavGroups(groups) {
-  const serializable = groups.map(g => ({
-    label: g.label,
-    items: g.items.map(({ icon, ...rest }) => rest),
-  }));
-  localStorage.setItem(NAV_ORDER_KEY, JSON.stringify(serializable));
-}
+const saveNavGroups = (groups, system) => localStorage.setItem(NAV_ORDER_KEY, JSON.stringify({ system: JSON.stringify(system), groups }));
 
 // Pages that are accessible without an active event
-const ALWAYS_UNLOCKED = ["Events", "Landing", "APIInterface"];
+const ALWAYS_UNLOCKED = ["Events", "Landing", "APIInterface", "Configuration"];
 
 function NavItems({ activeEventId, currentPageName, onNavigate, unackedMsgs, editMode, navGroups, offPages, onDragEnd }) {
   if (editMode) {
@@ -220,7 +150,10 @@ function LayoutInner({ children, currentPageName }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [unackedMsgs, setUnackedMsgs] = useState(0);
-  const [navGroups, setNavGroups] = useState(() => loadNavGroups());
+  const { branding, sidebar } = useSite();
+  const [sections, setSections] = useState(() => loadNavGroups(sidebar));
+  useEffect(() => setSections(loadNavGroups(sidebar)), [sidebar]);
+  const navGroups = withPages(sections);
   const [editMode, setEditMode] = useState(false);
   const { activeEventId, activeEvent, races } = useEvent();
   const { auth, logout, isAdmin } = useAuth();
@@ -229,20 +162,18 @@ function LayoutInner({ children, currentPageName }) {
   // Modules switched off for the active event: hidden for operators, dimmed (still usable) for admins.
   const off = new Set(MODULE_PAGES.filter(p => !isModuleEnabled(activeEvent, p)));
   if (!isAdmin && races.length === 0) { off.add("Races"); off.add("BibWatch"); }     // nothing for operators to see until an admin adds one
-  const visibleGroups = isAdmin
-    ? navGroups
-    : navGroups.map(g => ({ ...g, items: g.items.filter(i => !off.has(i.page)) })).filter(g => g.items.length > 0);
+  const visibleGroups = navGroups.map(g => ({ ...g, items: isAdmin ? g.items : g.items.filter(i => !off.has(i.page) && !ADMIN_PAGES.includes(i.page)) })).filter(g => g.items.length > 0);
   const pageDisabled = !isAdmin && !!activeEvent && off.has(currentPageName);
 
   const handleDragEnd = (result) => {
     if (!result.destination) return;
     const srcGroup = parseInt(result.source.droppableId);
     const dstGroup = parseInt(result.destination.droppableId);
-    const updated = navGroups.map(g => ({ ...g, items: [...g.items] }));
+    const updated = sections.map(g => ({ ...g, items: [...g.items] }));
     const [moved] = updated[srcGroup].items.splice(result.source.index, 1);
     updated[dstGroup].items.splice(result.destination.index, 0, moved);
-    setNavGroups(updated);
-    saveNavGroups(updated);
+    setSections(updated);
+    saveNavGroups(updated, sidebar);
   };
 
   const toggleFullscreen = () => {
@@ -307,19 +238,15 @@ function LayoutInner({ children, currentPageName }) {
         <div className={`px-3 py-4 border-b border-gray-800 flex items-center ${sidebarCollapsed ? "justify-center" : "justify-between gap-2"}`}>
           {!sidebarCollapsed && (
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-cyan-500/20 flex items-center justify-center flex-shrink-0">
-                <Radio className="w-4 h-4 text-cyan-400" />
-              </div>
+              <Logo />
               <div className="min-w-0">
-                <p className="text-sm font-bold text-white tracking-wide">SWCRS</p>
-                <p className="text-xs text-gray-500">Event Comms System</p>
+                <p data-brand className="text-sm font-bold text-white tracking-wide truncate">{branding.short || branding.app_short}</p>
+                <p className="text-xs text-gray-500 leading-tight">{branding.app}</p>
               </div>
             </div>
           )}
           {sidebarCollapsed && (
-            <div className="w-8 h-8 rounded-lg bg-cyan-500/20 flex items-center justify-center">
-              <Radio className="w-4 h-4 text-cyan-400" />
-            </div>
+            <Logo />
           )}
           <button onClick={() => setSidebarCollapsed(c => !c)} className="text-gray-600 hover:text-gray-300 transition-colors flex-shrink-0" title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>
             {sidebarCollapsed ? <Menu className="w-4 h-4" /> : <X className="w-4 h-4" />}
@@ -400,6 +327,9 @@ function LayoutInner({ children, currentPageName }) {
               {editMode ? "Done Editing" : "Edit Sidebar"}
             </button>
           )}
+          {!sidebarCollapsed && editMode && (
+            <button onClick={() => { localStorage.removeItem(NAV_ORDER_KEY); setSections(loadNavGroups(sidebar)); }} className="w-full px-2 py-1 text-left text-xs text-gray-600 hover:text-gray-300">Only on this device. Reset</button>
+          )}
           {sidebarCollapsed ? (
             <button onClick={logout} title="Sign Out" className="flex items-center justify-center p-1.5 text-gray-600 hover:text-red-400 hover:bg-gray-800 rounded-lg transition-all">
               <LogOut className="w-3.5 h-3.5" />
@@ -415,9 +345,9 @@ function LayoutInner({ children, currentPageName }) {
 
       {/* Mobile header */}
       <div style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingLeft: "max(1rem, env(safe-area-inset-left, 0px))", paddingRight: "max(0.5rem, env(safe-area-inset-right, 0px))" }} className={`lg:hidden fixed top-[var(--bar)] left-0 right-0 z-50 bg-gray-900 border-b border-gray-800 h-auto flex items-center justify-between ${currentPageName === "BibMobile" ? "hidden" : ""}`}>
-        <div className="flex items-center gap-2">
-          <Radio className="w-5 h-5 text-cyan-400" />
-          <span className="text-sm font-bold text-white whitespace-nowrap">SWCRS ECS</span>
+        <div className="flex items-center gap-2 min-w-0">
+          <Logo box="w-6 h-6 rounded" icon="w-4 h-4" />
+          <span className="text-sm font-bold text-white truncate">{`${branding.short} ${branding.app_short}`.trim()}</span>
         </div>
         <EventClock tz={activeEvent?.timezone} className="ml-auto mr-1 text-sm text-white" />
         <button onClick={() => setMobileOpen(!mobileOpen)} aria-label={mobileOpen ? "Close menu" : "Open menu"} className="w-12 h-12 flex items-center justify-center text-gray-400 hover:text-white touch-manipulation">

@@ -1,3 +1,4 @@
+import { suite } from "@/lib/site";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import RichText from "@/components/RichText";
@@ -40,7 +41,7 @@ function buildICS213PrintHtml({ bulletin, eventName, issuedBy }) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>ICS 213 — ${bulletin.subject}</title>
 <style>${CSS}</style></head><body>
 <h2>ICS 213 — General Message (Bulletin)</h2>
-<div class="subtitle">SWCRS Event Communications Suite · ${eventName}</div>
+<div class="subtitle">${suite()} · ${eventName}</div>
 <div class="issued-by">📢 <strong>Issued by:</strong> ${issuedBy} · ${new Date().toLocaleString('en-US', { timeZone: 'America/Phoenix' })}</div>
 <div class="header-block">
   <div class="header-title">ICS 213 — GENERAL MESSAGE</div>
@@ -62,7 +63,7 @@ function buildICS213PrintHtml({ bulletin, eventName, issuedBy }) {
   <div class="sig-box"><div class="label">Approved By / Signature</div><div class="value">${bulletin.approved_by || ''}</div></div>
   <div class="sig-box"><div class="label">Reply</div><div class="value">${bulletin.reply || ''}</div></div>
 </div>
-<div class="footer">SWCRS Event Communications Suite — ICS 213 General Message · Generated ${new Date().toLocaleString()}</div>
+<div class="footer">${suite()} — ICS 213 General Message · Generated ${new Date().toLocaleString()}</div>
 </body></html>`;
 }
 

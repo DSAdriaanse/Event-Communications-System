@@ -10,6 +10,7 @@
 // Every handler is plain synchronous goja code (no async/await, no fetch -> $http.send).
 
 const tzlib = require(`${__hooks}/lib/tz.js`);
+const brand = require(`${__hooks}/lib/branding.js`);
 
 // ------------------------------------------------------------------ helpers
 
@@ -255,12 +256,10 @@ function aprsFiTracker() {
 
 // ------------------------------------------------------------------ sendICSEmail
 
-const SENDER_NAME = "SWCRS";
-
 function sender() {
   const meta = $app.settings().meta;
   return {
-    name: $os.getenv("ECS_MAIL_FROM_NAME") || meta.senderName || SENDER_NAME,
+    name: $os.getenv("ECS_MAIL_FROM_NAME") || meta.senderName || brand.who(),
     address: $os.getenv("ECS_MAIL_FROM_ADDRESS") || meta.senderAddress || "no-reply@localhost",
   };
 }
@@ -294,7 +293,7 @@ function sendToAll(recipients, subject, page) {
 
 function bulletinHtml(event, b, issuer, tz) {
   const forms = require(`${__hooks}/lib/emailForms.js`);
-  const issued = `<div class="issued-by">\u{1F4E2} <strong>Issued by:</strong> ${SENDER_NAME} · ${tzlib.fmtFull(new Date(), tz)}</div>`;
+  const issued = `<div class="issued-by">\u{1F4E2} <strong>Issued by:</strong> ${brand.esc(brand.who())} · ${tzlib.fmtFull(new Date(), tz)}</div>`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>ICS 213 — ${b.subject || ""}</title>
 <style>${forms.CSS}
 .header-block{border:2px solid #1a1a2e;border-radius:4px;margin-bottom:16px;overflow:hidden}
@@ -307,7 +306,7 @@ function bulletinHtml(event, b, issuer, tz) {
 .message-box{border:2px solid #1a1a2e;border-radius:4px;padding:12px;min-height:80px;font-size:11pt;line-height:1.6;white-space:pre-wrap;margin-bottom:16px}
 </style></head><body>
 <h2>ICS 213 — General Message (Bulletin)</h2>
-<div class="subtitle">SWCRS Event Communications Suite · ${event.name || ""}</div>
+<div class="subtitle">${brand.suite()} · ${event.name || ""}</div>
 ${issued}
 <div class="header-block">
   <div class="header-title">ICS 213 — GENERAL MESSAGE</div>
@@ -326,7 +325,7 @@ ${issued}
 </div>
 <div class="message-box">${(b.message || "").replace(/\n/g, "<br>")}</div>
 ${b.approved_by ? `<div style="border:1px solid #ccc;border-radius:4px;padding:8px 12px;margin-bottom:16px"><div style="font-size:8pt;color:#888">Approved By / Signature</div><div style="font-size:11pt;font-weight:bold">${b.approved_by}</div></div>` : ""}
-<div class="footer">SWCRS Event Communications Suite — ICS 213 General Message · Generated ${tzlib.fmtFull(new Date(), tz)}</div>
+<div class="footer">${brand.suite()} — ICS 213 General Message · Generated ${tzlib.fmtFull(new Date(), tz)}</div>
 </body></html>`;
 }
 
@@ -353,7 +352,7 @@ function sendICSEmail(e) {
   }
 
   const forms = require(`${__hooks}/lib/emailForms.js`);
-  const issuedBy = `<div class="issued-by">\u{1F4E2} <strong>Issued by:</strong> ${SENDER_NAME} · ${tzlib.fmtFull(new Date(), tz)}</div>`;
+  const issuedBy = `<div class="issued-by">\u{1F4E2} <strong>Issued by:</strong> ${brand.esc(brand.who())} · ${tzlib.fmtFull(new Date(), tz)}</div>`;
   const get = (col) => escapeDeep(byEvent(col, eventId));
   const stations = get("aide_stations");
   const assignments = get("assignments");

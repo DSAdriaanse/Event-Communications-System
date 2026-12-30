@@ -3,9 +3,7 @@ import { db, saveCourse } from "@/api/ecs";
 import { MODULES } from "@/lib/modules";
 import { useEvent } from "@/components/EventContext";
 import { useAuth } from "@/components/PinGate";
-import OrphanCheck from "@/components/OrphanCheck";
-import IntegrationSettings from "@/components/IntegrationSettings";
-import { Plus, Edit2, Trash2, X, Save, Radio, CheckCircle, Copy, ShieldCheck } from "lucide-react";
+import { Plus, Edit2, Trash2, X, Save, Radio, CheckCircle, Copy } from "lucide-react";
 import { TIMEZONE_OPTIONS, formatEventDateTime, fromEventLocalInput, getTzAbbr, toEventLocalInput } from "@/lib/eventTime";
 
 const STATUS_COLORS = {
@@ -23,38 +21,14 @@ export default function Events() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(empty);
   const [loading, setLoading] = useState(true);
-  const [adminPin, setAdminPin] = useState("");
-  const [adminPinRecord, setAdminPinRecord] = useState(null);
-  const [savingPin, setSavingPin] = useState(false);
-  const [pinSaved, setPinSaved] = useState(false);
   const { activeEventId, selectEvent, loadEvents } = useEvent() || {};
   const auth = useAuth();
   const isAdmin = auth?.isAdmin ?? false;
 
   const load = async () => {
     setLoading(true);
-    const [data, cfgList] = await Promise.all([
-      db.events.list("-date"),
-      db.appConfig.list(),
-    ]);
-    setEvents(data);
-    const rec = cfgList.find(c => c.key === "admin_pin");
-    setAdminPinRecord(rec || null);
-    setAdminPin(rec?.value || "");
+    setEvents(await db.events.list("-date"));
     setLoading(false);
-  };
-
-  const saveAdminPin = async () => {
-    setSavingPin(true);
-    if (adminPinRecord) {
-      await db.appConfig.update(adminPinRecord.id, { value: adminPin });
-    } else {
-      const rec = await db.appConfig.create({ key: "admin_pin", value: adminPin });
-      setAdminPinRecord(rec);
-    }
-    setSavingPin(false);
-    setPinSaved(true);
-    setTimeout(() => setPinSaved(false), 2000);
   };
 
   useEffect(() => { load(); }, []);
@@ -172,35 +146,6 @@ export default function Events() {
             </button>
           )}
         </div>
-
-        {isAdmin && (
-          <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-            <div className="flex items-center gap-2 mb-3">
-              <ShieldCheck className="w-4 h-4 text-cyan-400" />
-              <h2 className="text-sm font-semibold text-white">Admin PIN</h2>
-            </div>
-            <div className="flex items-center gap-3">
-              <input
-                type="text"
-                value={adminPin}
-                onChange={e => setAdminPin(e.target.value)}
-                placeholder="Set global admin PIN"
-                className="flex-1 min-w-0 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-cyan-500/50"
-              />
-              <button
-                onClick={saveAdminPin}
-                disabled={savingPin}
-                className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 disabled:bg-gray-700 text-gray-950 font-semibold rounded-lg text-sm transition-all flex-shrink-0"
-              >
-                {savingPin ? "Saving…" : pinSaved ? "Saved ✓" : "Save"}
-              </button>
-            </div>
-            <p className="text-xs text-gray-600 mt-2">This PIN grants full admin access to all events.</p>
-          </div>
-        )}
-
-        {isAdmin && <IntegrationSettings />}
-        {isAdmin && <OrphanCheck />}
 
         <div className="space-y-3">
           {loading ? (

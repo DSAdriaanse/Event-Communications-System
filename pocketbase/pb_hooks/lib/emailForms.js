@@ -3,6 +3,7 @@
 
 
 const tzlib = require(`${__hooks}/lib/tz.js`);
+const brand = require(`${__hooks}/lib/branding.js`);
 
 // Inline shared CSS (duplicated from lib/icsTemplates.js — backend cannot import frontend files)
 const CSS = `
@@ -49,7 +50,7 @@ function buildICS201Html({ event, stations, assignments, operators, frequencies,
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>ICS 201 — ${incidentName}</title>
 <style>${CSS}</style></head><body>
 <h2>ICS 201 — Operational Briefing</h2>
-<div class="subtitle">SWCRS Event Communications Suite · ${event?.name || ''}</div>
+<div class="subtitle">${brand.suite()} · ${event?.name || ''}</div>
 ${issuedBy}
 <div class="section">
   <div class="section-title">1. Incident Information</div>
@@ -116,7 +117,7 @@ ${issuedBy}
       <td>${p.last_update_date ? tzlib.fmtFull(p.last_update_date, event?.timezone || 'America/Phoenix') : '—'}</td>
     </tr>`).join('')}</tbody></table>`}
 </div>
-<div class="footer">SWCRS Event Communications Suite — ICS 201 Operational Briefing · Generated ${tzlib.fmtFull(new Date(), event?.timezone || 'America/Phoenix')}</div>
+<div class="footer">${brand.suite()} — ICS 201 Operational Briefing · Generated ${tzlib.fmtFull(new Date(), event?.timezone || 'America/Phoenix')}</div>
 </body></html>`;
 }
 
@@ -129,7 +130,7 @@ function buildICS204Html({ event, assignments, operators, issuedBy = '' }) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>ICS 204 — ${incidentName}</title>
 <style>${CSS}</style></head><body>
 <h2>ICS 204 — Assignment List</h2>
-<div class="subtitle">SWCRS Event Communications Suite · ${event?.name || ''}</div>
+<div class="subtitle">${brand.suite()} · ${event?.name || ''}</div>
 ${issuedBy}
 <div class="section">
   <div class="meta-grid">
@@ -153,7 +154,7 @@ ${issuedBy}
     }).join('')}</tbody>
   </table>
 </div>
-<div class="footer">SWCRS Event Communications Suite — ICS 204 · Generated ${tzlib.fmtFull(new Date(), tz)}</div>
+<div class="footer">${brand.suite()} — ICS 204 · Generated ${tzlib.fmtFull(new Date(), tz)}</div>
 </body></html>`;
 }
 
@@ -166,7 +167,7 @@ function buildICS205AHtml({ event, frequencies, operators, issuedBy = '' }) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>ICS 205A — ${incidentName}</title>
 <style>${CSS}</style></head><body>
 <h2>ICS 205A — Communications List</h2>
-<div class="subtitle">SWCRS Event Communications Suite · ${event?.name || ''}</div>
+<div class="subtitle">${brand.suite()} · ${event?.name || ''}</div>
 ${issuedBy}
 <div class="section">
   <div class="meta-grid">
@@ -204,7 +205,7 @@ ${issuedBy}
     ${event?.conops_comms || '<em style="color:#aaa">No communications ConOps recorded.</em>'}
   </div>
 </div>
-<div class="footer">SWCRS Event Communications Suite — ICS 205A · Generated ${tzlib.fmtFull(new Date(), event?.timezone || 'America/Phoenix')}</div>
+<div class="footer">${brand.suite()} — ICS 205A · Generated ${tzlib.fmtFull(new Date(), event?.timezone || 'America/Phoenix')}</div>
 </body></html>`;
 }
 
