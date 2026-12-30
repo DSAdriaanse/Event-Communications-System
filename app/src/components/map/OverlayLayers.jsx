@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { GeoJSON, useMap } from "react-leaflet";
 import L from "leaflet";
 import { hiddenTrackSet, overlayStyle, trackColor, trackItems } from "@/lib/overlays";
@@ -42,36 +42,80 @@ function waypointIcon(shape, fill, outline) {
 
 const MANY_WAYPOINTS = 1000;   // beyond this, plain canvas dots keep the map fast on phones
 
+// Cheap fingerprint of the drawn geometry: the layer is rebuilt only when the FILE's content changes.
+// (Recoloring or turning tracks on and off must not rebuild it: rebuilding a canvas layer on every style
+// change sometimes failed to repaint, so colors saved correctly but the map kept showing the old ones.)
+function fingerprint(geojson) {
+  const s = JSON.stringify(geojson || null);
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return `${(h >>> 0).toString(36)}:${s.length}`;
+}
+
 function OverlayLayer({ overlay }) {
   const st = overlayStyle(overlay);
-  const color = st.track;
+  const sig = useMemo(() => fingerprint(overlay.geojson), [overlay.geojson]);
+  const keyOf = useMemo(() => new Map(trackItems(overlay.geojson).map((t) => [t.feature, t.key])), [overlay.geojson]);
+  const many = useMemo(() => (overlay.geojson?.features || []).filter((f) => f.properties?.kind === "waypoint").length > MANY_WAYPOINTS, [overlay.geojson]);
+  const ref = useRef(null);
+  const ctx = useRef({});
+  ctx.current = { overlay, st };
+  // what the layers were built from: their feature objects and keys, and one entry per drawn feature
+  const built = useRef({ sig: null, keyOf: null, list: [] });
+  if (built.current.sig !== sig) built.current = { sig, keyOf, list: [] };
+
+  const styleFn = useCallback((f) => {
+    const { overlay: o, st: s } = ctx.current;
+    const k = built.current.keyOf?.get(f);
+    const c = k ? trackColor(o, k) : s.track;
+    return { color: c, weight: 3, opacity: 0.85, fillColor: c, fillOpacity: 0.12 };
+  }, []);
+  const toPoint = useCallback((f, latlng) => {
+    const s = ctx.current.st;
+    return built.current.list.manyWaypoints
+      ? L.circleMarker(latlng, { radius: 4, color: s.outline, weight: 1.5, fillColor: s.waypoint, fillOpacity: 1 })
+      : L.marker(latlng, { icon: waypointIcon(s.shape, s.waypoint, s.outline), keyboard: false });
+  }, []);
+  built.current.list.manyWaypoints = many;
+  const each = useCallback((f, layer) => {
+    const p = f.properties || {};
+    built.current.list.push({ layer, kind: p.kind, key: built.current.keyOf?.get(f) });
+    layer.bindPopup(popupFor(p));
+    if (p.kind === "waypoint" && p.name) {
+      // Leaflet treats a string as HTML, so hand it an element holding plain text
+      const tip = document.createElement("span");
+      tip.textContent = p.name;
+      layer.bindTooltip(tip, { direction: "top", offset: [0, -8] });
+    }
+  }, []);
+
+  // Track colors and on/off: restyle the existing layers in place
   const tcJson = JSON.stringify(overlay.track_colors || {});
-  const keyOf = new Map(trackItems(overlay.geojson).map((t) => [t.feature, t.key]));
-  const off = hiddenTrackSet(overlay);
   const htJson = JSON.stringify(overlay.hidden_tracks || []);
-  const colorOf = (f) => { const k = keyOf.get(f); return k ? trackColor(overlay, k) : color; };
-  const many = (overlay.geojson?.features || []).filter((f) => f.properties?.kind === "waypoint").length > MANY_WAYPOINTS;
-  return (
-    <GeoJSON
-      key={`${overlay.id}:${overlay.updated_date}:${color}:${st.waypoint}:${st.shape}:${tcJson}:${htJson}`}
-      data={overlay.geojson}
-      filter={(f) => !off.has(keyOf.get(f))}
-      style={(f) => { const c = colorOf(f); return { color: c, weight: 3, opacity: 0.85, fillColor: c, fillOpacity: 0.12 }; }}
-      pointToLayer={(f, latlng) => many
-        ? L.circleMarker(latlng, { radius: 4, color: st.outline, weight: 1.5, fillColor: st.waypoint, fillOpacity: 1 })
-        : L.marker(latlng, { icon: waypointIcon(st.shape, st.waypoint, st.outline), keyboard: false })}
-      onEachFeature={(f, layer) => {
-        const p = f.properties || {};
-        layer.bindPopup(popupFor(p));
-        if (p.kind === "waypoint" && p.name) {
-          // Leaflet treats a string as HTML, so hand it an element holding plain text
-          const tip = document.createElement("span");
-          tip.textContent = p.name;
-          layer.bindTooltip(tip, { direction: "top", offset: [0, -8] });
-        }
-      }}
-    />
-  );
+  useLayoutEffect(() => {
+    const g = ref.current;
+    if (!g) return;
+    const off = hiddenTrackSet(overlay);
+    for (const it of built.current.list) {
+      if (it.kind === "waypoint") continue;
+      const hide = off.has(it.key);
+      const on = g.hasLayer(it.layer);
+      if (hide && on) g.removeLayer(it.layer);
+      else if (!hide && !on) g.addLayer(it.layer);
+      if (!hide) it.layer.setStyle(styleFn(it.layer.feature));
+    }
+  }, [tcJson, htJson, st.track, sig]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Waypoint color and symbol
+  useLayoutEffect(() => {
+    for (const it of built.current.list) {
+      if (it.kind !== "waypoint") continue;
+      if (it.layer.setIcon) it.layer.setIcon(waypointIcon(st.shape, st.waypoint, st.outline));
+      else it.layer.setStyle({ color: st.outline, fillColor: st.waypoint });
+    }
+  }, [st.waypoint, st.shape, st.outline, sig]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  return <GeoJSON ref={ref} key={`${overlay.id}:${sig}`} data={overlay.geojson} style={styleFn} pointToLayer={toPoint} onEachFeature={each} />;
 }
 
 /** Zooms to an overlay (focus = {id, n}) or to everything visible (id "all"); n changes on every request. */
