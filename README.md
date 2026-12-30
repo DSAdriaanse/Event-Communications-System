@@ -164,8 +164,8 @@ pressed Done: either every so often (every 2 hours, counted from 00:15) or at se
 tasks, spread over the hour. **Done** covers everything up to now, or the next time if nothing is open, and is written to the event log.
 
 Whoever is net control gets a card at the bottom right of every page 5 minutes before a task, when it is due, and when it is 5 minutes overdue, with a sound for
-the last two. Net control is the event's net control callsign, or an operator with a **Net Control** assignment during its times. Under **Alerts on this device** it
-can also be always on or off. Cards only appear while the event is **Active**, and need ECS to be open in the browser.
+the last two. Net control is everybody signed in with the admin PIN, the event's net control callsign, or an operator with a **Net Control** assignment during its times.
+Under **Alerts on this device** it can also be always on or off. The page says why there are no alerts, and **Test alert** shows one. Cards only appear while the event is **Active**, and need ECS to be open in the browser.
 
 ### Map overlays (GPX / KML / KMZ)
 On the **Event Map**, **Upload** adds a course, route or area file (GPX, KML, or zipped KML/KMZ) as an overlay: tracks, routes, areas

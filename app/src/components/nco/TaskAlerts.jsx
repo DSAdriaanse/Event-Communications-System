@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { AlarmClock, AlertTriangle, Clock, Volume2, VolumeX, X } from "lucide-react";
 import { formatEventTime } from "@/lib/eventTime";
+import { useAuth } from "@/components/PinGate";
 import { isModuleEnabled } from "@/lib/modules";
-import { chime, setAlertPrefs, useAlertPrefs } from "@/lib/ncoAlerts";
+import { chime, onTestAlert, setAlertPrefs, useAlertPrefs } from "@/lib/ncoAlerts";
 import { isNetControl } from "@/lib/ncoTasks";
 import { markDone, myCallsign, useNcoTasks } from "@/lib/useNcoTasks";
 import { duration } from "@/lib/watch";
@@ -17,15 +18,17 @@ const AGAIN_MS = 5 * 60 * 1000;
 
 /** Cards in the corner of every page, for whoever is net control: 5 minutes before a task, when it is due, and when it is overdue. */
 export default function TaskAlerts({ event }) {
-  const { pathname } = useLocation();
+  const { isAdmin } = useAuth();
   const { mode, sound } = useAlertPrefs();
+  const [test, setTest] = useState(false);
+  useEffect(() => onTestAlert(() => { setTest(true); chime(true); }), []);
   const { tasks, assignments, t } = useNcoTasks(event);
   const [closed, setClosed] = useState({});         // task id -> { key, at }: the card that was closed on this device
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const rung = useRef(null);
 
-  const mine = mode === "on" || (mode === "auto" && isNetControl(myCallsign(), event, assignments, t));
+  const mine = mode === "on" || (mode === "auto" && (isAdmin || isNetControl(myCallsign(), event, assignments, t)));
   const on = !!event && event.status === "Active" && isModuleEnabled(event, "NetControl") && mine;
   const key = (x) => `${x.state.due}:${x.state.level}`;
   const cards = !on || !tasks ? [] : tasks.filter((x) => x.state.level !== "ok" && !(closed[x.id]?.key === key(x) && (x.state.level !== "overdue" || t - closed[x.id].at < AGAIN_MS)));
@@ -40,7 +43,7 @@ export default function TaskAlerts({ event }) {
     rung.current = new Set([...(rung.current || []), ...now]);
   }, [on, !tasks, ringing, sound]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!cards.length || pathname === "/NetControl") return null;      // that page shows them itself
+  if (!cards.length && !test) return null;
   const shown = window.innerWidth < 640 ? 1 : 3;
   const done = async (x) => {
     setBusy(x.id); setError("");
@@ -49,6 +52,11 @@ export default function TaskAlerts({ event }) {
   };
   return (
     <div data-task-alerts role="status" className="fixed z-30 bottom-3 right-3 left-3 sm:left-auto sm:w-80 space-y-2">
+      {test && (
+        <div data-test-alert className="flex items-center gap-3 bg-gray-900 border border-l-4 border-cyan-500 rounded-xl shadow-xl shadow-black/50 px-4 py-3">
+          <p className="flex-1 text-sm text-white">Test alert. Tasks show up here.</p>
+          <button onClick={() => setTest(false)} title="Hide" className="p-1 text-gray-500 hover:text-white"><X className="w-4 h-4" /></button>
+        </div>)}
       {error && <p role="alert" className="bg-gray-900 border border-red-500 rounded-xl px-4 py-2 text-xs text-red-400">{error}</p>}
       {cards.length > shown && <Link to="/NetControl" className="block bg-gray-900 border border-gray-700 rounded-xl px-4 py-2 text-xs text-gray-300 hover:text-white shadow-lg">{cards.length - shown} more on the NCO Task Assistant</Link>}
       {cards.slice(0, shown).map((x, i) => {

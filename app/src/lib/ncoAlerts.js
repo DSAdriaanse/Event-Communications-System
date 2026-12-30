@@ -31,3 +31,8 @@ export function chime(urgent) {
     });
   } catch { /* no sound on this device */ }
 }
+
+// "Test" on the NCO Task Assistant: the card is drawn by the alerts themselves, so it proves that they work on this device
+const TEST = "ecs-nco-test";
+export const testAlert = () => window.dispatchEvent(new Event(TEST));
+export const onTestAlert = (fn) => { window.addEventListener(TEST, fn); return () => window.removeEventListener(TEST, fn); };
