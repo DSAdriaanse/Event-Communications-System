@@ -29,7 +29,7 @@ const DEFAULT_NAV_GROUPS = [
       { label: "Resource Requests", page: "ResourceRequests", icon: PackageSearch },
       { label: "Races", page: "Races", icon: Flag },
       { label: "Bib Tracker", page: "BibTracker", icon: Hash },
-      { label: "Runner Watch", page: "RunnerWatch", icon: Timer },
+      { label: "Bib Watch", page: "BibWatch", icon: Timer },
       { label: "Event Report", page: "EventReport", icon: FileText },
       { label: "Event Schedule", page: "EventSchedule", icon: CalendarClock },
       { label: "Briefing", page: "Discussion", icon: MessageSquare },
@@ -72,7 +72,7 @@ function loadNavGroups() {
     // Re-attach icon references (can't serialize functions)
     const restored = saved.map(g => ({
       ...g,
-      items: g.items.map(i => ({ ...i, label: PAGE_LABELS[i.page] || i.label, icon: PAGE_ICONS[i.page] || Shield })),
+      items: g.items.filter(i => PAGE_LABELS[i.page]).map(i => ({ ...i, label: PAGE_LABELS[i.page] || i.label, icon: PAGE_ICONS[i.page] || Shield })),
     }));
     // Merge in any new items from DEFAULT_NAV_GROUPS that aren't in saved order
     const savedPages = new Set(restored.flatMap(g => g.items.map(i => i.page)));
@@ -221,7 +221,7 @@ function LayoutInner({ children, currentPageName }) {
 
   // Modules switched off for the active event: hidden for operators, dimmed (still usable) for admins.
   const off = new Set(MODULE_PAGES.filter(p => !isModuleEnabled(activeEvent, p)));
-  if (!isAdmin && races.length === 0) { off.add("Races"); off.add("RunnerWatch"); }     // nothing for operators to see until an admin adds one
+  if (!isAdmin && races.length === 0) { off.add("Races"); off.add("BibWatch"); }     // nothing for operators to see until an admin adds one
   const visibleGroups = isAdmin
     ? navGroups
     : navGroups.map(g => ({ ...g, items: g.items.filter(i => !off.has(i.page)) })).filter(g => g.items.length > 0);

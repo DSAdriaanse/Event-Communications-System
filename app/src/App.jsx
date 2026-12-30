@@ -1,7 +1,7 @@
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import Layout from './Layout.jsx';
 import { EventProvider } from '@/components/EventContext';
@@ -20,7 +20,7 @@ import Assignments from './pages/Assignments';
 import ResourceRequests from './pages/ResourceRequests';
 import BibTracker from './pages/BibTracker';
 import Races from './pages/Races';
-import RunnerWatch from './pages/RunnerWatch';
+import BibWatch from './pages/BibWatch';
 import EventReport from './pages/EventReport';
 import EventSchedule from './pages/EventSchedule';
 import Discussion from './pages/Discussion';
@@ -52,7 +52,8 @@ const AppRoutes = () => {
       <Route path="/Assignments" element={<LayoutWrapper currentPageName="Assignments"><Assignments /></LayoutWrapper>} />
       <Route path="/ResourceRequests" element={<LayoutWrapper currentPageName="ResourceRequests"><ResourceRequests /></LayoutWrapper>} />
       <Route path="/Races" element={<LayoutWrapper currentPageName="Races"><Races /></LayoutWrapper>} />
-      <Route path="/RunnerWatch" element={<LayoutWrapper currentPageName="RunnerWatch"><RunnerWatch /></LayoutWrapper>} />
+      <Route path="/BibWatch" element={<LayoutWrapper currentPageName="BibWatch"><BibWatch /></LayoutWrapper>} />
+      <Route path="/RunnerWatch" element={<Navigate to="/BibWatch" replace />} />
       <Route path="/BibTracker" element={<LayoutWrapper currentPageName="BibTracker"><BibTracker /></LayoutWrapper>} />
       <Route path="/EventReport" element={<LayoutWrapper currentPageName="EventReport"><EventReport /></LayoutWrapper>} />
       <Route path="/EventSchedule" element={<LayoutWrapper currentPageName="EventSchedule"><EventSchedule /></LayoutWrapper>} />

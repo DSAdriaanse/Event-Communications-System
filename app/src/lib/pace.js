@@ -13,5 +13,5 @@ export function parsePace(text) {
   if (!t) return 0;
   const m = /^(\d{1,3})(?::([0-5]\d)|(\.\d+))?$/.exec(t);
   const min = m ? Number(m[1]) + Number(m[2] || 0) / 60 + Number(m[3] || 0) : 0;
-  return min >= 1 && min <= 240 ? 60 / min : null;
+  return min >= 0.05 && min <= 240 ? 60 / min : null;     // 0:03 per mile is faster than sound
 }

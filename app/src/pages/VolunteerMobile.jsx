@@ -185,7 +185,7 @@ function ResourceRequestTab({ stations, operators, activeEventId, lockedStationI
       <div>
         <label className="text-xs text-gray-500 mb-1.5 block">What do you need? *</label>
         <textarea value={form.item} onChange={e => setForm(f => ({...f, item: e.target.value}))}
-          placeholder="e.g. Runner down at mile 14, needs SAG vehicle" rows={3} className={`${field} resize-none`} />
+          placeholder="e.g. Bib 42 down at mile 14, needs SAG vehicle" rows={3} className={`${field} resize-none`} />
       </div>
       <div>
         <label className="text-xs text-gray-500 mb-1.5 block">Priority</label>
@@ -439,7 +439,7 @@ function BibLookupTab({ participants }) {
     <div className="flex flex-col gap-3">
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-        <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Bib # or runner name..."
+        <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Bib # or name..."
           className="w-full bg-gray-900 border border-gray-700 rounded-xl pl-10 pr-4 py-3 text-white text-base focus:outline-none focus:border-cyan-500/50" />
       </div>
       {query.trim().length > 0 && results.length === 0 && (

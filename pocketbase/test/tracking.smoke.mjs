@@ -108,6 +108,26 @@ check((await see({ bib: "300", type: "Check" })).s === 400, "refused: a check th
 await call("PATCH", rec("events", ev.id), admin, { tracking: "Seen" });
 await call("DELETE", rec("participants", w.id), admin); await call("DELETE", rec("races", long.id), admin);
 
+console.log("--- entries that cannot be right");
+const q = await make("races", { event_id: ev.id, name: "Quick", start_time: at(0), baseline_mph: 3 });
+await call("POST", "/api/ecs/course", admin, { raceId: q.id, stops: [[A, 0, ""], [B, 50, at(1)], [C, 60, ""]].map(([s, mile, cutoff]) => ({ station_id: s.id, mile, cutoff })) });
+await make("participants", { event_id: ev.id, bib_number: "400", runner_name: "Made Up", race_id: q.id });
+const accept = (id, tok = op) => call("POST", "/api/ecs/accept-sighting", tok, { eventId: ev.id, id });
+const e1 = (await see({ bib: "400", type: "In", stationId: B.id, at: at(1.5) })).j, e2 = (await see({ bib: "400", type: "Out", stationId: B.id, at: at(1.6) })).j;
+let o = (await runner("400"))[0];
+check(e1.flag === "too_soon" && o.odd_id === e2.id && o.odd_flag === "too_soon" && o.current_stop_id === "", "fifty miles in an hour and a half: questioned", o);
+check((await accept(e2.id, op2)).s === 403 && (await accept("nosuchentry")).s === 404, "only by somebody of the event");
+r = await accept(e2.id); o = (await runner("400"))[0];
+check(r.j.flag === "" && r.j.visit.mile === 50 && o.odd_id === "" && o.clock_mile === 50 && (await sightings("400")).every((u) => !u.flag), "right after all: both entries are placed", [r.j, o]);
+check(o.pace_mph === 0, "and that leg does not count for the pace", o.pace_mph);
+check((await call("GET", rec("race_stops", o.missed_gates), op)).j.mile === 50, "they were there after closing time", o.missed_gates);
+await make("aide_stations", { event_id: ev.id, name: "Elsewhere" }).then(async (z) => { const u = (await see({ bib: "400", type: "In", stationId: z.id })).j; check(u.flag === "off_course" && (await accept(u.id)).s === 400, "a station off the course cannot be accepted"); await call("DELETE", rec("participant_status_updates", u.id), op); await call("DELETE", rec("aide_stations", z.id), admin); });
+check((await runner("400"))[0].odd_id === "", "deleting it settles it too");
+await make("participants", { event_id: ev.id, bib_number: "401", runner_name: "Made Up", race_id: q.id }); await see({ bib: "401", type: "Seen", stationId: B.id, at: at(1.5) });
+await call("PATCH", rec("races", q.id), admin, { fast_mph: 720 });
+check((await runner("401"))[0].odd_flag === "" && (await runner("401"))[0].clock_mile === 50, "a race for superheroes: a faster limit takes the entry as it is");
+await call("DELETE", rec("participants", (await runner("400"))[0].id), admin); await call("DELETE", rec("participants", (await runner("401"))[0].id), admin); await call("DELETE", rec("races", q.id), admin);
+
 console.log("--- refused");
 for (const [what, b, tok, s] of [["no bib", { bib: " ", type: "Seen" }, op, 400], ["an unknown type", { bib: "1", type: "Fast" }, op, 400], ["in without a station", { bib: "1", type: "In" }, op, 400], ["a station of another event", { bib: "1", type: "In", stationId: X.id }, op, 400], ["a time in the future", { bib: "1", type: "Seen", at: at(30) }, op, 400], ["a bad time", { bib: "1", type: "Seen", at: "soon" }, op, 400], ["another event's session", { bib: "1", type: "Seen" }, op2, 403], ["no session", { bib: "1", type: "Seen" }, null, 401]]) {
   const got = await see(b, tok); check(got.s === s, `${what}`, got);

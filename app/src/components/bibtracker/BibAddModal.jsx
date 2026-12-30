@@ -27,7 +27,7 @@ export default function BibAddModal({ eventId, races = [], onClose, onSaved }) {
         <div className="px-6 py-5 space-y-4">
           {[
             { label: "Bib # *", key: "bib_number", placeholder: "e.g. 42" },
-            { label: "Runner Name *", key: "runner_name", placeholder: "Jane Doe" },
+            { label: "Name *", key: "runner_name", placeholder: "Jane Doe" },
           ].map(({ label, key, placeholder }) => (
             <div key={key}>
               <label className="text-xs text-gray-400 mb-1 block">{label}</label>

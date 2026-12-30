@@ -156,8 +156,11 @@ async function post(path, body, failed) {
  */
 export const recordSighting = (entry) => post('/api/ecs/sighting', entry, 'Could not save the entry');
 
-/** What net control found out about a runner: { eventId, participantId, status, comment, until, mile, at, callsign, clientId }. */
+/** What net control found out about a bib: { eventId, participantId, status, comment, until, mile, at, callsign, clientId }. */
 export const recordCheck = (entry) => post('/api/ecs/check', entry, 'Could not save the check');
+
+/** A questioned entry is right after all. Resolves to the entry with its visit. */
+export const acceptSighting = (eventId, id) => post('/api/ecs/accept-sighting', { eventId, id }, 'Could not accept the entry');
 
 /** One record out of several with the same bib, keeping all their sightings. */
 export const mergeBib = (eventId, bib) => post('/api/ecs/merge-bib', { eventId, bib }, 'Could not merge the bib');

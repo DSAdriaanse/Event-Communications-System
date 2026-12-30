@@ -11,6 +11,7 @@ const SNOOZES = ["Seems OK", "Resting"];
  *   level    pinned (needs help, search) | overdue | late | checked (seems OK or resting, for now) | ok | in (at a station)
  *            | waiting (race not started) | unknown (no pace to go by, or no start time) | end (past the last stop)
  *   next     the stop they are expected at; skipped: stops that will have closed before they can get there
+ *   behind   null, or why they are not expected to make a closing gate (see gates below); leaveBy: ms, for somebody in a station
  *   due      ms, late: ms past it (negative = still to come), pace, estimated: true when it is the race's expected pace
  */
 export function watchRunner(p, race, course, t) {
@@ -29,7 +30,7 @@ export function watchRunner(p, race, course, t) {
   const ahead = course.filter((s, i) => i > at && s.mile > mile);
   if (!ahead.length) return level(started ? "end" : "unknown");
   out.next = ahead[0];
-  if (p.in_since) return { ...level("in"), since: Date.parse(p.in_since) };
+  if (p.in_since) { gates(out, race, course, ahead, t, mile); return { ...level("in"), since: Date.parse(p.in_since) }; }
   if (!from) return level("unknown");
   if (!started && t < from) return level("waiting");
 
@@ -39,6 +40,7 @@ export function watchRunner(p, race, course, t) {
   const arrive = (s) => from + ((s.mile - mile) / out.pace) * HOUR;
   // nobody may be left at a station that closed: look for them at the next one that is open, or at the finish
   const open = ahead.find((s, i) => i === ahead.length - 1 || !s.cutoff || arrive(s) <= Date.parse(s.cutoff));
+  gates(out, race, course, ahead, t, Math.min(mile + ((t - from) / HOUR) * out.pace, ahead[0].mile));
   out.next = open;
   out.skipped = ahead.slice(0, ahead.indexOf(open));
   out.due = arrive(open);
@@ -50,6 +52,33 @@ export function watchRunner(p, race, course, t) {
   const l = out.late >= overdueAfter ? "overdue" : out.late >= lateAfter ? "late" : "ok";
   if (l !== "ok" && SNOOZES.includes(p.check_status) && Date.parse(p.check_until) > t) return level("checked");
   return level(l);
+}
+
+/**
+ * Can they still make the gates? Fills in out.behind and out.leaveBy. `mile` is where they are now, or where they should be at
+ * their own pace when they are out on the course. That is never past the next station, so somebody who does not turn up falls
+ * behind as time goes by.
+ *   behind: [{ kind: "closed" | "gate" | "finish", stop, close (ms), pace: the mph it would take }]
+ *     closed  the next station closed without them   gate, finish  it would take more than the race's fastest reasonable pace
+ */
+function gates(out, race, course, ahead, t, mile) {
+  const close = (s) => Date.parse(s.cutoff) || null;
+  const last = course[course.length - 1];
+  const behind = [], leave = [];
+  const closed = ahead.find((s) => s !== last && close(s) && close(s) <= t);
+  if (closed) behind.push({ kind: "closed", stop: closed, close: close(closed) });
+  const test = (kind, stop, max) => {
+    if (!stop) return;
+    const miles = Math.max(0, stop.mile - mile), left = (close(stop) - t) / HOUR;
+    if (left <= 0) { behind.push({ kind, stop, close: close(stop), pace: null }); return; }
+    if (!max) return;
+    leave.push(close(stop) - (miles / max) * HOUR);
+    if (miles / left > max) behind.push({ kind, stop, close: close(stop), pace: miles / left });
+  };
+  test("gate", ahead.find((s) => s !== last && close(s) > t), race.gate_mph);
+  test("finish", close(last) ? last : null, race.finish_mph);
+  out.behind = behind.length ? behind : null;
+  out.leaveBy = leave.length ? Math.min(...leave) : null;
 }
 
 const ORDER = ["pinned", "overdue", "late", "checked", "in", "ok", "waiting", "unknown", "end"];
@@ -70,6 +99,13 @@ export function quietStations(rows, min = 3) {
   const n = {};
   rows.forEach(({ w }) => { if (w.level === "overdue") n[w.next.station_id] = (n[w.next.station_id] || 0) + 1; });
   return Object.entries(n).filter(([, count]) => count >= min).map(([station_id, count]) => ({ station_id, count }));
+}
+
+/** Races where several bibs were logged too soon and nobody has a good entry yet: more likely the start time is wrong. [{ race, count }] */
+export function doubtfulStarts(rows, min = 3) {
+  const n = new Map();
+  rows.forEach(({ p, race }) => { if (race && p.odd_flag === "too_soon" && !p.current_stop_id) n.set(race, (n.get(race) || 0) + 1); });
+  return [...n].filter(([race, count]) => count >= min && !rows.some((r) => r.race === race && r.p.current_stop_id)).map(([race, count]) => ({ race, count }));
 }
 
 /** 65 minutes: "1 h 05 min". */

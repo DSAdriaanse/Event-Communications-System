@@ -1,6 +1,6 @@
 // Entering bibs: shared by the Bib Tracker, the bib keypad and the volunteer page.
 import { useRef, useState } from "react";
-import { db, recordSighting } from "@/api/ecs";
+import { acceptSighting, db, recordSighting } from "@/api/ecs";
 import { now } from "@/lib/clock";
 
 export const tracksInOut = (event) => event?.tracking === "InOut";
@@ -8,7 +8,7 @@ export const TYPE_LABEL = { Completed: "Finish" };
 export const typeLabel = (t) => TYPE_LABEL[t] || t;
 
 export const FLAG_TEXT = {
-  too_soon: "Too soon after the last sighting. Wrong bib or wrong time?",
+  too_soon: "Too fast to get here since the last entry. Wrong bib, wrong time, or a ride?",
   off_course: "This station is not on their course. Wrong bib or wrong race?",
   backwards: "They were already past this station. Wrong bib or wrong time?",
 };
@@ -59,5 +59,10 @@ export function useSightings(eventId, callsign) {
     } catch (e) { setError(`Could not undo. ${e?.message || ""}`); return false; }
   };
 
-  return { submit, busy, result, error, undo };
+  /** "It is right": puts the bib at this station although it does not fit. */
+  const accept = async () => {
+    try { setResult({ ...result, ...(await acceptSighting(eventId, result.id)) }); return true; } catch (e) { setError(e.message); return false; }
+  };
+
+  return { submit, busy, result, error, undo, accept };
 }

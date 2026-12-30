@@ -92,7 +92,7 @@ the Bib Tracker, the bib keypad or the volunteer page. The Bib Tracker also take
 The server works out where a runner is from all of their entries in time order (`POST /api/ecs/sighting`, `pb_hooks/lib/tracking.js`), so a late
 entry never moves anybody back, and correcting or deleting one puts the runner right again:
 - With a course, each entry is matched to a visit ("visit 2 of 3, mile 61"). A second entry at the same station is the same visit unless there was
-  time to go round, at 2.5 times the speed of the race's **expected pace** (minutes per mile), or 5:00 per mile if it has none. Set one for bike races.
+  time to go round at the race's **too fast** pace. Without one that is 2.5 times the speed of the expected pace, or 5:00 per mile. Set it for bike races.
 - Entries that cannot be right are saved with a warning: a station that is not on the course, one already passed, or one reached impossibly fast.
 - Mistakes: **Undo** right after an entry, or open the bib and edit its history (type, station, time, visit).
 - A bib exists once per event. Bibs that were already double can be merged on the Bib Tracker.
@@ -100,13 +100,19 @@ entry never moves anybody back, and correcting or deleting one puts the runner r
   does no harm. Keep the server's own clock right (NTP).
 - An entry that fails to save says so and can be sent again without being recorded twice. There is no offline storage yet.
 
-### Runner Watch
-Shows which runners to check on. For everybody in a race with a start time, a course and an **expected pace**, ECS works out when they are due at the next
+### Bib Watch
+Shows which bibs to check on. For everybody in a race with a start time, a course and an **expected pace**, ECS works out when they are due at the next
 station: from the moment they were logged **Out** (or **Seen**), at their own average pace for the race so far. Until their first station that is the
 race's expected pace. With seen-only tracking the pace includes the time spent at stations.
 - **Late** (45 minutes past due) is often just a nap. **Overdue** (60 minutes) goes on the list to check. Both are set per race on the Races page,
   with an optional percentage of the leg for races with long legs. No clock runs while a runner is logged In.
 - A station that will have closed before a runner can get there is skipped, and they are expected at the next one.
+- **Behind** the closing gates (cutoffs on the course): the pace needed to the next gate or to the finish is faster than the race's **fastest reasonable pace**
+  for it. The finish has a limit of its own because it includes rest. It is worked out all the time, also for somebody in a station ("leave by 14:35").
+  Out on the course they are assumed to move at their own pace, but never past the next station without being logged there. A gate that closed without them
+  counts too. Without these limits only closed gates are reported.
+- **Check these entries**: a bib's last entry does not fit, for example because it is faster than the race's **too fast** pace since the entry before. The clock keeps
+  running from the last entry that fits, until somebody says **Entry is right** or deletes it. Three or more right after the start points at a wrong start time.
 - **Check** records what net control found out: checking, seems OK, resting, no contact, needs help, search started, dropped. *Seems OK* and *Resting* take the
   runner off the list until a set time. *Needs help* and *Search started* stay on top until somebody closes them. The next sighting clears the rest.
   "Seen near mile" restarts the clock from there. Every check goes in the event log and the runner's history.

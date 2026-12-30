@@ -14,10 +14,11 @@ const STATUSES = [
   { id: "Needs help", hint: "Pinned to the top until you close it." },
   { id: "Search started", hint: "Pinned to the top until you close it." },
 ];
+const NOTIFIED = { id: "Race notified", hint: "They know this bib is behind." };
 const TIMES = [30, 60, 90, 120, 180, 240];
 const input = "w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50";
 
-/** What net control found out about one runner. */
+/** What net control found out about one bib. */
 export default function CheckDialog({ row, eventId, tz, operators, onClose, onSaved }) {
   const { p, race, w } = row;
   const pinned = PINNED.includes(p.check_status);
@@ -34,6 +35,7 @@ export default function CheckDialog({ row, eventId, tz, operators, onClose, onSa
 
   const list = [
     ...(pinned ? [{ id: "Resolved", hint: `Closes \u201c${p.check_status}\u201d.` }] : []),
+    ...(w.behind ? [NOTIFIED] : []),
     ...STATUSES,
     ...(!p.status || p.status === "Active" ? [w.seen ? { id: "Dropped", hint: "DNF. No longer watched." } : { id: "Did not start", hint: "DNS. No longer watched." }] : []),
   ];

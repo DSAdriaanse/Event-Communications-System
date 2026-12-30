@@ -155,7 +155,7 @@ export default function ResourceRequests() {
     return () => { clearTimeout(timer); unsubs.forEach((u) => u()); };
   }, [activeEventId]);
 
-  // "Needs help" on Runner Watch opens a request that is already filled in
+  // "Needs help" on Bib Watch opens a request that is already filled in
   const location = useLocation(), navigate = useNavigate();
   useEffect(() => {
     if (!location.state?.draft) return;
@@ -450,7 +450,7 @@ export default function ResourceRequests() {
               <div className="col-span-2">
                 <label className="text-xs text-gray-500 mb-1 block">Item / Description *</label>
                 <input value={form.item} onChange={e => setForm(p => ({...p, item: e.target.value}))}
-                  placeholder="e.g. Runner down at Mile 14"
+                  placeholder="e.g. Participant down at Mile 14"
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50" />
               </div>
               <div>

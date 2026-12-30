@@ -162,6 +162,7 @@ onRecordUpdateRequest((e) => { require(`${__hooks}/lib/races.js`).checkParticipa
 // People enter sightings; the server works out visit, location and status from them.
 routerAdd("POST", "/api/ecs/sighting", (e) => require(`${__hooks}/lib/tracking.js`).sighting(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/check", (e) => require(`${__hooks}/lib/tracking.js`).check(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/accept-sighting", (e) => require(`${__hooks}/lib/tracking.js`).acceptSighting(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/merge-bib", (e) => require(`${__hooks}/lib/tracking.js`).mergeBib(e), REQUIRE_AUTH);
 onRecordCreate((e) => { require(`${__hooks}/lib/tracking.js`).checkBib(e.app, e.record); e.next(); }, "participants");
 onRecordUpdate((e) => { require(`${__hooks}/lib/tracking.js`).checkBib(e.app, e.record); e.next(); }, "participants");
@@ -182,7 +183,7 @@ onRecordDeleteExecute((e) => {
   require(`${__hooks}/lib/tracking.js`).recompute(e.app, who, type);
 }, "participant_status_updates");
 onRecordUpdateExecute((e) => {
-  const b = e.record.original(), changed = ["start_time", "baseline_mph"].some((f) => b.getString(f) !== e.record.getString(f));
+  const b = e.record.original(), changed = ["start_time", "baseline_mph", "fast_mph"].some((f) => b.getString(f) !== e.record.getString(f));
   e.next();
   if (changed) require(`${__hooks}/lib/tracking.js`).recomputeRace(e.app, e.record.id);
 }, "races");

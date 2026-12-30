@@ -19,21 +19,31 @@ const MARGINS = [
 ];
 const margins = (race) => Object.fromEntries(MARGINS.map(({ key }) => [key, race[key] || ""]));
 
+const PACES = [
+  { key: "baseline_mph", label: "Expected pace", hint: "whole race, on average", placeholder: "e.g. 17:00" },
+  { key: "fast_mph", label: "Too fast", hint: "faster between two stations is questioned", placeholder: "automatic" },
+  { key: "gate_mph", label: "Fastest reasonable to the next gate", hint: "behind if it would take more", placeholder: "off" },
+  { key: "finish_mph", label: "Fastest reasonable to the finish", hint: "over many hours, rest included", placeholder: "off" },
+];
+const paces = (race) => Object.fromEntries(PACES.map(({ key }) => [key, formatPace(race[key], "")]));
+
 function RaceForm({ race, count, eventId, tz, onDone }) {
   const [form, setForm] = useState(() => race
-    ? { name: race.name, label: race.label, color: race.color || RACE_COLORS[0], start_time: toEventLocalInput(race.start_time, tz), pace: formatPace(race.baseline_mph, ""), ...margins(race) }
-    : { name: "", label: "", color: RACE_COLORS[count % RACE_COLORS.length], start_time: "", pace: "", ...margins({}) });
+    ? { name: race.name, label: race.label, color: race.color || RACE_COLORS[0], start_time: toEventLocalInput(race.start_time, tz), ...paces(race), ...margins(race) }
+    : { name: "", label: "", color: RACE_COLORS[count % RACE_COLORS.length], start_time: "", ...paces({}), ...margins({}) });
   const [error, setError] = useState("");
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const late = Number(form.late_min) || DEFAULTS.late_min, overdue = Number(form.overdue_min) || DEFAULTS.overdue_min;
   const save = async () => {
-    const mph = parsePace(form.pace);
-    if (mph === null) { setError("Enter the expected pace as minutes and seconds per mile, for example 17:30."); return; }
-    if (overdue < late) { setError(`Overdue (${overdue} min) cannot come before late (${late} min).`); return; }
-    const { pace, ...rest } = form;
     // a pace that was not touched keeps its exact value
-    const same = race && pace === formatPace(race.baseline_mph, "");
-    const data = { ...rest, name: form.name.trim(), label: form.label.trim(), start_time: fromEventLocalInput(form.start_time, tz), baseline_mph: same ? race.baseline_mph : mph };
+    const mph = Object.fromEntries(PACES.map(({ key }) => [key, race && form[key] === formatPace(race[key], "") ? race[key] : parsePace(form[key])]));
+    const bad = PACES.find(({ key }) => mph[key] === null);
+    if (bad) { setError(`${bad.label}: enter minutes and seconds per mile, for example 17:30.`); return; }
+    for (const key of ["baseline_mph", "gate_mph", "finish_mph"]) {
+      if (mph.fast_mph && mph[key] >= mph.fast_mph) { setError(`\u201cToo fast\u201d has to be faster than \u201c${PACES.find((x) => x.key === key).label.toLowerCase()}\u201d.`); return; }
+    }
+    if (overdue < late) { setError(`Overdue (${overdue} min) cannot come before late (${late} min).`); return; }
+    const data = { ...form, ...mph, name: form.name.trim(), label: form.label.trim(), start_time: fromEventLocalInput(form.start_time, tz) };
     MARGINS.forEach(({ key }) => { data[key] = Number(form[key]) || 0; });
     try {
       if (race) await db.races.update(race.id, data);
@@ -47,13 +57,21 @@ function RaceForm({ race, count, eventId, tz, onDone }) {
         <div><label className="text-xs text-gray-400 mb-1 block">Race name *</label><input autoFocus value={form.name} onChange={set("name")} placeholder="Half Marathon" className={field} /></div>
         <div><label className="text-xs text-gray-400 mb-1 block">Short label <span className="text-gray-600">(shown next to bibs)</span></label><input value={form.label} maxLength={12} onChange={set("label")} placeholder="HALF" className={field} /></div>
         <div><label className="text-xs text-gray-400 mb-1 block">Start <span className="text-gray-600">({getTzAbbr(tz, form.start_time ? new Date(fromEventLocalInput(form.start_time, tz)) : new Date())})</span></label><input type="datetime-local" value={form.start_time} onChange={set("start_time")} className={field} /></div>
-        <div><label className="text-xs text-gray-400 mb-1 block">Expected pace, minutes per mile <span className="text-gray-600">(whole race, on average)</span></label><input aria-label="Expected pace" value={form.pace} onChange={set("pace")} placeholder="17:00" className={field} /></div>
         <div><label className="text-xs text-gray-400 mb-1 block">Color</label>
           <div className="flex gap-2 pt-1.5">{RACE_COLORS.map((c) => <button key={c} type="button" title={c} onClick={() => setForm((f) => ({ ...f, color: c }))} className={`w-6 h-6 rounded-full border ${form.color === c ? "ring-2 ring-white border-gray-900" : "border-gray-600"}`} style={{ background: c }} />)}</div>
         </div>
       </div>
       <fieldset className="border-t border-gray-800 pt-3">
-        <legend className="text-xs text-gray-400 pr-2">Runner Watch: minutes past the expected arrival at the next station</legend>
+        <legend className="text-xs text-gray-400 pr-2">Paces, in minutes per mile</legend>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+          {PACES.map(({ key, label, hint, placeholder }) => (
+            <div key={key}><label className="text-xs text-gray-400 mb-1 block">{label} <span className="text-gray-600 block">{hint}</span></label>
+              <input aria-label={label} value={form[key]} onChange={set(key)} placeholder={placeholder} className={field} /></div>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="border-t border-gray-800 pt-3">
+        <legend className="text-xs text-gray-400 pr-2">Bib Watch: minutes past the expected arrival at the next station</legend>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
           {MARGINS.map(({ key, label, placeholder }) => (
             <div key={key}><label className="text-xs text-gray-500 mb-1 block">{label}</label>

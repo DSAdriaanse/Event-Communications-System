@@ -120,7 +120,7 @@ export default function BibParticipantDetail({ participant, event, updates, stat
                       className="w-full mt-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50" />
                   </div>
                   <div>
-                    <label className="text-xs text-gray-500">Runner Name</label>
+                    <label className="text-xs text-gray-500">Name</label>
                     <input value={form.runner_name} onChange={e => setForm(f => ({ ...f, runner_name: e.target.value }))}
                       className="w-full mt-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50" />
                   </div>
@@ -198,7 +198,7 @@ export default function BibParticipantDetail({ participant, event, updates, stat
                         </select>
                         <input type="datetime-local" aria-label="Time of this entry" value={editUpdateForm.time} onChange={e => setEditUpdateForm(f => ({ ...f, time: e.target.value }))}
                           className="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1.5 text-sm text-white focus:outline-none" />
-                        {(course.filter(s => s.station_id === editUpdateForm.aide_station_id).length > 1 || editUpdateForm.stop_id) && (
+                        {(course.filter(s => s.station_id === editUpdateForm.aide_station_id).length > (upd.flag ? 0 : 1) || editUpdateForm.stop_id) && (
                           <select aria-label="Visit" value={editUpdateForm.stop_id} onChange={e => setEditUpdateForm(f => ({ ...f, stop_id: e.target.value }))}
                             className="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1.5 text-sm text-white focus:outline-none">
                             <option value="">Work out the visit</option>
