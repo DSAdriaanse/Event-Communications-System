@@ -1,12 +1,17 @@
 // Validation for map overlays (event_overlays): GPX/KML files the browser converted to GeoJSON.
 // Called from main.pb.js on create/update requests; throws a 400 the UI shows as a message.
 
+const SHAPES = ["diamond", "circle", "square", "triangle"];
 const GEOMETRIES = ["Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon"];
 
 /** Throws BadRequestError when a map overlay record is not drawable GeoJSON. */
 function check(record) {
-  const color = record.getString("color");
-  if (color && !/^#[0-9a-fA-F]{6}$/.test(color)) throw new BadRequestError("Overlay color must look like #22c55e.");
+  ["color", "waypoint_color"].forEach((f) => {
+    const c = record.getString(f);
+    if (c && !/^#[0-9a-fA-F]{6}$/.test(c)) throw new BadRequestError("Overlay colors must look like #22c55e.");
+  });
+  const shape = record.getString("waypoint_shape");
+  if (shape && SHAPES.indexOf(shape) === -1) throw new BadRequestError("Waypoint symbol must be one of: " + SHAPES.join(", ") + ".");
   const raw = record.getString("geojson");
   if (!raw || raw === "null") return;
   let gj;
