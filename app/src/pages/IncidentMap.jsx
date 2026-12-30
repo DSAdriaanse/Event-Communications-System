@@ -245,7 +245,7 @@ ${wpts}
     : [34.0522, -118.2437];
 
   return (
-    <div className="h-[calc(100dvh-3rem-env(safe-area-inset-top,0px))] lg:h-screen pb-7 bg-gray-950 flex flex-col">
+    <div className="h-[calc(100dvh-3rem-var(--bar)-env(safe-area-inset-top,0px))] lg:h-[calc(100dvh-var(--bar))] pb-7 bg-gray-950 flex flex-col">
       <div className="flex-none px-4 py-3 sm:px-6 sm:py-4 border-b border-gray-800 bg-gray-900 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-white font-bold">Event Map</h1>

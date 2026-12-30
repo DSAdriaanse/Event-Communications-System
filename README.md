@@ -134,6 +134,13 @@ It only knows what has been logged. It is a reminder to check on people, not pro
 in bib order. Under the title it lists the settings of each race that the
 numbers rest on. It follows new entries by itself, and **Print** makes a landscape copy with the time it was made.
 
+### Working together
+- **Offline:** a red bar across the top says when the server cannot be reached. What is on the screen may then be out of date. It checks every 15 seconds, so
+  it can take up to about 25 seconds to notice a connection that died silently.
+- **Briefing and ConOps** save themselves. If two people change the same text at once, the second one is shown both versions instead of overwriting the first.
+- **Changes** on the Communications Log (admins only) lists log entries, bib entries and resource requests that were edited or deleted afterwards, with
+  what they said before. It cannot be edited. Everybody on an event shares one PIN, so the callsign in it is what the device was set to, not proof.
+
 ### NCO tasks and alerts
 The NCO Task Assistant keeps the things net control does again and again, per event. Tasks run on the event's clock, not from the last time somebody
 pressed Done: either every so often (every 2 hours, counted from 00:15) or at set times of the day (06:00 and 18:00). An empty list offers ten standard

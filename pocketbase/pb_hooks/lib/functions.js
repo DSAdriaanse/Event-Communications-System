@@ -217,24 +217,29 @@ function aprsFiTracker() {
   const unique = tracked.map((t) => t.identifier).filter((v, i, a) => v && a.indexOf(v) === i);
   if (unique.length === 0) return { status: 200, body: { message: "No entities configured for APRS.fi tracking." } };
 
-  // 5. query APRS.fi
-  const res = $http.send({
-    url: `https://api.aprs.fi/api/get?name=${encodeURIComponent(unique.join(","))}&what=loc&apikey=${encodeURIComponent(key)}&format=json`,
-    method: "GET",
-    timeout: 20,
-    headers: { "User-Agent": "ECS-PocketBase/1.0 (+https://github.com/DSAdriaanse/Event-Communications-System)" },
-  });
-  const data = res.json || {};
-  if (data.result !== "ok") {
-    console.log("[ecs] APRS.fi error:", data.description || data.result);
-    return { status: 500, body: { error: `APRS.fi error: ${data.description || data.result}` } };
-  }
-
-  // 6/7. update positions
+  // 5. query APRS.fi, which takes at most 20 names at a time. A batch that fails does not hold up the others.
   const pos = {};
-  (data.entries || []).forEach((en) => {
-    if (en.name && en.lat && en.lng) pos[String(en.name).toUpperCase()] = { lat: parseFloat(en.lat), lng: parseFloat(en.lng) };
-  });
+  let found = 0, error = "";
+  for (let i = 0; i < unique.length; i += 20) {
+    try {
+      const res = $http.send({
+        url: `https://api.aprs.fi/api/get?name=${encodeURIComponent(unique.slice(i, i + 20).join(","))}&what=loc&apikey=${encodeURIComponent(key)}&format=json`,
+        method: "GET",
+        timeout: 20,
+        headers: { "User-Agent": "ECS-PocketBase/1.0 (+https://github.com/DSAdriaanse/Event-Communications-System)" },
+      });
+      const data = res.json || {};
+      if (data.result !== "ok") { error = String(data.description || data.result || res.statusCode); continue; }
+      found += Number(data.found) || 0;
+      (data.entries || []).forEach((en) => {
+        if (en.name && en.lat && en.lng) pos[String(en.name).toUpperCase()] = { lat: parseFloat(en.lat), lng: parseFloat(en.lng) };
+      });
+    } catch (_) { error = "no answer"; }      // the exception holds the address, with the key in it
+  }
+  if (error) console.log("[ecs] APRS.fi error:", error);
+  if (error && !Object.keys(pos).length) return { status: 500, body: { error: `APRS.fi error: ${error}` } };
+
+  // 6. update positions
   let updated = 0;
   tracked.forEach((t) => {
     const p = pos[t.identifier];
@@ -245,7 +250,7 @@ function aprsFiTracker() {
     updated++;
   });
   console.log(`[ecs] APRS.fi update complete: ${updated} entities updated.`);
-  return { status: 200, body: { message: "APRS.fi tracking update complete", queried: unique.length, found: data.found, updated } };
+  return { status: 200, body: { message: "APRS.fi tracking update complete", queried: unique.length, found, updated, ...(error ? { error: `APRS.fi error: ${error}` } : {}) } };
 }
 
 // ------------------------------------------------------------------ sendICSEmail

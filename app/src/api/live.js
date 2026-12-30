@@ -18,9 +18,15 @@ const ASLEEP_MS = 30 * 1000;
 const resyncers = new Set();
 const watchers = new Set();
 let started = false;
-let live = true;                     // false while the live connection is down
+let live = true;                     // false while the live connection is down or the server does not answer
+let feed = true, answers = true;     // the two halves of it
+let soon = null;
+const BEAT_MS = 15 * 1000, BEAT_WAIT_MS = 8 * 1000;
 
-function setLive(v) {
+function setLive(v) { feed = v; update(); }
+
+function update() {
+  const v = feed && answers;
   if (live === v) return;
   live = v;
   watchers.forEach((f) => f(v));
@@ -30,8 +36,21 @@ function resync() {
   resyncers.forEach((f) => { try { f(); } catch (err) { console.error(err); } });
 }
 
+// A phone that walks out of range, or a dead link further on, can leave the live connection looking fine for minutes. So ask.
+async function beat() {
+  let ok = false;
+  try { ok = (await fetch('/api/ecs/health', { cache: 'no-store', signal: AbortSignal.timeout(BEAT_WAIT_MS) })).ok; } catch { /* no answer */ }
+  if (!ok) { clearTimeout(soon); soon = setTimeout(beat, RETRY_MS); }
+  if (ok === answers) return;
+  answers = ok;
+  const was = live;
+  update();
+  if (!was && live) { resync(); checkSession(); }
+}
+
 function onConnect() {
   const missed = !live;
+  answers = true;
   setLive(true);
   if (missed) { resync(); checkSession(); }
 }
@@ -84,6 +103,9 @@ function start() {
     pb.realtime.initConnect();
   });
   setInterval(checkSession, CHECK_MS);
+  setInterval(beat, BEAT_MS);
+  window.addEventListener('offline', () => { answers = false; update(); });
+  window.addEventListener('online', beat);
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenAt = Date.now(); return; }

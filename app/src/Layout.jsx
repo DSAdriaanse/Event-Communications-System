@@ -297,7 +297,7 @@ function LayoutInner({ children, currentPageName }) {
       `}</style>
 
       {/* Sidebar Desktop */}
-      <aside className={`hidden lg:flex flex-col bg-gray-900 border-r border-gray-800 fixed h-full z-40 transition-all duration-300 ${sidebarCollapsed ? "w-14" : "w-60"}`}>
+      <aside className={`hidden lg:flex flex-col bg-gray-900 border-r border-gray-800 fixed top-[var(--bar)] h-[calc(100%-var(--bar))] z-40 transition-all duration-300 ${sidebarCollapsed ? "w-14" : "w-60"}`}>
         <div className={`px-3 py-4 border-b border-gray-800 flex items-center ${sidebarCollapsed ? "justify-center" : "justify-between gap-2"}`}>
           {!sidebarCollapsed && (
             <div className="flex items-center gap-2.5 min-w-0">
@@ -408,7 +408,7 @@ function LayoutInner({ children, currentPageName }) {
       </aside>
 
       {/* Mobile header */}
-      <div style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingLeft: "max(1rem, env(safe-area-inset-left, 0px))", paddingRight: "max(0.5rem, env(safe-area-inset-right, 0px))" }} className={`lg:hidden fixed top-0 left-0 right-0 z-50 bg-gray-900 border-b border-gray-800 h-auto flex items-center justify-between ${currentPageName === "BibMobile" ? "hidden" : ""}`}>
+      <div style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingLeft: "max(1rem, env(safe-area-inset-left, 0px))", paddingRight: "max(0.5rem, env(safe-area-inset-right, 0px))" }} className={`lg:hidden fixed top-[var(--bar)] left-0 right-0 z-50 bg-gray-900 border-b border-gray-800 h-auto flex items-center justify-between ${currentPageName === "BibMobile" ? "hidden" : ""}`}>
         <div className="flex items-center gap-2">
           <Radio className="w-5 h-5 text-cyan-400" />
           <span className="text-sm font-bold text-white whitespace-nowrap">SWCRS ECS</span>
@@ -421,7 +421,7 @@ function LayoutInner({ children, currentPageName }) {
 
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 z-40 bg-black/60 cursor-pointer" onClick={() => setMobileOpen(false)}>
-          <div style={{ paddingTop: "calc(4rem + env(safe-area-inset-top, 0px))" }} className="w-60 h-full bg-gray-900 border-r border-gray-800 overflow-y-auto cursor-default" onClick={e => e.stopPropagation()}>
+          <div style={{ paddingTop: "calc(4rem + var(--bar) + env(safe-area-inset-top, 0px))" }} className="w-60 h-full bg-gray-900 border-r border-gray-800 overflow-y-auto cursor-default" onClick={e => e.stopPropagation()}>
             <div className="px-3 py-2">
               {isAdmin ? <EventSelector /> : activeEvent && (
                 <div className="py-1">

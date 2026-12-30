@@ -1,3 +1,6 @@
+import ChangesDialog from "@/components/communications/ChangesDialog";
+import { History } from "lucide-react";
+import { useAuth } from "@/components/PinGate";
 import { useEffect, useState, useRef } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
@@ -127,6 +130,9 @@ export default function Communications() {
     setEntries(prev => prev.filter(e => e.id !== id));
   };
 
+  const { isAdmin } = useAuth();
+  const [showChanges, setShowChanges] = useState(false);
+
   const filtered = entries.filter(e => {
     const typeMatch = filterType === "all" || e.type === filterType;
     const stationMatch = filterStation === "All" || e.from_station === filterStation || e.to_station === filterStation || e.to_station === "ALL NET";
@@ -138,7 +144,7 @@ export default function Communications() {
   const bulletinByLogId = Object.fromEntries(bulletins.filter(b => b.event_log_id).map(b => [b.event_log_id, b]));
 
   return (
-    <div className="h-[calc(100dvh-3rem-env(safe-area-inset-top,0px))] lg:h-screen pb-7 bg-gray-950 flex flex-col overflow-hidden">
+    <div className="h-[calc(100dvh-3rem-var(--bar)-env(safe-area-inset-top,0px))] lg:h-[calc(100dvh-var(--bar))] pb-7 bg-gray-950 flex flex-col overflow-hidden">
       {/* Header */}
       <div className="flex-none px-4 py-2.5 sm:px-6 sm:py-4 border-b border-gray-800 bg-gray-900 flex items-center justify-between flex-wrap gap-2 sm:gap-3">
         <div className="flex items-center gap-3">
@@ -156,6 +162,7 @@ export default function Communications() {
             aria-label="Issue General Bulletin" className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-500/15 hover:bg-violet-500/25 text-violet-400 border border-violet-500/30 rounded-lg text-xs font-semibold transition-all">
             <FileText className="w-3.5 h-3.5" /> <span><span className="hidden sm:inline">Issue General </span>Bulletin</span>
           </Link>
+          {isAdmin && <button onClick={() => setShowChanges(true)} title="Entries that were edited or deleted" className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-xs font-semibold"><History className="w-3.5 h-3.5" /> Changes</button>}
           {/* Type filter */}
           <div className="flex items-center gap-1 bg-gray-800 rounded-lg p-1">
             {[["all", "All"], ["communication", "Radio"], ["note", "Notes"], ["task_completion", "Tasks"]].map(([val, label]) => (
@@ -283,6 +290,7 @@ export default function Communications() {
         <div ref={bottomRef} />
       </div>
 
+      {showChanges && <ChangesDialog eventId={activeEventId} tz={activeEvent?.timezone} onClose={() => setShowChanges(false)} />}
       <EditLogEntryDialog
         entry={editingEntry}
         stations={stations}

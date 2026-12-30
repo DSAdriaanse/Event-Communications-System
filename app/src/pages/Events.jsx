@@ -72,6 +72,8 @@ export default function Events() {
     const data = { ...form };
     data.start_datetime = fromEventLocalInput(data.start_datetime, data.timezone);
     data.end_datetime = fromEventLocalInput(data.end_datetime, data.timezone);
+    // edited on their own pages, maybe by somebody else since this form was opened
+    if (editing) { delete data.discussion; delete data.conops_comms; }
     if (editing) await db.events.update(editing, data);
     else {
       const created = await db.events.create(data);

@@ -1,10 +1,9 @@
-import { useState, useEffect, useRef } from "react";
-import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { useAuth } from "@/components/PinGate";
-import { Save, Loader2, BookOpen } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import ReactQuill from "react-quill";
-import { cleanRich } from "@/lib/safeHtml";
+import { SaveButton, SharedTextNotice } from "@/components/SharedTextStatus";
+import { useSharedText } from "@/lib/useSharedText";
 import "react-quill/dist/quill.snow.css";
 
 const quillModules = {
@@ -77,7 +76,7 @@ const editorStyles = `
   }
 `;
 
-function RichSection({ title, description, fieldKey, value, onChange, canEdit, saving, saved, onSave }) {
+function RichSection({ title, description, text, canEdit }) {
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
       <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
@@ -85,24 +84,16 @@ function RichSection({ title, description, fieldKey, value, onChange, canEdit, s
           <h2 className="text-base font-semibold text-white">{title}</h2>
           <p className="text-xs text-gray-500 mt-0.5">{description}</p>
         </div>
-        {canEdit && (
-          <button
-            onClick={onSave}
-            disabled={saving}
-            className="flex items-center gap-2 px-3 py-1.5 bg-cyan-500 hover:bg-cyan-400 disabled:bg-gray-700 text-gray-950 font-semibold rounded-lg text-sm transition-all"
-          >
-            {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-            {saving ? "Saving…" : saved ? "Saved ✓" : "Save"}
-          </button>
-        )}
+        {canEdit && <SaveButton text={text} />}
       </div>
-      <div className="p-4">
+      <div className="p-4 space-y-4">
+        <SharedTextNotice text={text} />
         {canEdit ? (
           <div className="conops-editor">
             <ReactQuill
               theme="snow"
-              value={value}
-              onChange={onChange}
+              value={text.value}
+              onChange={(html, _, source) => { if (source === "user") text.edit(html); }}
               modules={quillModules}
               formats={quillFormats}
               placeholder="Enter content here…"
@@ -112,7 +103,7 @@ function RichSection({ title, description, fieldKey, value, onChange, canEdit, s
           <div
             className="prose prose-invert max-w-none text-gray-200 ql-editor"
             style={{ minHeight: 120 }}
-            dangerouslySetInnerHTML={{ __html: value || "<p style='color:#4b5563;font-style:italic'>No content yet.</p>" }}
+            dangerouslySetInnerHTML={{ __html: text.value || "<p style='color:#4b5563;font-style:italic'>No content yet.</p>" }}
           />
         )}
       </div>
@@ -121,40 +112,10 @@ function RichSection({ title, description, fieldKey, value, onChange, canEdit, s
 }
 
 export default function ConOps() {
-  const { activeEvent, activeEventId, loadEvents } = useEvent();
+  const { activeEvent, activeEventId } = useEvent();
   const { canEdit } = useAuth();
 
-  const [comms, setComms] = useState("");
-  const [savingComms, setSavingComms] = useState(false);
-  const [savedComms, setSavedComms] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-
-  const commsTimer = useRef(null);
-
-  useEffect(() => {
-    if (activeEvent) {
-      setComms(cleanRich(activeEvent.conops_comms));
-      setLoaded(true);
-    }
-  }, [activeEvent?.id]);
-
-  const saveComms = async (html) => {
-    if (!activeEventId) return;
-    setSavingComms(true);
-    setSavedComms(false);
-    await db.events.update(activeEventId, { conops_comms: html });
-    await loadEvents();
-    setSavingComms(false);
-    setSavedComms(true);
-    setTimeout(() => setSavedComms(false), 2500);
-  };
-
-  const handleCommsChange = (html) => {
-    setComms(html);
-    if (!canEdit) return;
-    clearTimeout(commsTimer.current);
-    commsTimer.current = setTimeout(() => saveComms(html), 1500);
-  };
+  const text = useSharedText("conops_comms");
 
   if (!activeEventId) {
     return (
@@ -176,17 +137,12 @@ export default function ConOps() {
           <p className="text-gray-500 text-sm mt-1">{activeEvent?.name} — Operational planning documents</p>
         </div>
 
-        {loaded && (
+        {activeEvent && (
           <RichSection
             title="Communications ConOps"
             description="How the frequency plan will work and how communications will be executed. Exported to ICS 205A Section 3."
-            fieldKey="conops_comms"
-            value={comms}
-            onChange={handleCommsChange}
+            text={text}
             canEdit={canEdit}
-            saving={savingComms}
-            saved={savedComms}
-            onSave={() => { clearTimeout(commsTimer.current); saveComms(comms); }}
           />
         )}
       </div>

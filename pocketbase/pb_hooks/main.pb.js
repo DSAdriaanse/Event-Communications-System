@@ -194,6 +194,13 @@ onRecordUpdateExecute((e) => {
   if (before !== (e.record.getString("tracking") === "InOut")) require(`${__hooks}/lib/tracking.js`).recomputeEvent(e.app, e.record.id);
 }, "events");
 
+// ------------------------------------------------------------- what was changed afterwards (lib/changes.js)
+const KEPT = ["event_logs", "participant_status_updates", "resource_requests"];
+onRecordUpdateRequest((e) => require(`${__hooks}/lib/changes.js`).keep(e, "update"), ...KEPT);
+onRecordDeleteRequest((e) => require(`${__hooks}/lib/changes.js`).keep(e, "delete"), ...KEPT);
+onRecordCreateRequest((e) => require(`${__hooks}/lib/changes.js`).logRequest(e), "resource_requests");
+onRecordUpdateRequest((e) => require(`${__hooks}/lib/changes.js`).checkText(e), "events");
+
 // ------------------------------------------------------------- integration settings (app_config)
 // aprs_api_key and map_tiles are written by admins from the app. Check what they send.
 onRecordCreateRequest((e) => { require(`${__hooks}/lib/settings.js`).check(e.record); e.next(); }, "app_config");

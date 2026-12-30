@@ -22,6 +22,7 @@ const COLLECTIONS = {
   races: 'races',
   raceStops: 'race_stops',
   ncoTasks: 'nco_tasks',
+  changes: 'changes',
 };
 
 const PB_DATE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
