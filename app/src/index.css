@@ -163,3 +163,11 @@ input[type="datetime-local"], input[type="date"], input[type="time"] { min-width
 /* date pickers and other built-in controls follow the dark theme */
 input[type="datetime-local"], input[type="date"], input[type="time"] { color-scheme: dark; }
 [data-theme="hc"] input { color-scheme: light; }
+
+/* The red "offline" bar (components/LiveStatus.jsx) pushes everything down by its own height. */
+:root { --bar: 0px; }
+@media screen {
+  :root.offline { --bar: 40px; }
+  :root.offline body { padding-top: var(--bar); }
+  :root.offline .min-h-screen { min-height: calc(100vh - var(--bar)); }
+}

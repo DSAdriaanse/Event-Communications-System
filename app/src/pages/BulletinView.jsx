@@ -61,7 +61,7 @@ export default function BulletinView() {
   return (
     <div className="min-h-screen bg-gray-950">
       {/* Top bar */}
-      <div className="sticky top-0 z-10 bg-gray-900 border-b border-gray-800 px-6 py-3 flex items-center justify-between print:hidden">
+      <div className="sticky top-[var(--bar)] z-10 bg-gray-900 border-b border-gray-800 px-6 py-3 flex items-center justify-between print:hidden">
         <button onClick={() => window.close()} className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors text-sm">
           <ArrowLeft className="w-4 h-4" /> Close
         </button>

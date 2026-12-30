@@ -1,10 +1,9 @@
-import { useState, useEffect, useRef } from "react";
-import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { useAuth } from "@/components/PinGate";
-import { Save, Loader2, MessageSquareText } from "lucide-react";
+import { MessageSquareText } from "lucide-react";
 import ReactQuill from "react-quill";
-import { cleanRich } from "@/lib/safeHtml";
+import { SaveButton, SharedTextNotice } from "@/components/SharedTextStatus";
+import { useSharedText } from "@/lib/useSharedText";
 import "react-quill/dist/quill.snow.css";
 
 const quillModules = {
@@ -28,43 +27,9 @@ const quillFormats = [
 ];
 
 export default function Discussion() {
-  const { activeEvent, activeEventId, loadEvents } = useEvent();
+  const { activeEvent, activeEventId } = useEvent();
   const { canEdit } = useAuth();
-  const [content, setContent] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const saveTimer = useRef(null);
-
-  useEffect(() => {
-    if (activeEvent) {
-      setContent(cleanRich(activeEvent.discussion));
-      setLoaded(true);
-    }
-  }, [activeEvent?.id]);
-
-  const save = async (html) => {
-    if (!activeEventId) return;
-    setSaving(true);
-    setSaved(false);
-    await db.events.update(activeEventId, { discussion: html });
-    await loadEvents();
-    setSaving(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
-  };
-
-  const handleChange = (html) => {
-    setContent(html);
-    if (!canEdit) return;
-    clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => save(html), 1500);
-  };
-
-  const handleManualSave = () => {
-    clearTimeout(saveTimer.current);
-    save(content);
-  };
+  const text = useSharedText("discussion");
 
   if (!activeEventId) {
     return (
@@ -140,29 +105,21 @@ export default function Discussion() {
             <h1 className="text-2xl font-bold text-white">Briefing</h1>
             <p className="text-gray-500 text-sm mt-1">{activeEvent?.name} — Situational Awareness &amp; Briefing</p>
           </div>
-          {canEdit && (
-            <button
-              onClick={handleManualSave}
-              disabled={saving}
-              className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 disabled:bg-gray-700 text-gray-950 font-semibold rounded-lg text-sm transition-all"
-            >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              {saving ? "Saving…" : saved ? "Saved ✓" : "Save"}
-            </button>
-          )}
+          {canEdit && <SaveButton text={text} />}
         </div>
 
         <p className="text-xs text-gray-600">
           Situational awareness, safety remarks, weather forecasts, course conditions.{canEdit ? " Auto-saves as you type." : ""}
         </p>
 
-        {loaded && (
+        <SharedTextNotice text={text} />
+        {activeEvent && (
           canEdit ? (
             <div className="discussion-editor">
               <ReactQuill
                 theme="snow"
-                value={content}
-                onChange={handleChange}
+                value={text.value}
+                onChange={(html, _, source) => { if (source === "user") text.edit(html); }}
                 modules={quillModules}
                 formats={quillFormats}
                 placeholder="Enter situational awareness briefing — current event state, safety remarks, anticipated weather, course conditions..."
@@ -172,7 +129,7 @@ export default function Discussion() {
             <div
               className="bg-gray-900 border border-gray-800 rounded-xl p-6 prose prose-invert max-w-none text-gray-200 ql-editor"
               style={{ minHeight: 200 }}
-              dangerouslySetInnerHTML={{ __html: content || "<p style='color:#4b5563;font-style:italic'>No briefing content yet.</p>" }}
+              dangerouslySetInnerHTML={{ __html: text.value || "<p style='color:#4b5563;font-style:italic'>No briefing content yet.</p>" }}
             />
           )
         )}

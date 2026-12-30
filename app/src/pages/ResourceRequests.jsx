@@ -202,12 +202,7 @@ export default function ResourceRequests() {
       if (payload.status) parts.push(`Status: ${payload.status}`);
       logEvent(parts.join(" | "), payload.priority === "Emergency" ? "Emergency" : payload.priority === "Urgent" ? "Priority" : "Routine");
     } else {
-      await db.resourceRequests.create(payload);
-      const parts = [`[Resource Request] NEW: ${payload.type} — ${payload.item}`];
-      if (payload.quantity) parts.push(`Qty: ${payload.quantity} ${payload.unit || ""}`.trim());
-      if (payload.station_name) parts.push(`Station: ${payload.station_name}`);
-      if (payload.requested_by) parts.push(`Requested by: ${payload.requested_by}`);
-      logEvent(parts.join(" | "), payload.priority === "Emergency" ? "Emergency" : payload.priority === "Urgent" ? "Priority" : "Routine");
+      await db.resourceRequests.create(payload);      // the server logs it
     }
     setShowForm(false);
     load();

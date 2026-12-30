@@ -15,6 +15,14 @@ const store = new AsyncAuthStore({
 
 export const pb = new PocketBase(window.location.origin, store);
 pb.autoCancellation(false);
+// for the record of changes: everybody on an event shares one login, so the server also gets the callsign set on this device
+pb.beforeSend = (url, options) => {
+  let me = '';
+  try { me = localStorage.getItem('ecs_nco_callsign') || localStorage.getItem('ecs_callsign') || ''; } catch { /* private mode */ }
+  me = me.replace(/[^A-Za-z0-9/ -]/g, '').slice(0, 40);
+  if (me) options.headers = { ...options.headers, 'X-ECS-Callsign': me };
+  return { url, options };
+};
 
 /** Server-verified PIN login. mode: "admin" | "event". Returns {role,eventId,eventName}. */
 export async function ecsLogin({ mode, eventId, pin }) {
