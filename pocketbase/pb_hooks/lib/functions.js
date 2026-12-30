@@ -360,20 +360,37 @@ function sendICSEmail(e) {
 
 const REPORT_TYPES = "1=ICS201, 2=ICS204, 3=ICS205A, 4=ICS213, 5=ICS309, 6=ResourceRequests, 7=BibReport, 8=OfflineSnapshot, 9=FullEventReport";
 
+/** GET /api/ecs/report-key?eventId= : the key that makes this event's report links work. */
+function reportKey(e) {
+  const eventId = e.request.url.query().get("eventId");
+  if (!eventId || !canAccess(e, eventId)) return err(e, 403, "Forbidden");
+  let ev;
+  try { ev = $app.findRecordById("events", eventId); } catch (_) { return err(e, 404, "Event not found"); }
+  if (!ev.getString("report_key")) $app.save(ev);   // events from before report keys: the update hook adds one
+  return e.json(200, { key: ev.getString("report_key") });
+}
+
 function generatePrintableReport(e) {
-  let eventId; let reportType;
+  let eventId; let reportType; let key;
   if (e.request.method === "GET") {
     const q = e.request.url.query();
     eventId = q.get("eventId") || q.get("eventid");
     reportType = q.get("reportType") || q.get("reportid");
+    key = q.get("key");
   } else {
     const b = body(e);
-    eventId = b.eventId; reportType = b.reportType;
+    eventId = b.eventId; reportType = b.reportType; key = b.key;
   }
   if (!eventId || !reportType) return err(e, 400, "Missing required fields: eventId and reportType");
 
-  let event;
-  try { event = plain($app.findRecordById("events", eventId)); } catch (_) { return err(e, 404, "Event not found"); }
+  // Same answer for an unknown event and a wrong key, so the link cannot be used to probe for events.
+  const DENIED = "This report link is not valid. Copy a new one from API Interface in the app.";
+  let rec;
+  try { rec = $app.findRecordById("events", eventId); } catch (_) { return err(e, 403, DENIED); }
+  const want = rec.getString("report_key");
+  const keyOk = !!want && $security.equal(String(key || ""), want);
+  if (!keyOk && !canAccess(e, eventId)) return err(e, 403, DENIED);
+  const event = plain(rec);
 
   const R = require(`${__hooks}/lib/reports.js`);
   const allLogs = byEvent("event_logs", eventId, "-created_date", 500);
@@ -407,6 +424,6 @@ function generatePrintableReport(e) {
 }
 
 module.exports = {
-  exportEventData, importEventData, sendICSEmail, aprsFiTracker, generatePrintableReport,
+  exportEventData, importEventData, sendICSEmail, aprsFiTracker, generatePrintableReport, reportKey,
   canAccess, plain,
 };

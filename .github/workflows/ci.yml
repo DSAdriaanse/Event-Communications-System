@@ -93,5 +93,9 @@ jobs:
             node pocketbase/test/orphans.smoke.mjs
           # the hook must never have logged a failure (it used to, while an event's children were being deleted)
           ! grep -q "\[ecs\] orphans" serve.log
+      - name: Access rules (PINs, report links, attempt limits)
+        run: |
+          PB_URL=http://127.0.0.1:8090 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234 ECS_ADMIN_PIN=246810 \
+            node pocketbase/test/access.smoke.mjs
       - if: failure()
         run: cat serve.log
