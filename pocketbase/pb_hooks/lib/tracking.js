@@ -353,7 +353,7 @@ function check(e) {
     const fmt = require(`${__hooks}/lib/tz.js`).fmtTz;
     const name = p.getString("runner_name");
     const log = new Record(tx.findCollectionByNameOrId("event_logs"));
-    log.set("event_id", eventId); log.set("type", "note"); log.set("from_callsign", who); log.set("created_by", label);
+    log.set("event_id", eventId); log.set("type", "system_event"); log.set("from_callsign", who); log.set("created_by", label);
     log.set("priority", PINNED.indexOf(status) >= 0 ? "Priority" : "Routine"); log.set("message_type", "General");
     log.set("content", `[Bib check] Bib ${p.getString("bib_number")}${name && name !== "Unknown" ? ` (${name})` : ""}: ${status}${until ? ` until ${fmt(until, tz)}` : ""}${mile && !ends ? `, seen near mile ${mile} at ${fmt(new Date(at).toISOString(), tz)}` : ""}${comment ? `. ${comment}` : ""}`);
     tx.save(log);

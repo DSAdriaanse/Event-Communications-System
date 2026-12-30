@@ -1,7 +1,7 @@
+import { suite } from "@/lib/site";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import ReactQuill from "react-quill";
-import "react-quill/dist/quill.snow.css";
+import RichText from "@/components/RichText";
 import { db, callFunction } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { Send, Download, ArrowLeft, FileText, CheckCircle } from "lucide-react";
@@ -9,55 +9,6 @@ import { createPageUrl } from "@/utils";
 import { cleanRich, escapeDeep, escapeHtml, openPrint } from "@/lib/safeHtml";
 
 const PRIORITIES = ["Routine", "Welfare", "Priority", "Emergency"];
-
-const quillModules = {
-  toolbar: [
-    [{ header: [1, 2, 3, false] }],
-    ["bold", "italic", "underline", "strike"],
-    [{ color: [] }, { background: [] }],
-    [{ list: "ordered" }, { list: "bullet" }],
-    ["blockquote"],
-    ["link"],
-    ["clean"],
-  ],
-};
-
-const quillFormats = [
-  "header", "bold", "italic", "underline", "strike",
-  "color", "background", "list", "bullet", "blockquote", "link",
-];
-
-const editorStyles = `
-  .bulletin-editor .ql-toolbar.ql-snow {
-    background: #1f2937; border: 1px solid #374151; border-bottom: none;
-    border-radius: 8px 8px 0 0; padding: 8px;
-  }
-  .bulletin-editor .ql-toolbar.ql-snow .ql-stroke { stroke: #9ca3af; }
-  .bulletin-editor .ql-toolbar.ql-snow .ql-fill { fill: #9ca3af; }
-  .bulletin-editor .ql-toolbar.ql-snow .ql-picker { color: #9ca3af; }
-  .bulletin-editor .ql-toolbar.ql-snow button:hover .ql-stroke,
-  .bulletin-editor .ql-toolbar.ql-snow button.ql-active .ql-stroke { stroke: #22d3ee; }
-  .bulletin-editor .ql-toolbar.ql-snow button:hover .ql-fill,
-  .bulletin-editor .ql-toolbar.ql-snow button.ql-active .ql-fill { fill: #22d3ee; }
-  .bulletin-editor .ql-toolbar.ql-snow .ql-picker-label:hover,
-  .bulletin-editor .ql-toolbar.ql-snow .ql-picker-label.ql-active { color: #22d3ee; }
-  .bulletin-editor .ql-toolbar.ql-snow .ql-picker-options { background: #1f2937; border: 1px solid #374151; }
-  .bulletin-editor .ql-toolbar.ql-snow .ql-picker-item { color: #d1d5db; }
-  .bulletin-editor .ql-toolbar.ql-snow .ql-picker-item:hover { color: #22d3ee; }
-  .bulletin-editor .ql-container.ql-snow {
-    background: #111827; border: 1px solid #374151;
-    border-radius: 0 0 8px 8px; font-size: 14px;
-  }
-  .bulletin-editor .ql-editor { color: #e5e7eb; min-height: 220px; line-height: 1.7; }
-  .bulletin-editor .ql-editor.ql-blank::before { color: #4b5563; font-style: italic; }
-  .bulletin-editor .ql-editor h1,
-  .bulletin-editor .ql-editor h2,
-  .bulletin-editor .ql-editor h3 { color: #f9fafb; }
-  .bulletin-editor .ql-editor a { color: #22d3ee; }
-  .bulletin-editor .ql-editor blockquote {
-    border-left: 4px solid #374151; color: #9ca3af; margin-left: 0; padding-left: 12px;
-  }
-`;
 
 const PRIORITY_COLORS = {
   Routine: "border-gray-700",
@@ -90,7 +41,7 @@ function buildICS213PrintHtml({ bulletin, eventName, issuedBy }) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>ICS 213 — ${bulletin.subject}</title>
 <style>${CSS}</style></head><body>
 <h2>ICS 213 — General Message (Bulletin)</h2>
-<div class="subtitle">SWCRS Event Communications Suite · ${eventName}</div>
+<div class="subtitle">${suite()} · ${eventName}</div>
 <div class="issued-by">📢 <strong>Issued by:</strong> ${issuedBy} · ${new Date().toLocaleString('en-US', { timeZone: 'America/Phoenix' })}</div>
 <div class="header-block">
   <div class="header-title">ICS 213 — GENERAL MESSAGE</div>
@@ -112,7 +63,7 @@ function buildICS213PrintHtml({ bulletin, eventName, issuedBy }) {
   <div class="sig-box"><div class="label">Approved By / Signature</div><div class="value">${bulletin.approved_by || ''}</div></div>
   <div class="sig-box"><div class="label">Reply</div><div class="value">${bulletin.reply || ''}</div></div>
 </div>
-<div class="footer">SWCRS Event Communications Suite — ICS 213 General Message · Generated ${new Date().toLocaleString()}</div>
+<div class="footer">${suite()} — ICS 213 General Message · Generated ${new Date().toLocaleString()}</div>
 </body></html>`;
 }
 
@@ -226,7 +177,6 @@ Sent to ${sent} operator(s) via email.`;
 
   return (
     <div className="min-h-screen bg-gray-950 p-6">
-      <style>{editorStyles}</style>
       <div className="max-w-2xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center gap-3">
@@ -293,16 +243,7 @@ Sent to ${sent} operator(s) via email.`;
             {/* Message */}
             <div>
               <label className="text-xs text-gray-400 mb-1 block">7. Message *</label>
-              <div className="bulletin-editor">
-                <ReactQuill
-                  theme="snow"
-                  value={form.message}
-                  onChange={val => set("message", val)}
-                  modules={quillModules}
-                  formats={quillFormats}
-                  placeholder="Enter the full bulletin message here…"
-                />
-              </div>
+              <RichText value={form.message} onChange={val => set("message", val)} label="Message" placeholder="Enter the full bulletin message here…" />
             </div>
             {/* Approved by */}
             <div>

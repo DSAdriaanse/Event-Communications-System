@@ -20,7 +20,7 @@ check((await call("GET", R("changes"), op)).j.items.length === 0 && (await call(
 check((await call("DELETE", R("changes", c[0].id), admin)).s === 403 && (await call("PATCH", R("changes", c[0].id), admin, { by: "x" })).s === 403 && (await call("POST", R("changes"), admin, { event_id: ev.id })).s === 403, "nobody can change it");
 await call("POST", R("resource_requests"), op, { event_id: ev.id, type: "Water", item: "Ice", priority: "Emergency", status: "Pending", requested_by: "TEST1" });
 const l = (await call("GET", `${R("event_logs")}?filter=${encodeURIComponent(`event_id="${ev.id}"`)}`, op)).j.items;
-check(l.length === 1 && l[0].priority === "Emergency" && /Ice/.test(l[0].content) && l[0].from_callsign === "TEST1", "a new request is in the log, once", l);
+check(l.length === 1 && l[0].type === "system_event" && l[0].priority === "Emergency" && /Ice/.test(l[0].content) && l[0].from_callsign === "TEST1", "a new request is in the log, once", l);
 check((await call("PATCH", R("events", ev.id), op, { discussion: "two", base_discussion: "one" })).s === 200, "a text saved from the latest version");
 check((await call("PATCH", R("events", ev.id), op, { discussion: "three", base_discussion: "one" })).s === 409 && (await call("GET", R("events", ev.id), op)).j.discussion === "two", "from an older one it is refused");
 await call("DELETE", R("events", ev.id), admin);

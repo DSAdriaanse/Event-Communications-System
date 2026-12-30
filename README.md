@@ -134,7 +134,26 @@ It only knows what has been logged. It is a reminder to check on people, not pro
 in bib order. Under the title it lists the settings of each race that the
 numbers rest on. It follows new entries by itself, and **Print** makes a landscape copy with the time it was made.
 
+### Bulk Entry
+For net control, when a station without a connection reads its list over the radio. One sheet per station: requests, bibs and messages, each with the time it
+happened. Enter goes to the next row and Ctrl+Enter saves everything. A time later than now is taken as yesterday's. Rows that look like something that is
+already there (the same bib and entry within 10 minutes, or the same request code or type) are pointed out and left out, unless you tick **Save it anyway**.
+Rows that could not be saved stay on the sheet, and saving again does not make anything twice.
+
+### Paper Forms
+Blank forms to print before the event: the **Station Relay Form** (same parts and order as Bulk Entry), a **Bib Log**, **Resource Requests** and a **Radio Log**.
+Each page has the event, dates, net control callsign and time zone on it, and for a station its name, frequencies, miles and closing times. Print them again
+after changing any of that. Choose the forms, the stations and the number of copies; a station that is closed is left out unless you tick it.
+
+### ECS Configuration
+For admins only, and for every event on the server: **branding** (names and logo in the app, names on reports and e-mails), the **sections of the sidebar**, the
+aprs.fi key, the map tile server, the admin PIN and the check for records without an event. Everybody can still arrange the sidebar on their own device with
+**Edit Sidebar**, until an admin changes the sections. The name and icon of a page saved to a phone's home screen are fixed in `app/index.html` and
+`app/public/manifest.json`.
+
 ### Working together
+- **Communications Log:** *Radio Messages* shows radio traffic and the notes net control typed (yellow). *System Messages* shows what ECS wrote itself: resource
+  requests, bib checks, tasks done and bulletins (violet, or the priority's color when urgent).
 - **Offline:** a red bar across the top says when the server cannot be reached. What is on the screen may then be out of date. It checks every 15 seconds, so
   it can take up to about 25 seconds to notice a connection that died silently.
 - **Briefing and ConOps** save themselves. If two people change the same text at once, the second one is shown both versions instead of overwriting the first.
@@ -181,12 +200,12 @@ Bulletins and ICS forms are sent with PocketBase's mailer (**Settings → Mail s
 Without SMTP the UI reports that mail is not configured; nothing else is affected.
 
 ### APRS.fi
-An admin enters the aprs.fi API key in the app: **Events > aprs.fi position tracking**. The key is stored on the server and
+An admin enters the aprs.fi API key in the app: **ECS Configuration > aprs.fi position tracking**. The key is stored on the server and
 never shown again (only its last 4 characters); **Poll now** checks it. A cron job polls every 5 minutes.
 `APRS_FI_API_KEY` in `/etc/<name>/env` (or `--aprs-key` at install) still works as a fallback when no key is set in the app.
 
 ### Map tiles
-An admin sets the tile server in the app: **Events > Map tile server** (URL, optional API key, attribution, "darken").
+An admin sets the tile server in the app: **ECS Configuration > Map tile server** (URL, optional API key, attribution, "darken").
 Put `{key}` in the URL where the provider wants the key, e.g. `https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png?api_key={key}`.
 With nothing set the map uses the public OpenStreetMap tiles (no key), darkened. Every logged-in browser loads the tiles itself,
 so the tile key is visible to operators; use the provider's domain restriction. For offline events point the URL at your own tile

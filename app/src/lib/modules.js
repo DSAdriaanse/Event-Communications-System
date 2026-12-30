@@ -3,6 +3,7 @@
 export const MODULES = [
   { page: "Dashboard", label: "Dashboard" },
   { page: "Communications", label: "Communications Log" },
+  { page: "BulkEntry", label: "Bulk Entry" },
   { page: "IncidentMap", label: "Event Map" },
   { page: "AideStations", label: "Positions" },
   { page: "Frequencies", label: "Frequencies" },
@@ -17,6 +18,7 @@ export const MODULES = [
   { page: "Discussion", label: "Briefing" },
   { page: "ConOps", label: "ConOps" },
   { page: "Documents", label: "Documents" },
+  { page: "PaperForms", label: "Paper Forms" },
   { page: "NetControl", label: "NCO Task Assistant" },
   { page: "VolunteerMobile", label: "Mobile Entry" },
 ];

@@ -24,6 +24,9 @@ routerAdd("GET", "/api/ecs/public-events", (e) => {
   })));
 });
 
+// names, logo and sidebar sections, needed before anybody signed in
+routerAdd("GET", "/api/ecs/site", (e) => e.json(200, require(`${__hooks}/lib/branding.js`).site()));
+
 routerAdd("POST", "/api/ecs/login", (e) => require(`${__hooks}/lib/auth.js`).login(e));
 
 // The app itself runs only its own script files. Reports and PocketBase's admin UI (/_/) are left alone.

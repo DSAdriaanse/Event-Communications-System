@@ -1,3 +1,4 @@
+import Logo, { BrandName } from "@/components/Logo";
 import EventClock from "@/components/EventClock";
 import Copyright from "@/components/Copyright";
 import { useEffect, useRef, useState } from "react";
@@ -527,7 +528,7 @@ function MobileApp({ session, onLogout }) {
     <div className="min-h-screen bg-gray-950 flex flex-col">
       <div className="flex-none px-4 pt-4 pb-3 border-b border-gray-800 bg-gray-900 flex items-center justify-between">
         <div>
-          <p className="text-xs text-gray-600 uppercase tracking-widest">SWCRS</p>
+          <BrandName className="text-xs text-gray-600 uppercase tracking-widest" />
           <h1 className="text-sm font-bold text-cyan-400 leading-tight">{session.eventName}</h1>
           {session.callsign && <p className="text-xs text-gray-500">{session.callsign}{session.stationName ? ` · ${session.stationName}` : ""}</p>}
         </div>
@@ -634,11 +635,9 @@ function MobileLogin({ onSession, notice }) {
       <Copyright className="absolute bottom-0 inset-x-0" />
       <div className="w-full max-w-sm">
         <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center mx-auto mb-3">
-            <Radio className="w-6 h-6 text-cyan-400" />
-          </div>
+          <Logo box="w-14 h-14 rounded-xl" icon="w-6 h-6" className="mx-auto mb-3" />
           <h1 className="text-lg font-bold text-white">Volunteer Mobile</h1>
-          <p className="text-gray-500 text-sm mt-1">SWCRS Event Communications</p>
+          <BrandName full className="text-gray-500 text-sm mt-1" />
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5 space-y-4">
           <Outbox />

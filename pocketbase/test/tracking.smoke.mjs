@@ -92,7 +92,7 @@ g = await get();
 const mins = (Date.parse(g.check_until) - Date.now()) / 60000;
 check(g.check_status === "Seems OK" && g.check_by === "TEST9" && g.check_comment === "waved" && mins > 28 && mins <= 30, "seems OK lasts as long as the race says", g);
 check(g.current_location_name === "B" && g.last_sighting_type === "Out" && g.status === "Active" && g.last_update_date.startsWith(at(6).slice(0, 16)), "a check is not a sighting", g);
-const logs = (await call("GET", rec("event_logs") + `?filter=${encodeURIComponent(`event_id="${ev.id}" && type="note"`)}`, op)).j.items;
+const logs = (await call("GET", rec("event_logs") + `?filter=${encodeURIComponent(`event_id="${ev.id}" && type="system_event"`)}`, op)).j.items;
 check(logs.length === 1 && /Bib 300 \(Made Up\): Seems OK until .*waved/.test(logs[0].content) && logs[0].from_callsign === "TEST9", "it is in the event log once", logs.map((l) => l.content));
 await chk({ status: "No contact", mile: 14.5, at: at(8) }); g = await get();
 check(g.clock_mile === 14.5 && g.clock_start.startsWith(at(8).slice(0, 16)), "seen near a mile: the clock runs from there", g);

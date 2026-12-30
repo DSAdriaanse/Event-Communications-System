@@ -1,3 +1,5 @@
+import Logo from "@/components/Logo";
+import { useSite } from "@/lib/site";
 import Copyright from "@/components/Copyright";
 import { useState, useEffect, createContext, useContext } from "react";
 import { db } from "@/api/ecs";
@@ -126,6 +128,7 @@ function LoginScreen({ events, onAuth, notice }) {
     return `/VolunteerMobile?${params.toString()}`;
   };
 
+  const brand = useSite().branding;
   const selectedEvent = events.find(e => e.id === selectedEventId);
 
   return (
@@ -133,11 +136,9 @@ function LoginScreen({ events, onAuth, notice }) {
       <Copyright className="absolute bottom-0 inset-x-0" />
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <div className="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center mx-auto mb-4">
-            <Radio className="w-7 h-7 text-cyan-400" />
-          </div>
-          <h1 className="text-xl font-bold text-white">ECS</h1>
-          <p className="text-gray-500 text-sm mt-1">Event Communications System</p>
+          <Logo box="w-16 h-16 rounded-2xl" icon="w-7 h-7" className="mx-auto mb-4" />
+          <h1 className="text-xl font-bold text-white">{brand.app_short || brand.app}</h1>
+          {brand.app_short && <p className="text-gray-500 text-sm mt-1">{brand.app}</p>}
         </div>
 
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 space-y-4">
@@ -251,7 +252,7 @@ function LoginScreen({ events, onAuth, notice }) {
         </div>
 
         <p className="text-center text-xs text-gray-700 mt-4">
-          SWCRS · Southwest Community Radio System
+          {[brand.short, brand.org].filter(Boolean).join(" · ")}
         </p>
       </div>
     </div>

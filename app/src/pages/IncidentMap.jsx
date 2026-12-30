@@ -227,7 +227,7 @@ export default function IncidentMap() {
     <sym>Flag, Blue</sym>
   </wpt>`).join("\n");
     const gpx = `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="SWCRS ECS" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="ECS" xmlns="http://www.topografix.com/GPX/1/1">
 ${wpts}
 </gpx>`;
     const blob = new Blob([gpx], { type: "application/gpx+xml" });

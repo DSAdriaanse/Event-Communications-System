@@ -1,4 +1,4 @@
-// Map tile settings. An admin sets them in the app (Events > Integrations); they are stored in app_config
+// Map tile settings. An admin sets them in the app (ECS Configuration); they are stored in app_config
 // under the key "map_tiles" as JSON {url, key, darken, attribution}. With nothing set, the map uses the
 // public OpenStreetMap tiles (no key needed), darkened to match the dark theme.
 import { db } from "@/api/ecs";

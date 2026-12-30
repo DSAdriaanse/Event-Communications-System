@@ -171,3 +171,25 @@ input[type="datetime-local"], input[type="date"], input[type="time"] { color-sch
   :root.offline body { padding-top: var(--bar); }
   :root.offline .min-h-screen { min-height: calc(100vh - var(--bar)); }
 }
+
+/* Formatted text: the briefing, ConOps and bulletins, in the editor and to read (components/RichText.jsx). */
+.rich-text { color: #e5e7eb; font-size: 14px; line-height: 1.7; outline: none; overflow-wrap: anywhere; }
+.rich-text h1, .rich-text h2, .rich-text h3 { color: #f9fafb; font-weight: 600; line-height: 1.3; margin: 0.6em 0 0.3em; }
+.rich-text h1 { font-size: 1.7em; } .rich-text h2 { font-size: 1.35em; } .rich-text h3 { font-size: 1.15em; }
+.rich-text > :first-child { margin-top: 0; }
+.rich-text p { min-height: 1.7em; }
+.rich-text ul, .rich-text ol { padding-left: 1.6em; margin: 0.3em 0; }
+.rich-text ul { list-style: disc; } .rich-text ol { list-style: decimal; }
+.rich-text ul ul { list-style: circle; } .rich-text ol ol { list-style: lower-alpha; }
+.rich-text a { color: #22d3ee; text-decoration: underline; }
+.rich-text blockquote { border-left: 4px solid #374151; color: #9ca3af; padding-left: 12px; margin: 0.5em 0; }
+/* marked text without a color of its own: dark, or it is light on light */
+.rich-text [style*="background-color"]:not([style^="color"]):not([style*="; color"]) { color: #111827; }
+.rich-text hr { border-color: #374151; margin: 1em 0; }
+.rich-text img { max-width: 100%; border-radius: 6px; margin: 8px 0; }
+.rich-text img.ProseMirror-selectednode { outline: 2px solid #22d3ee; }
+.rich-text table { border-collapse: collapse; margin: 0.6em 0; display: block; max-width: 100%; overflow-x: auto; }
+.rich-text th, .rich-text td { border: 1px solid #4b5563; padding: 4px 10px; min-width: 4em; text-align: left; vertical-align: top; }
+.rich-text th { background: #1f2937; font-weight: 600; }
+.rich-text .selectedCell { background: rgba(34, 211, 238, 0.15); }
+.rich-text p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: #6b7280; float: left; height: 0; pointer-events: none; }

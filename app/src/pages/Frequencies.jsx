@@ -1,3 +1,4 @@
+import { suite } from "@/lib/site";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
@@ -37,7 +38,7 @@ function exportICS205A(freqs, event) {
   @media print { body { margin: 10mm; } }
 </style></head><body>
 <h2>ICS 205A — Communications List</h2>
-<div class="subtitle">SWCRS Event Communications Suite</div>
+<div class="subtitle">${suite()}</div>
 <div class="meta">
   <span><strong>Incident Name:</strong> ${incidentName}</span>
   <span><strong>Date Prepared:</strong> ${date}</span>
@@ -58,7 +59,7 @@ function exportICS205A(freqs, event) {
     </tr>`).join("")}
   </tbody>
 </table>
-<div class="footer">SWCRS Event Communications Suite &mdash; ICS 205A</div>
+<div class="footer">${suite()} &mdash; ICS 205A</div>
 </body></html>`;
 
   openPrint(html);

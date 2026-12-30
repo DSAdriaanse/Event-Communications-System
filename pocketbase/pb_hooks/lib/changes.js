@@ -50,10 +50,14 @@ function logRequest(e) {
   if (r.getFloat("quantity")) parts.push(`Qty: ${r.getFloat("quantity")} ${r.getString("unit")}`.trim());
   if (r.getString("station_name")) parts.push(`Station: ${r.getString("station_name")}`);
   if (r.getString("requested_by")) parts.push(`Requested by: ${r.getString("requested_by")}`);
+  if (r.getString("made_at")) {
+    const ev = e.app.findRecordById("events", r.getString("event_id"));
+    parts.push(`Made: ${require(`${__hooks}/lib/tz.js`).fmtTz(r.getString("made_at"), ev.getString("timezone") || "America/Phoenix")}`);
+  }
   if (r.getString("notes")) parts.push(`Notes: ${r.getString("notes")}`);
   const log = new Record(e.app.findCollectionByNameOrId("event_logs"));
   log.set("event_id", r.getString("event_id"));
-  log.set("type", "note");
+  log.set("type", "system_event");
   log.set("message_type", "Resource Request");
   log.set("priority", { Emergency: "Emergency", Urgent: "Priority" }[r.getString("priority")] || "Routine");
   log.set("content", parts.join(" | "));

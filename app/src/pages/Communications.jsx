@@ -134,7 +134,7 @@ export default function Communications() {
   const [showChanges, setShowChanges] = useState(false);
 
   const filtered = entries.filter(e => {
-    const typeMatch = filterType === "all" || (filterType === "radio") === (e.type === "communication");
+    const typeMatch = filterType === "all" || (filterType === "radio") === (e.type === "communication" || e.type === "note");
     const stationMatch = filterStation === "All" || e.from_station === filterStation || e.to_station === filterStation || e.to_station === "ALL NET";
     return typeMatch && stationMatch;
   });
@@ -238,15 +238,17 @@ export default function Communications() {
 
             if (entry.type === "system_event") {
               const linkedBulletin = bulletinByLogId[entry.id];
+              const urgent = ["Priority", "Emergency"].includes(entry.priority) ? PRIORITY_COLORS[entry.priority] : null;
               return (
                 <div key={entry.id}
-                  className={`rounded-xl px-4 py-3 border border-violet-700/30 bg-violet-900/10 ${linkedBulletin ? "cursor-pointer hover:border-violet-500/50 hover:bg-violet-900/20 transition-all" : ""}`}
+                  className={`rounded-xl px-4 py-3 border ${urgent ? `${urgent.bg} ${urgent.border}` : "border-violet-700/30 bg-violet-900/10"} ${linkedBulletin ? "cursor-pointer hover:border-violet-500/50 hover:bg-violet-900/20 transition-all" : ""}`}
                   onClick={linkedBulletin ? () => window.open(`/BulletinView/${linkedBulletin.id}`, "_blank") : undefined}>
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
                       <Zap className="w-3.5 h-3.5 text-violet-400 flex-shrink-0" />
                       <span className="text-xs font-semibold text-violet-400 flex-shrink-0">SYSTEM</span>
-                      <span className="text-sm text-gray-300 truncate">{entry.content}</span>
+                      {urgent && <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${urgent.badge}`}>{entry.priority}</span>}
+                      <span className="w-full text-sm text-gray-300 break-words whitespace-pre-line">{entry.content}</span>
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
                       {linkedBulletin && <span className="text-xs text-violet-400 hover:underline whitespace-nowrap">View →</span>}
