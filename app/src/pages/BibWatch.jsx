@@ -1,22 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Timer } from "lucide-react";
-import { db } from "@/api/ecs";
+import { acceptSighting, db } from "@/api/ecs";
+import { FLAG_TEXT, typeLabel } from "@/lib/sightings";
 import { useEvent } from "@/components/EventContext";
 import RaceTag from "@/components/RaceTag";
-import CheckDialog from "@/components/runners/CheckDialog";
+import CheckDialog from "@/components/bibwatch/CheckDialog";
 import { now, startClock } from "@/lib/clock";
 import { formatEventDate, formatEventDateTime, formatEventTime } from "@/lib/eventTime";
 import { formatPace } from "@/lib/pace";
-import { duration, quietStations, watchAll } from "@/lib/watch";
+import { doubtfulStarts, duration, quietStations, watchAll } from "@/lib/watch";
 
 const REASON = {
   unknown: (w, race) => (!race.start_time && !w.seen ? "The race has no start time" : !w.pace ? "No expected pace set for the race" : "Cannot be projected"),
   end: () => "At the last stop, not logged as finished",
 };
 
-/** Runners against the clock: who is overdue at the next station, and what net control did about it. */
-export default function RunnerWatch() {
+/** Bibs against the clock: who is overdue at the next station, and what net control did about it. */
+export default function BibWatch() {
   const { activeEvent, activeEventId, races } = useEvent();
   const navigate = useNavigate();
   const tz = activeEvent?.timezone || "America/Phoenix";
@@ -66,21 +67,41 @@ export default function RunnerWatch() {
     }
   };
 
+  const odd = (p) => `${typeLabel(p.last_sighting_type)}${p.current_location_name ? ` at ${p.current_location_name}` : ""} ${time(Date.parse(p.last_update_date))}`;
+  const missed = (p) => (p.missed_gates || "").split(",").map((id) => data.stops.find((s) => s.id === id)).filter(Boolean).map((s) => station(s.station_id));
+  const gateText = (g) => {
+    const name = g.kind === "finish" ? "the finish" : station(g.stop.station_id);
+    if (!g.pace) return `${name} closed at ${time(g.close)} without them`;
+    return `needs ${formatPace(g.pace)} to ${name}, which closes at ${time(g.close)}`;
+  };
+  const settle = async (p, right) => {
+    if (!right && !confirm(`Delete this entry of bib ${p.bib_number}: ${odd(p)}?`)) return;
+    try { await (right ? acceptSighting(activeEventId, p.odd_id) : db.participantStatusUpdates.delete(p.odd_id)); }
+    catch (e) { alert(e?.response?.message || e.message); }
+  };
+  const questioned = rows.filter((r) => r.p.odd_flag);
+  // those the race does not know about yet come first, then the gate that closes first
+  const behind = rows.filter((r) => r.w.behind).sort((a, b) => (a.p.check_status === "Race notified") - (b.p.check_status === "Race notified") || Math.min(...a.w.behind.map((g) => g.close)) - Math.min(...b.w.behind.map((g) => g.close)));
+  const noLimit = data ? races.filter((r) => (!raceId || r.id === raceId) && !r.gate_mph && !r.finish_mph && data.stops.some((s) => s.race_id === r.id && s.cutoff)) : [];
+
   // plain functions, not components: the list is redrawn every few seconds and a button must not be replaced under a finger
-  const showRow = ({ p, race, w }, alert) => (
+  const showRow = ({ p, race, w }, alert, gate) => (
     <div key={p.id} data-bib={p.bib_number} data-level={w.level} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 px-4 py-3 border-t border-gray-800/60 items-center">
       <div className="min-w-0 grid gap-x-4 gap-y-1 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,1.3fr)] items-start">
         <div className="flex items-center gap-2 min-w-0"><span className="font-mono font-bold text-cyan-400">{p.bib_number}</span><RaceTag race={race} races={races} /><span className="text-sm text-white truncate">{p.runner_name}</span></div>
         <div className="text-xs text-gray-400">
-          {w.level === "in" ? <>In at <b className="text-gray-200">{p.current_location_name}</b> for {duration(t - w.since)}</>
-            : !w.seen ? (w.from ? <>Not seen since the start, {time(w.from)}</> : "Not seen yet")
+          {w.level === "in" ? <>In at <b className="text-gray-200">{w.at ? station(w.at.station_id) : p.current_location_name}</b> for {duration(t - w.since)}</>
+            : !w.seen ? (w.from ? <>{p.odd_flag ? "No entry that fits since the start" : "Not seen since the start"}, {time(w.from)}</> : "Not seen yet")
             : w.from ? <>{w.at && w.mile === w.at.mile ? <>{p.last_sighting_type === "Out" ? "Left" : "Seen at"} <b className="text-gray-200">{station(w.at.station_id)}</b></> : <>Seen near <b className="text-gray-200">mile {w.mile}</b></>} at {time(w.from)}</> : `Last at ${p.current_location_name || "?"}`}
+          {p.odd_flag && <span className="block text-amber-400">Questioned: {odd(p)}</span>}
+          {missed(p).length > 0 && <span className="block text-gray-500">Got to {missed(p).join(", ")} after closing time</span>}
         </div>
         <div className="text-xs text-gray-400">
+          {gate && w.behind.map((g) => <span key={g.kind} className="block text-red-400 font-semibold first-letter:uppercase">{gateText(g)}</span>)}
           {w.due ? <>Due at <b className="text-gray-200">{station(w.next.station_id)}</b> (mi {w.next.mile}) {time(w.due)}{" "}
             <b className={{ overdue: "text-red-400", late: "text-amber-400" }[w.level] || (w.late > 0 ? "text-gray-200" : "text-gray-500")}>{w.late > 0 ? `${duration(w.late)} late` : `in ${duration(w.late)}`}</b>
             <span className="block text-gray-600">{formatPace(w.pace)}{w.estimated ? ", the race's expected pace" : " so far"}{w.skipped.length ? ` · ${w.skipped.map((s) => station(s.station_id)).join(", ")} will be closed` : ""}</span></>
-            : w.level === "waiting" ? <>Starts {time(w.from)}</> : w.level === "in" ? <>Next: {station(w.next.station_id)} (mi {w.next.mile})</> : REASON[w.level]?.(w, race)}
+            : w.level === "waiting" ? <>Starts {time(w.from)}</> : w.level === "in" ? <>Next: {station(w.next.station_id)} (mi {w.next.mile}){w.leaveBy && <span className={`block ${w.leaveBy < t ? "text-red-400" : "text-gray-500"}`}>{w.leaveBy < t ? "Had to leave by" : "Leave by"} {time(w.leaveBy)} to make the gates</span>}</> : REASON[w.level]?.(w, race)}
         </div>
       </div>
       <button onClick={() => setOpen(p.id)} className={`px-3 py-2 rounded-lg text-xs font-semibold ${alert ? "bg-cyan-500 hover:bg-cyan-400 text-gray-950" : "bg-gray-800 hover:bg-gray-700 text-gray-300"}`}>Check</button>
@@ -92,10 +113,10 @@ export default function RunnerWatch() {
     </div>
   );
 
-  const section = (title, hint, list, { color = "text-gray-300", alert, empty } = {}) => (list.length > 0 || empty) && (
+  const section = (title, hint, list, { color = "text-gray-300", alert, empty, gate } = {}) => (list.length > 0 || empty) && (
     <section key={title} data-section={title} className={`bg-gray-900 border rounded-xl overflow-hidden ${alert && list.length ? "border-red-500/40" : "border-gray-800"}`}>
       <div className="px-4 py-3 flex flex-wrap items-baseline gap-x-3"><h2 className={`text-sm font-semibold ${color}`}>{title} ({list.length})</h2><span className="text-xs text-gray-600">{hint}</span></div>
-      {list.length ? list.map((r) => showRow(r, alert)) : <p className="px-4 pb-4 text-sm text-gray-500">{empty}</p>}
+      {list.length ? list.map((r) => showRow(r, alert, gate)) : <p className="px-4 pb-4 text-sm text-gray-500">{empty}</p>}
     </section>
   );
 
@@ -103,7 +124,7 @@ export default function RunnerWatch() {
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-6xl mx-auto space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex-1 min-w-[11rem]"><h1 className="text-2xl font-bold text-white">Runner Watch</h1><p className="text-gray-500 text-sm mt-1">{activeEvent?.name}</p></div>
+          <div className="flex-1 min-w-[11rem]"><h1 className="text-2xl font-bold text-white">Bib Watch</h1><p className="text-gray-500 text-sm mt-1">{activeEvent?.name}</p></div>
           {races.length > 1 && <select aria-label="Race" value={raceId} onChange={(e) => setRaceId(e.target.value)} className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
             <option value="">All races</option>{races.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>}
         </div>
@@ -114,13 +135,31 @@ export default function RunnerWatch() {
             <p className="text-xs text-gray-600 max-w-md mx-auto">Needs a race with a start time, a course and an expected pace, and bibs in that race that have not dropped or finished.</p></div>
         )}
         {data && rows.length > 0 && <>
-          {quiet.map((q) => <p key={q.station_id} className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">{q.count} runners are overdue at <b>{station(q.station_id)}</b>. The station may have stopped reporting: check with them first.</p>)}
-          {section("Overdue", "Check on these runners", of("pinned", "overdue"), { color: "text-red-400", alert: true, empty: "Nobody is overdue." })}
+          {doubtfulStarts(rows).map(({ race, count }) => <p key={race.id} data-start className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">{count} bibs of <b>{race.name}</b> were logged too soon after its start at {time(Date.parse(race.start_time))}. Check the start time on the Races page.</p>)}
+          {quiet.map((q) => <p key={q.station_id} className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">{q.count} bibs are overdue at <b>{station(q.station_id)}</b>. The station may have stopped reporting: check with them first.</p>)}
+          {section("Overdue", "Check on these bibs", of("pinned", "overdue"), { color: "text-red-400", alert: true, empty: "Nobody is overdue." })}
+          {section("Behind", "Not expected to make a closing gate", behind, { color: "text-red-400", alert: true, gate: true })}
+          {questioned.length > 0 && (
+            <section data-section="Check these entries" className="bg-gray-900 border border-amber-500/40 rounded-xl overflow-hidden">
+              <div className="px-4 py-3 flex flex-wrap items-baseline gap-x-3"><h2 className="text-sm font-semibold text-amber-400">Check these entries ({questioned.length})</h2><span className="text-xs text-gray-600">Until then the clock runs from the last entry that fits</span></div>
+              {questioned.map(({ p, race }) => (
+                <div key={p.id} data-bib={p.bib_number} className="px-4 py-3 border-t border-gray-800/60 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <div className="flex-1 min-w-[14rem] text-xs text-gray-400">
+                    <span className="flex items-center gap-2 mb-1"><span className="font-mono font-bold text-cyan-400 text-sm">{p.bib_number}</span><RaceTag race={race} races={races} /><span className="text-sm text-white truncate">{p.runner_name}</span></span>
+                    <b className="text-gray-200">{odd(p)}</b>. {FLAG_TEXT[p.odd_flag]}
+                  </div>
+                  {p.odd_flag !== "off_course" && <button onClick={() => settle(p, true)} className="px-3 py-2 rounded-lg text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200">Entry is right</button>}
+                  <button onClick={() => settle(p, false)} className="px-3 py-2 rounded-lg text-xs font-semibold text-red-400 hover:bg-red-500/10">Delete entry</button>
+                </div>
+              ))}
+            </section>
+          )}
           {section("Late", "Often just a nap on the trail", of("late"), { color: "text-amber-400" })}
           {section("Checked", "Back on the list when the time runs out", of("checked"))}
           {section("On the way", "Next arrivals first", of("ok", "waiting"))}
           {section("In a station", "Longest first", of("in"))}
           {section("Not projected", "", of("unknown", "end"))}
+          {noLimit.length > 0 && <p className="text-xs text-gray-500 text-center">{noLimit.map((r) => r.name).join(" and ")}: set the fastest reasonable paces on the Races page to see who is behind the closing gates.</p>}
           <p className="text-xs text-gray-600 text-center">A reminder to check on people, not proof that somebody is safe or missing. It only knows what has been logged.</p>
         </>}
       </div>

@@ -281,7 +281,7 @@ export default function Events() {
                   <label className="text-xs text-gray-400 mb-1 block">Bib tracking</label>
                   <select aria-label="Bib tracking" value={form.tracking || "Seen"} onChange={e => setForm(f => ({ ...f, tracking: e.target.value }))}
                     className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50">
-                    <option value="Seen">Seen only: one tap when a runner passes a station</option>
+                    <option value="Seen">Seen only: one tap when a bib passes a station</option>
                     <option value="InOut">In and out: a time for arriving and one for leaving</option>
                   </select>
                 </div>

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Who is late and who is overdue (app/src/lib/watch.js). No server needed.
-import { duration, quietStations, watchAll, watchRunner } from "../../app/src/lib/watch.js";
+import { doubtfulStarts, duration, quietStations, watchAll, watchRunner } from "../../app/src/lib/watch.js";
 import { formatPace, parsePace } from "../../app/src/lib/pace.js";
 let failed = 0;
 const is = (what, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log((ok ? "PASS " : "FAIL ") + what + (ok ? "" : `: got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`)); if (!ok) failed++; };
@@ -35,8 +35,25 @@ const rows = watchAll([{ ...out, bib_number: "10", race_id: "r" }, { ...out, bib
 is("most urgent first, then the longest", rows.map((r) => r.p.bib_number), ["4", "3", "2", "10"]);
 is("three overdue at one station", quietStations(rows), [{ station_id: "S2", count: 3 }]);
 is("durations", [duration(65 * 60e3), duration(-5 * 60e3)], ["1 h 05 min", "5 min"]);
+// gates: S2 (mile 18) closes at 8 h, S3 is the finish (mile 27) and closes at 12 h; at most 4 mph to a gate, 3.2 to the finish
+const G = { ...race, gate_mph: 4, finish_mph: 3.2 }, gc = course.map((s, i) => ({ ...s, cutoff: i === 2 ? at(8) : i === 3 ? at(12) : "" }));
+const b = (p, h, r = G, c = gc) => (w(p, h, r, c).behind || []).map((g) => `${g.kind} ${g.stop.id} ${g.pace ? Math.round(g.pace * 10) / 10 : "-"}`).join();
+const inside = { ...out, clock_start: "", in_since: at(3) };
+is("in a station with time to spare", [b(inside, 5), w(inside, 5, G, gc).leaveBy], ["", t(5.75)]);
+is("sitting there too long, nothing logged", [b(inside, 6), b(inside, 7)], ["gate s2 4.5", "gate s2 9,finish s3 3.6"]);
+is("on the way at their own pace", b(out, 5.9), "");
+is("slow, but in time", b({ ...out, pace_mph: 2 }, 6), "");
+is("does not turn up: behind for the finish as time goes by", [b({ ...out, clock_start: at(4) }, 7.9), b(out, 7.9, { ...G, finish_mph: 2 })], ["", "finish s3 2.2"]);
+is("the gate closed without them", b(out, 8.5), "closed s2 -");
+is("and the finish", b(out, 12.5), "closed s2 -,finish s3 -");
+is("no limits set: only closed gates", [b(inside, 7, race), b(inside, 9, race)], ["", "closed s2 -"]);
+is("overdue and behind at the same time", [w(out, 8.5, G, gc).level, !!w(out, 8.5, G, gc).behind], ["overdue", true]);
+is("before the start nobody is behind", b({}, -20), "");
+const early = ["1", "2", "3"].map((n) => ({ bib_number: n, race_id: "r", odd_flag: "too_soon" }));
+is("three bibs too soon after the start", [doubtfulStarts(watchAll(early, [race], course, t(1))).length, doubtfulStarts(watchAll([...early, { ...out, bib_number: "9", race_id: "r" }], [race], course, t(5))).length], [1, 0]);
+is("faster than a minute a mile", [Math.round(parsePace("0:05")), formatPace(720)], [720, "0:05 /mi"]);
 is("pace as minutes per mile", [formatPace(3.5), formatPace(12), formatPace(3.0004), formatPace(0)], ["17:09 /mi", "5:00 /mi", "20:00 /mi", ""]);
 is("pace typed", ["20:00", "20", "17.5", ""].map((x) => Math.round(parsePace(x) * 1000) / 1000), [3, 3, 3.429, 0]);
-is("not a pace", ["fast", "17:75", "0", "17:5", "-3"].map(parsePace), [null, null, null, null, null]);
+is("not a pace", ["fast", "17:75", "0", "0:01", "17:5", "-3"].map(parsePace), [null, null, null, null, null, null]);
 console.log(failed ? `${failed} FAILED` : "ALL PASSED");
 process.exit(failed ? 1 : 0);

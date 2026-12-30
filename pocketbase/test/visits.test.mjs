@@ -48,6 +48,8 @@ is("in again after going out", pace(line, ["1 In 4", "1 Out 5", "1 In 5.5"]), "2
 is("tapped before the start", pace(line, ["0 Out -0.5"]), "0 mph, clock 0 at 0, in -");
 is("a skipped station", pace(line, ["1 Out 4", "3 In 12"]), "2.5 mph, clock - at 30, in 12");
 is("no start time", pace(line, ["1 Out 4"], { start: null }), "0 mph, clock 4 at 10, in -");
+is("a leg nobody can run says nothing about pace", pace(line, ["1 In 0.1", "1 Out 1", "2 In 5"], { fastMph: 12 }), "2.5 mph, clock - at 20, in 5");
+is("placed by hand before the start: the clock runs from the entry", pace(line, ["1 Out -1"], { fastMph: 12 }), "0 mph, clock -1 at 10, in -");
 is("nothing yet", pace(line, []), "0 mph, clock - at 0, in -");
 console.log(failed ? `${failed} FAILED` : "ALL PASSED");
 process.exit(failed ? 1 : 0);
