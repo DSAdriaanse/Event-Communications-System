@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Timer } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { FileText, Timer } from "lucide-react";
 import { acceptSighting, db } from "@/api/ecs";
 import { FLAG_TEXT, tracksInOut, typeLabel } from "@/lib/sightings";
 import { useEvent } from "@/components/EventContext";
 import RaceTag from "@/components/RaceTag";
 import CheckDialog from "@/components/bibwatch/CheckDialog";
-import { now, startClock } from "@/lib/clock";
 import { formatEventDate, formatEventDateTime, formatEventTime } from "@/lib/eventTime";
 import { formatPace } from "@/lib/pace";
-import { doubtfulStarts, duration, quietStations, watchAll } from "@/lib/watch";
+import { doubtfulStarts, duration, quietStations } from "@/lib/watch";
+import { useWatch } from "@/lib/useWatch";
 
 const REASON = {
   unknown: (w, race) => (!race.start_time && !w.seen ? "The race has no start time" : !w.pace ? "No expected pace set for the race" : "Cannot be projected"),
@@ -21,32 +21,10 @@ export default function BibWatch() {
   const { activeEvent, activeEventId, races } = useEvent();
   const navigate = useNavigate();
   const tz = activeEvent?.timezone || "America/Phoenix";
-  const [data, setData] = useState(null);     // { participants, stops, stations, operators }
-  const [t, setT] = useState(() => now().getTime());
+  const { data, all, t, stale } = useWatch(activeEventId, races);
   const [raceId, setRaceId] = useState("");
   const [open, setOpen] = useState(null);     // participant id in the check dialog
-  const [stale, setStale] = useState(false);
 
-  useEffect(() => { startClock(); const i = setInterval(() => setT(now().getTime()), 5000); return () => clearInterval(i); }, []);
-
-  useEffect(() => {
-    setData(null);
-    if (!activeEventId) return;
-    let gone = false, timer = null;
-    const E = { event_id: activeEventId };
-    const load = async () => {
-      try {
-        const [participants, stops, stations, operators] = await Promise.all([db.participants.filter(E), db.raceStops.filter(E, "position"), db.aideStations.filter(E), db.operators.filter(E)]);
-        if (!gone) { setData({ participants, stops, stations, operators }); setStale(false); setT(now().getTime()); }
-      } catch { if (!gone) setStale(true); }
-    };
-    load();
-    const refresh = () => { clearTimeout(timer); timer = setTimeout(load, 300); };
-    const offs = [db.participants, db.raceStops, db.aideStations].map((c) => c.subscribe(refresh));
-    return () => { gone = true; clearTimeout(timer); offs.forEach((f) => f()); };
-  }, [activeEventId]);
-
-  const all = useMemo(() => (data ? watchAll(data.participants, races, data.stops, t) : []), [data, races, t]);
   if (!activeEventId) return <div className="min-h-screen bg-gray-950 flex items-center justify-center text-sm text-gray-500">Select an event first.</div>;
 
   const rows = all.filter((r) => !raceId || r.p.race_id === raceId);
@@ -154,6 +132,7 @@ export default function BibWatch() {
           <div className="flex-1 min-w-[11rem]"><h1 className="text-2xl font-bold text-white">Bib Watch</h1><p className="text-gray-500 text-sm mt-1">{activeEvent?.name}</p></div>
           {races.length > 1 && <select aria-label="Race" value={raceId} onChange={(e) => setRaceId(e.target.value)} className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
             <option value="">All races</option>{races.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>}
+          <Link to="/TimingReport" className="flex items-center gap-2 px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold rounded-lg text-sm"><FileText className="w-4 h-4" /> Timing report</Link>
         </div>
         {stale && <p role="alert" className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">No connection. This list may be out of date.</p>}
         {unwatched.length > 0 && <p data-unwatched className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">Not watched, because they have no race or their race has no course: {unwatched.length} active bib{unwatched.length === 1 ? "" : "s"} ({unwatched.slice(0, 8).map((p) => p.bib_number).join(", ")}{unwatched.length > 8 ? ", …" : ""}).</p>}

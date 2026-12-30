@@ -15,6 +15,7 @@ const SNOOZES = ["Seems OK", "Resting"];
  *   plan     what lies ahead: [{ kind: "next" | "gate" | "finish", stop, arrive, close, need, max }]. arrive: ms at their own pace, for
  *            somebody in a station if they left now. need: the mph it takes to be there before it closes. gate is the next stop
  *            with a closing time, when that is not the next stop.
+ *   gate     the same for the first gate that is still open, even if they are not expected to make it, or null
  *   due      ms, late: ms past it (negative = still to come), pace, estimated: true when it is the race's expected pace. That is used until a bib has
  *            a leg of their own, or always if the race says so (pace_source "Course")
  */
@@ -100,6 +101,7 @@ function plan(out, race, course, ahead, t, mile, arrive) {
     return { kind, stop, arrive: out.pace ? arrive(stop) : null, close: close(stop), need: left > 0 && miles > 0 ? miles / left : null, max: (stop === last ? race.finish_mph : race.gate_mph) || 0 };
   };
   const gate = ahead.find((s) => s !== last && close(s) > t);
+  out.gate = gate ? row("gate", gate) : null;
   out.plan = [row(out.next === last ? "finish" : "next", out.next)];
   if (gate && gate !== out.next && gate.mile > out.next.mile) out.plan.push(row("gate", gate));
   if (out.next !== last) out.plan.push(row("finish", last));

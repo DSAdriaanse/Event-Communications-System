@@ -21,6 +21,7 @@ import ResourceRequests from './pages/ResourceRequests';
 import BibTracker from './pages/BibTracker';
 import Races from './pages/Races';
 import BibWatch from './pages/BibWatch';
+import TimingReport from './pages/TimingReport';
 import EventReport from './pages/EventReport';
 import EventSchedule from './pages/EventSchedule';
 import Discussion from './pages/Discussion';
@@ -53,6 +54,7 @@ const AppRoutes = () => {
       <Route path="/ResourceRequests" element={<LayoutWrapper currentPageName="ResourceRequests"><ResourceRequests /></LayoutWrapper>} />
       <Route path="/Races" element={<LayoutWrapper currentPageName="Races"><Races /></LayoutWrapper>} />
       <Route path="/BibWatch" element={<LayoutWrapper currentPageName="BibWatch"><BibWatch /></LayoutWrapper>} />
+      <Route path="/TimingReport" element={<LayoutWrapper currentPageName="BibWatch"><TimingReport /></LayoutWrapper>} />
       <Route path="/RunnerWatch" element={<Navigate to="/BibWatch" replace />} />
       <Route path="/BibTracker" element={<LayoutWrapper currentPageName="BibTracker"><BibTracker /></LayoutWrapper>} />
       <Route path="/EventReport" element={<LayoutWrapper currentPageName="EventReport"><EventReport /></LayoutWrapper>} />

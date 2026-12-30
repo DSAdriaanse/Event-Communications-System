@@ -103,6 +103,7 @@ jobs:
         run: |
           node pocketbase/test/visits.test.mjs
           node pocketbase/test/watch.test.mjs
+          node pocketbase/test/timing.test.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/tracking.smoke.mjs
       - if: failure()
         run: cat serve.log

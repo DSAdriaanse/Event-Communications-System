@@ -129,6 +129,10 @@ expected pace for everybody.
 
 It only knows what has been logged. It is a reminder to check on people, not proof that somebody is safe or missing.
 
+### Timing report
+**Timing report** on Bib Watch shows how everybody is doing at this moment: counts per race, who is **overdue**, who is **behind**, and a table of all bibs, by bib
+number or furthest first. It follows new entries by itself, and **Print** makes a landscape copy with the time it was made.
+
 ### Map overlays (GPX / KML / KMZ)
 On the **Event Map**, **Upload** adds a course, route or area file (GPX, KML, or zipped KML/KMZ) as an overlay: tracks, routes, areas
 and waypoints are drawn on the map. The browser converts the file to small GeoJSON (no elevation or time; long tracks are simplified
