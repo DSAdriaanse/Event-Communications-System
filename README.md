@@ -68,6 +68,12 @@ Behind a proxy the bootstrap sets PocketBase's trusted-proxy header (`X-Forwarde
 `generatePrintableReport` (ICS 201/204/205A/213/309, resource requests, bib report, offline snapshot, full report) is
 public by event id, so printed and emailed report links work without a login.
 
+### Bulk edit on Resource Requests
+The **Bulk edit** button on the Resource Requests page shows a checkbox on every request (clicking a row also ticks it). The bar at the top
+has **Select all shown** (only what the current filters show), **Clear**, a status menu and **Apply**; in the By Aide Station view each
+station has **Select group**. Applying asks first, skips requests that already have that status, and writes one summary line to the event log.
+Requests hidden by a filter are never changed. **Done** leaves bulk mode.
+
 ### Map overlays (GPX / KML / KMZ)
 On the **Event Map**, **Upload** adds a course, route or area file (GPX, KML, or zipped KML/KMZ) as an overlay: tracks, routes, areas
 and waypoints are drawn on the map. The browser converts the file to small GeoJSON (no elevation or time; long tracks are simplified
