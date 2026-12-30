@@ -29,7 +29,7 @@ const DEFAULT_NAV_GROUPS = [
       { label: "Resource Requests", page: "ResourceRequests", icon: PackageSearch },
       { label: "Races", page: "Races", icon: Flag },
       { label: "Bib Tracker", page: "BibTracker", icon: Hash },
-      { label: "Bib Watch", page: "BibWatch", icon: Timer },
+      { label: "Race Timing", page: "BibWatch", icon: Timer },
       { label: "Event Report", page: "EventReport", icon: FileText },
       { label: "Event Schedule", page: "EventSchedule", icon: CalendarClock },
       { label: "Briefing", page: "Discussion", icon: MessageSquare },

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The timing report (app/src/lib/timing.js). No server needed.
-import { timingReport } from "../../app/src/lib/timing.js";
+import { assumptions, timingReport } from "../../app/src/lib/timing.js";
 let failed = 0;
 const is = (what, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log((ok ? "PASS " : "FAIL ") + what + (ok ? "" : `: got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`)); if (!ok) failed++; };
 const T0 = Date.parse("2027-03-29T19:00:00Z"), t = (h) => T0 + h * 3600e3, at = (h) => new Date(t(h)).toISOString();
@@ -23,12 +23,14 @@ is("one line per race, and bibs without one", r.summary.map((s) => s.race?.name 
 is("everybody is counted once", r.summary.map((s) => Object.values(s.counts)), [[5, 1, 1, 0, 1, 1, 1], [1, 0, 0, 1, 0, 0, 0], [1, 0, 0, 1, 0, 0, 0]]);
 is("overdue", r.overdue.map((x) => [x.bib, x.status]), [["10", "Overdue 1 h 00 min"]]);
 is("behind, with the gate and the pace", r.behind.map((x) => [x.bib, x.notes[0]]), [["9", "The finish closes at 13: needs 16:40 /mi"]]);
-is("by bib number", r.all.map((x) => x.bib), ["3", "4", "5", "7", "9", "10", "600"]);
-is("furthest first, race by race", rep({ sort: "place" }).all.map((x) => x.bib), ["3", "9", "10", "4", "5", "600", "7"]);
+is("in numerical order", r.all.map((x) => x.bib), ["3", "4", "5", "7", "9", "10", "600"]);
 is("one race", rep({ raceId: "b" }).all.map((x) => x.bib), ["600"]);
 is("last leg and average", [bib("10").pace, bib("10").average], ["20:00", "26:40"]);
 is("finish time and average over the whole course", [bib("3").notes[0], bib("3").average], ["Time 7 h 30 min", "16:40"]);
 is("next and due", [bib("10").next, bib("10").due, bib("9").due], ["Station 2, mi\u00a018", "7", ""]);
+const a = (race, inOut) => Object.fromEntries(assumptions(race, inOut, (ms) => String((ms - T0) / 3600e3)));
+is("assumptions as set", Object.values(a({ ...races[0], fast_mph: 6, late_min: 30, overdue_min: 90, margin_pct: 20, pace_source: "Course" }, true)), ["0", "20:00 /mi", "expected pace for everybody", "10:00 /mi", "15:00 /mi", "20:00 /mi", "30 min or 20% of the leg", "90 min or 20% of the leg", "in and out"]);
+is("assumptions by default", Object.values(a({}, false)), ["not set", "not set", "expected pace on the first leg, then each bib's last leg", "5:00 /mi (automatic)", "not set", "not set", "45 min", "60 min", "seen only, time at stations counts in the pace"]);
 is("an unknown name is left out", bib("9").name, "");
 console.log(failed ? `${failed} FAILED` : "ALL PASSED");
 process.exit(failed ? 1 : 0);

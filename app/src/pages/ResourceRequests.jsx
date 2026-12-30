@@ -155,7 +155,7 @@ export default function ResourceRequests() {
     return () => { clearTimeout(timer); unsubs.forEach((u) => u()); };
   }, [activeEventId]);
 
-  // "Needs help" on Bib Watch opens a request that is already filled in
+  // "Needs help" on Race Timing opens a request that is already filled in
   const location = useLocation(), navigate = useNavigate();
   useEffect(() => {
     if (!location.state?.draft) return;

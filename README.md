@@ -97,14 +97,14 @@ entry never moves anybody back, and correcting or deleting one puts the runner r
 - **No connection:** every entry is stored on the phone with its time the moment it is tapped, and sent when the phone is back in range. A counter
   shows how many are waiting. The page has to be open to send, and without HTTPS it cannot be opened or reloaded out of range, so keep it open.
   Requests are not stored: they say **NOT SENT**, and for an emergency to use the radio.
-  Until a phone has sent its entries, the bibs in them can look late on Bib Watch.
+  Until a phone has sent its entries, the bibs in them can look late on Race Timing.
 - Mistakes: **Undo** right after an entry, or open the bib and edit its history (type, station, time, visit).
 - A bib exists once per event. Bibs that were already double can be merged on the Bib Tracker.
 - The clock shown on every page runs on the server's time, in the event's time zone, and entries are stamped with it, so a phone with a wrong clock
   does no harm. Keep the server's own clock right (NTP).
 - An entry that fails to save says so and can be sent again without being recorded twice. There is no offline storage yet.
 
-### Bib Watch
+### Race Timing
 Shows which bibs to check on. For everybody in a race with a start time, a course and an **expected pace**, ECS works out when they are due at the next
 station: from the moment they were logged **Out** (or **Seen**), at the pace of their own last leg. Until they have run
 one that is the race's expected pace. If a station did not log them, the legs on both sides of it count as one, with any time spent there. With
@@ -130,8 +130,9 @@ expected pace for everybody.
 It only knows what has been logged. It is a reminder to check on people, not proof that somebody is safe or missing.
 
 ### Timing report
-**Timing report** on Bib Watch shows how everybody is doing at this moment: counts per race, who is **overdue**, who is **behind**, and a table of all bibs, by bib
-number or furthest first. It follows new entries by itself, and **Print** makes a landscape copy with the time it was made.
+**Timing report** on Race Timing shows how everybody is doing at this moment: counts per race, who is **overdue**, who is **behind**, and a table of all bibs, always
+in bib order. Under the title it lists the settings of each race that the
+numbers rest on. It follows new entries by itself, and **Print** makes a landscape copy with the time it was made.
 
 ### Map overlays (GPX / KML / KMZ)
 On the **Event Map**, **Upload** adds a course, route or area file (GPX, KML, or zipped KML/KMZ) as an overlay: tracks, routes, areas

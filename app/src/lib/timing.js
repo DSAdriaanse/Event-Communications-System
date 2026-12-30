@@ -1,11 +1,28 @@
 // The timing report: how everybody is doing at one moment. Pure, and the same rows go on the screen and on paper.
-import { duration, watchAll } from "./watch.js";
+import { DEFAULTS, duration, watchAll } from "./watch.js";
 import { formatPace } from "./pace.js";
 
 const HOUR = 3600 * 1000;
 const ENDED = { Completed: "Finished", DNF: "Dropped", Withdrawn: "Dropped", DNS: "Did not start" };
 const TYPE = { Completed: "Finish" };
 export const COUNTS = ["Bibs", "On the course", "In a station", "Not started", "Finished", "Dropped", "Did not start"];
+
+/** What the numbers of a race rest on, as set on the Races page: [[label, value]]. The defaults are the same as in pb_hooks/lib/tracking.js. */
+export function assumptions(race, inOut, time) {
+  const start = Date.parse(race.start_time) || null, set = (mph) => formatPace(mph) || "not set";
+  const late = race.late_min || DEFAULTS.late_min, overdue = Math.max(race.overdue_min || DEFAULTS.overdue_min, late);
+  return [
+    ["Start", start ? time(start) : "not set"],
+    ["Expected pace", set(race.baseline_mph)],
+    ["Projected with", race.pace_source === "Course" && race.baseline_mph ? "expected pace for everybody" : "expected pace on the first leg, then each bib's last leg"],
+    ["Too fast", race.fast_mph ? formatPace(race.fast_mph) : `${formatPace(race.baseline_mph * 2.5 || 12)} (automatic)`],
+    ["Fastest reasonable to the next gate", set(race.gate_mph)],
+    ["Fastest reasonable to the finish", set(race.finish_mph)],
+    ["Late after", `${late} min${race.margin_pct ? ` or ${race.margin_pct}% of the leg` : ""}`],
+    ["Overdue after", `${overdue} min${race.margin_pct ? ` or ${race.margin_pct}% of the leg` : ""}`],
+    ["Entries", inOut ? "in and out" : "seen only, time at stations counts in the pace"],
+  ];
+}
 
 /** Where a bib is, one of COUNTS. Each bib is in exactly one of them. */
 export function place(p, race, t) {
@@ -16,12 +33,12 @@ export function place(p, race, t) {
 }
 
 /**
- * data: { participants, stops, stations }   opt: { raceId, sort: "bib" | "place", time: ms -> text }
- * Returns { summary: [{ race, counts: {...}, overdue, behind, late }], overdue, behind, all }, the last three lists of rows:
+ * data: { participants, stops, stations }   opt: { raceId, time: ms -> text }
+ * Returns { summary: [{ race, counts: {...}, overdue, behind, late }], overdue, behind, all }, the last three lists of rows in bib order:
  *   { id, bib, name, race, status, tone: "bad" | "warn" | "", notes: [text], last, mile, pace, average, next, due, needNext, needFinish }
  * Everything but tone and notes is text, "" when there is nothing to say.
  */
-export function timingReport(data, races, t, { raceId = "", sort = "bib", time }) {
+export function timingReport(data, races, t, { raceId = "", time }) {
   const participants = data.participants.filter((p) => !raceId || p.race_id === raceId);
   const watched = new Map(watchAll(participants, races, data.stops, t).map((r) => [r.p.id, r.w]));
   const station = (id) => data.stations.find((s) => s.id === id)?.name || "deleted station";
@@ -54,16 +71,9 @@ export function timingReport(data, races, t, { raceId = "", sort = "bib", time }
     if (p.check_status && !ENDED[p.status]) row.notes.push(`${p.check_status}${p.check_until ? ` until ${time(Date.parse(p.check_until))}` : ""}, ${p.check_by || "?"} at ${time(Date.parse(p.check_at))}${p.check_comment ? `: ${p.check_comment}` : ""}`);
     if (p.odd_flag) row.notes.push("Last entry is questioned");
     return row;
-  });
+  }).sort((a, b) => a.bib.localeCompare(b.bib, undefined, { numeric: true }));
 
-  const byBib = (a, b) => a.bib.localeCompare(b.bib, undefined, { numeric: true });
-  const order = (r) => races.indexOf(r.race) >>> 0;       // bibs without a race come last
-  const RANK = { Finished: 0, Dropped: 2, "Did not start": 3 };
-  const finish = (r) => (r.p.status === "Completed" ? Date.parse(r.p.last_update_date) || Infinity : 0);
-  const byPlace = (a, b) => order(a) - order(b) || (RANK[ENDED[a.p.status]] ?? 1) - (RANK[ENDED[b.p.status]] ?? 1) || finish(a) - finish(b) || b.mile - a.mile
-    || (Date.parse(a.p.clock_start || a.p.in_since) || Infinity) - (Date.parse(b.p.clock_start || b.p.in_since) || Infinity) || byBib(a, b);
   const isOverdue = (r) => r.w?.level === "overdue" || r.w?.level === "pinned", isBehind = (r) => !!r.w?.behind;
-  const closes = (r) => Math.min(...r.w.behind.map((g) => g.close));
 
   const groups = [...races.filter((r) => !raceId || r.id === raceId), ...(rows.some((r) => !r.race) ? [undefined] : [])];
   const summary = groups.map((race) => {
@@ -73,8 +83,8 @@ export function timingReport(data, races, t, { raceId = "", sort = "bib", time }
   });
   return {
     summary,
-    overdue: rows.filter(isOverdue).sort((a, b) => (b.w.level === "pinned") - (a.w.level === "pinned") || (b.w.late || 0) - (a.w.late || 0) || byBib(a, b)),
-    behind: rows.filter(isBehind).sort((a, b) => closes(a) - closes(b) || byBib(a, b)),
-    all: rows.sort(sort === "place" ? byPlace : byBib),
+    overdue: rows.filter(isOverdue),
+    behind: rows.filter(isBehind),
+    all: rows,
   };
 }
