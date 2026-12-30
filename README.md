@@ -84,11 +84,16 @@ Bulletins and ICS forms are sent with PocketBase's mailer (**Settings → Mail s
 Without SMTP the UI reports that mail is not configured; nothing else is affected.
 
 ### APRS.fi
-Set `APRS_FI_API_KEY` in `/etc/<name>/env` (or pass `--aprs-key` to the installer) and restart the service. A cron job polls every 5 minutes.
+An admin enters the aprs.fi API key in the app: **Events > aprs.fi position tracking**. The key is stored on the server and
+never shown again (only its last 4 characters); **Poll now** checks it. A cron job polls every 5 minutes.
+`APRS_FI_API_KEY` in `/etc/<name>/env` (or `--aprs-key` at install) still works as a fallback when no key is set in the app.
 
 ### Map tiles
-The map uses CARTO dark tiles, which need internet access on the client devices. For offline events build the UI with
-`VITE_TILE_URL=http://your-tile-server/{z}/{x}/{y}.png`. Marker icons are bundled locally.
+An admin sets the tile server in the app: **Events > Map tile server** (URL, optional API key, attribution, "darken").
+Put `{key}` in the URL where the provider wants the key, e.g. `https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png?api_key={key}`.
+With nothing set the map uses the public OpenStreetMap tiles (no key), darkened. Every logged-in browser loads the tiles itself,
+so the tile key is visible to operators; use the provider's domain restriction. For offline events point the URL at your own tile
+server (`http://192.168.1.10:8080/tiles/{z}/{x}/{y}.png`). Marker icons are bundled locally.
 
 ## Operations
 

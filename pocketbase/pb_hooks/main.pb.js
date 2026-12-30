@@ -142,6 +142,24 @@ onRecordUpdate((e) => {
 onRecordCreateRequest((e) => { require(`${__hooks}/lib/overlays_check.js`).check(e.record); e.next(); }, "event_overlays");
 onRecordUpdateRequest((e) => { require(`${__hooks}/lib/overlays_check.js`).check(e.record); e.next(); }, "event_overlays");
 
+// ------------------------------------------------------------- integration settings (app_config)
+// aprs_api_key and map_tiles are written by admins from the app. Check what they send.
+onRecordCreateRequest((e) => { require(`${__hooks}/lib/settings.js`).check(e.record); e.next(); }, "app_config");
+onRecordUpdateRequest((e) => { require(`${__hooks}/lib/settings.js`).check(e.record); e.next(); }, "app_config");
+
+// The aprs.fi key is write-only from the browser: responses carry only a hint (its last 4 characters).
+// Superuser requests (/_/ admin UI) see the real value.
+onRecordEnrich((e) => {
+  if (e.requestInfo && e.requestInfo.hasSuperuserAuth()) return e.next();
+  if (e.record.getString("key") === "aprs_api_key") {
+    const v = e.record.getString("value");
+    e.record.withCustomData(true);
+    e.record.set("value_hint", v ? v.slice(-4) : "");
+    e.record.set("value", "");
+  }
+  e.next();
+}, "app_config");
+
 // ----------------------------------------------------------------------- secrets hygiene
 // Event PINs and other events' briefing text are only visible to admins / their own event.
 onRecordEnrich((e) => {
