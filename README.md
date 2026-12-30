@@ -84,7 +84,9 @@ color until you pick another, **Reset** puts it back, and **Reset all** clears e
 replacing the file with a newer version that keeps the names. Tracks with no name, or with a name used more than once in the file, are matched by
 their position in the file instead.
 The eye next to each track turns it on or off on the map for everyone (the file keeps it, so it can be turned back on), and **Turn all off** or
-**Turn all on** do the same for the whole file. A color is saved when you close the color picker, not while you drag.
+**Turn all on** do the same for the whole file. Clicking a color square opens a small picker: 14 basic colors (one click saves), a box where you can type or paste a hex code such as
+`#ff8800` (also `f80` or `FF8800`; press Enter or Use, or just paste), and **More colors** for the browser's full picker, which saves when you
+close it. Escape or clicking away changes nothing.
 
 
 A **position** can take its location from a waypoint instead of typed GPS: in Positions, set *Position Source* to
