@@ -1,3 +1,4 @@
+import ListSelect from "@/components/ListSelect";
 import { suite } from "@/lib/site";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
@@ -199,17 +200,13 @@ export default function Frequencies() {
                 ))}
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Mode</label>
-                  <select value={form.mode} onChange={e => setForm(f => ({ ...f, mode: e.target.value }))}
-                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-                    {["FM","AM","SSB","DMR","P25","FRS","GMRS","Other"].map(v => <option key={v}>{v}</option>)}
-                  </select>
+                  <ListSelect list="frequency_mode" aria-label="Frequency mode" value={form.mode} onChange={v => setForm(f => ({ ...f, mode: v }))}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none" />
                 </div>
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Use</label>
-                  <select value={form.use} onChange={e => setForm(f => ({ ...f, use: e.target.value }))}
-                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-                    {["Primary Net","Tactical","Emergency","Simplex","Repeater","Interop","Other"].map(v => <option key={v}>{v}</option>)}
-                  </select>
+                  <ListSelect list="frequency_use" aria-label="Frequency use" value={form.use} onChange={v => setForm(f => ({ ...f, use: v }))}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none" />
                 </div>
               </div>
               <div>

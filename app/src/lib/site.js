@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
 import { onResync } from "@/api/live";
+import { pb } from "@/api/pb";
 
 export const DEFAULT_BRANDING = { short: "SWCRS", org: "Southwest Community Radio System", app: "Event Communications System", app_short: "ECS", tagline: "Integrated communications management tool for events: operators, stations, frequencies, and real-time traffic.", area: "AZ / NM", logo: "" };
 const KEY = "ecs_site", watchers = new Set();
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-const clean = (v) => ({ branding: { ...DEFAULT_BRANDING, ...(v?.branding || {}) }, sidebar: Array.isArray(v?.sidebar) ? v.sidebar : null });
+const clean = (v) => ({ branding: { ...DEFAULT_BRANDING, ...(v?.branding || {}) }, sidebar: Array.isArray(v?.sidebar) ? v.sidebar : null, lists: v?.lists || {} });
 let site = clean(read());
 
 function apply(next) {
@@ -38,6 +39,16 @@ export function useSite() {
 const MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 /** "SWCRS Event Communications System" for the printed forms, ready for HTML. */
 export const suite = () => `${site.branding.short} ${site.branding.app}`.trim().replace(/[&<>"']/g, (c) => MAP[c]);
+
+const NONE = [];
+/** The names in one of the lists an admin can edit: see pb_hooks/lib/lists.js. */
+export const useList = (key) => useSite().lists[key]?.items || NONE;
+
+/** Admins. items: [{ name, was }]; a changed name is changed in every record too. */
+export async function saveList(key, items) {
+  await pb.send("/api/ecs/lists", { method: "POST", body: { key, items } });
+  await loadSite();
+}
 
 /** Save one of them. value: object or list, null = back to the default. */
 export async function saveSite(key, value) {

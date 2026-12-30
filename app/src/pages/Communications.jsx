@@ -1,3 +1,4 @@
+import { useList } from "@/lib/site";
 import ChangesDialog from "@/components/communications/ChangesDialog";
 import { History } from "lucide-react";
 import { useAuth } from "@/components/PinGate";
@@ -24,11 +25,11 @@ const TYPE_STYLES = {
   system_event: { icon: Zap, color: "text-violet-400", bg: "bg-violet-500/10", label: "System" },
 };
 
-const MSG_TYPES = ["Net Check-in", "Situation Report", "Resource Request", "Medical", "General", "Alert"];
 const PRIORITIES = ["Routine", "Welfare", "Priority", "Emergency"];
 
 
 export default function Communications() {
+  const messageTypes = useList("message_type");
   const [entries, setEntries] = useState([]);
   const [capped, setCapped] = useState(false);      // the page loads the latest 500
   const [stations, setStations] = useState([]);
@@ -387,7 +388,7 @@ export default function Communications() {
                     <label className="text-xs text-gray-500">Message</label>
                     <select value={form.message_type} onChange={e => setForm(f => ({ ...f, message_type: e.target.value }))}
                       className="bg-gray-800 border border-gray-700 rounded px-2 py-0.5 text-xs text-gray-400 focus:outline-none">
-                      {MSG_TYPES.map(t => <option key={t}>{t}</option>)}
+                      {messageTypes.map(t => <option key={t}>{t}</option>)}
                     </select>
                   </div>
                   <textarea value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))}

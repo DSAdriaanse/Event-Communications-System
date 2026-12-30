@@ -22,13 +22,13 @@ export default function TaskAlerts({ event }) {
   const { mode, sound } = useAlertPrefs();
   const [test, setTest] = useState(false);
   useEffect(() => onTestAlert(() => { setTest(true); chime(true); }), []);
-  const { tasks, assignments, t } = useNcoTasks(event);
+  const { tasks, assignments, operators, t } = useNcoTasks(event);
   const [closed, setClosed] = useState({});         // task id -> { key, at }: the card that was closed on this device
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const rung = useRef(null);
 
-  const mine = mode === "on" || (mode === "auto" && (isAdmin || isNetControl(myCallsign(), event, assignments, t)));
+  const mine = mode === "on" || (mode === "auto" && (isAdmin || isNetControl(myCallsign(), event, assignments, t, operators)));
   const on = !!event && event.status === "Active" && isModuleEnabled(event, "NetControl") && mine;
   const key = (x) => `${x.state.due}:${x.state.level}`;
   const cards = !on || !tasks ? [] : tasks.filter((x) => x.state.level !== "ok" && !(closed[x.id]?.key === key(x) && (x.state.level !== "overdue" || t - closed[x.id].at < AGAIN_MS)));

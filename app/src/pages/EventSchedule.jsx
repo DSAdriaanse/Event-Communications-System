@@ -1,10 +1,11 @@
+import { useList } from "@/lib/site";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { CalendarClock, ChevronDown, ChevronRight, Radio, Users } from "lucide-react";
 
 const ROLE_COLORS = {
-  "Net Control": "#22d3ee",
+  "Net Control Operator": "#22d3ee",
   "Station Operator": "#4ade80",
   "Liaison": "#a78bfa",
   "Floater": "#fbbf24",
@@ -44,6 +45,7 @@ const SNAP_MS = 15 * 60 * 1000;
 function snap15(ms) { return Math.round(ms / SNAP_MS) * SNAP_MS; }
 
 export default function EventSchedule() {
+  const roles = useList("role");
    const { activeEventId } = useEvent();
    const [event, setEvent] = useState(null);
    const [stations, setStations] = useState([]);
@@ -222,7 +224,7 @@ export default function EventSchedule() {
 
         {/* Legend */}
         <div className="flex flex-wrap gap-4 text-xs text-gray-500">
-          {Object.entries(ROLE_COLORS).map(([role, color]) => (
+          {roles.map(role => [role, ROLE_COLORS[role] || "#9ca3af"]).map(([role, color]) => (
             <span key={role} className="flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-sm inline-block flex-shrink-0" style={{ background: color }} />
               {role}

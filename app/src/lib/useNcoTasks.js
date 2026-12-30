@@ -15,17 +15,17 @@ export function useNcoTasks(event) {
     let gone = false, timer = null;
     const load = async () => {
       try {
-        const [tasks, assignments] = await Promise.all([db.ncoTasks.filter({ event_id: id }), db.assignments.filter({ event_id: id })]);
-        if (!gone) { setData({ tasks, assignments }); setT(now().getTime()); }
+        const [tasks, assignments, operators] = await Promise.all([db.ncoTasks.filter({ event_id: id }), db.assignments.filter({ event_id: id }), db.operators.filter({ event_id: id })]);
+        if (!gone) { setData({ tasks, assignments, operators }); setT(now().getTime()); }
       } catch { /* no connection: keep what is there, the clock goes on */ }
     };
     load();
     const refresh = () => { clearTimeout(timer); timer = setTimeout(load, 200); };
-    const offs = [db.ncoTasks.subscribe(refresh), db.assignments.subscribe(refresh)];
+    const offs = [db.ncoTasks.subscribe(refresh), db.assignments.subscribe(refresh), db.operators.subscribe(refresh)];
     return () => { gone = true; clearTimeout(timer); offs.forEach((f) => f()); };
   }, [id]);
   const tasks = data && data.tasks.map((x) => ({ ...x, state: taskState(x, event, t) })).sort((a, b) => a.state.due - b.state.due || a.label.localeCompare(b.label));
-  return { tasks, assignments: data?.assignments || [], t };
+  return { tasks, assignments: data?.assignments || [], operators: data?.operators || [], t };
 }
 
 export const myCallsign = () => localStorage.getItem("ecs_nco_callsign") || localStorage.getItem("ecs_callsign") || "";

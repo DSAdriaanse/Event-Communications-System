@@ -75,11 +75,17 @@ export function slotDone(task, event, t) {
   return next - t <= LEAD_MS ? next : lastSlot(task, tz, t);
 }
 
-/** Is this callsign net control now? By an assignment as Net Control, within its times, or as the event's net control callsign. */
-export function isNetControl(callsign, event, assignments, t) {
+/**
+ * Is this callsign net control now? As the event's net control callsign, or with the role Net Control Operator: on an assignment, within
+ * its times, or on the operator when there is no such assignment.
+ */
+const NCO = "Net Control Operator";
+export function isNetControl(callsign, event, assignments, t, operators = []) {
   const me = String(callsign || "").trim().toUpperCase();
   if (!me) return false;
   if (String(event?.net_control_callsign || "").trim().toUpperCase() === me) return true;
-  return assignments.some((a) => a.role === "Net Control" && !["Completed", "Cancelled"].includes(a.status) && String(a.operator_callsign || "").trim().toUpperCase() === me
-    && !(Date.parse(a.start_time) > t) && !(Date.parse(a.end_time) < t));
+  const is = (x) => String(x || "").trim().toUpperCase() === me;
+  const shifts = assignments.filter((a) => a.role === NCO && is(a.operator_callsign) && a.status !== "Cancelled");
+  if (!shifts.length) return operators.some((o) => o.role === NCO && is(o.callsign));
+  return shifts.some((a) => a.status !== "Completed" && !(Date.parse(a.start_time) > t) && !(Date.parse(a.end_time) < t));
 }

@@ -1,3 +1,4 @@
+import { useList } from "@/lib/site";
 import { useEffect, useRef, useState } from "react";
 import { Check, Clock, Loader2, X } from "lucide-react";
 import { db } from "@/api/ecs";
@@ -11,13 +12,12 @@ import { FLAG_TEXT, newId, tracksInOut, typeLabel } from "@/lib/sightings";
 import { myCallsign } from "@/lib/useNcoTasks";
 
 const field = "bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50 disabled:opacity-60";
-const REQUESTS = ["SAG", "Food", "Water", "Medical", "Logistics", "Personnel", "Equipment", "Information", "Other"];
 const MAIN = { bib: "bib", request: "item", message: "text" };        // a row without this is empty
 
 const blank = (kind, before, inOut) => ({
   key: newId(), id: newId().slice(0, 15), kind, time: "", state: "",
   ...(kind === "bib" ? { type: before?.type || (inOut ? "In" : "Seen"), bib: "", comment: "" } : {}),
-  ...(kind === "request" ? { code: "", type: before?.type || "Water", item: "", priority: "Routine", notes: "" } : {}),
+  ...(kind === "request" ? { code: "", type: before?.type || "", item: "", priority: "Routine", notes: "" } : {}),
   ...(kind === "message" ? { text: "", priority: "Routine" } : {}),
 });
 const isEmpty = (r) => !r[MAIN[r.kind]].trim();
@@ -30,7 +30,7 @@ export default function BulkEntry() {
 }
 
 function Sheet({ event }) {
-  const tz = event.timezone || "America/Phoenix", inOut = tracksInOut(event);
+  const tz = event.timezone || "America/Phoenix", inOut = tracksInOut(event), types = useList("request_type");
   const fresh = () => ({ stationId: "", from: "", rows: ["request", "bib", "message"].map((k) => blank(k, null, inOut)) });
   // kept while the browser tab lives, so a wrong click does not lose half a list
   const [sheet, setSheet] = useState(() => { try { return JSON.parse(sessionStorage.getItem(store(event.id))) || fresh(); } catch { return fresh(); } });
@@ -96,6 +96,7 @@ function Sheet({ event }) {
       if (p.status && p.status !== "Active") return { text: `${day}Already marked ${typeLabel(p.status)}.` };
     }
     if (r.kind === "request") {
+      if (!r.type) return { text: "What type?", stop: true };
       const old = station && sameRequest({ ...r, at: when }, station.name, data.requests);
       if (old) return { text: `Looks like: ${old.item}, ${formatEventTime(old.made_at || old.created_date, tz, false)}, ${old.status}.`, skip: true };
     }
@@ -111,7 +112,7 @@ function Sheet({ event }) {
   const save = async () => {
     if (busy) return;
     if (!station) { setMessage("Choose the station first."); return; }
-    if (bad.length) { setMessage(`${bad.length} ${bad.length === 1 ? "row needs" : "rows need"} a time.`); focus(bad[0].key, "time"); return; }
+    if (bad.length) { setMessage(`${bad.length} ${bad.length === 1 ? "row is" : "rows are"} not complete.`); focus(bad[0].key, bad[0].kind === "request" && !bad[0].type && at(bad[0]) ? "type" : "time"); return; }
     if (!ready.length) return;
     setBusy(true); setMessage("");
     const by = from.trim().toUpperCase(), order = { request: 0, bib: 1, message: 2 };
@@ -140,10 +141,10 @@ function Sheet({ event }) {
   };
 
   const input = (r, name, label, className, more = {}) => <input name={name} aria-label={label} placeholder={label} value={r[name]} disabled={busy || locked(r)} autoComplete="off" onChange={(e) => edit(r, name, e.target.value)} onKeyDown={onKey(r)} className={`${field} ${className}`} {...more} />;
-  const select = (r, name, label, options, className) => <select name={name} aria-label={label} value={r[name]} disabled={busy || locked(r)} onChange={(e) => edit(r, name, e.target.value)} className={`${field} ${className}`}>{options.map((o) => <option key={o} value={o}>{typeLabel(o)}</option>)}</select>;
+  const select = (r, name, label, options, className) => <select name={name} aria-label={label} value={r[name]} disabled={busy || locked(r)} onChange={(e) => edit(r, name, e.target.value)} className={`${field} ${className}`}>{options.map((o) => <option key={o} value={o}>{typeLabel(o) || "Type"}</option>)}</select>;
   const time = (r) => input(r, "time", "Time", "w-20 font-mono", { inputMode: "numeric", maxLength: 5 });
   const CELLS = {
-    request: (r) => <>{input(r, "code", "Code", "w-20 font-mono uppercase", { maxLength: 10 })}{select(r, "type", "Type", REQUESTS, "w-32")}{input(r, "item", "What do they need?", "flex-1 min-w-[12rem]")}{select(r, "priority", "Priority", ["Routine", "Urgent", "Emergency"], "w-28")}{time(r)}{input(r, "notes", "Notes", "flex-1 min-w-[8rem]")}</>,
+    request: (r) => <>{input(r, "code", "Code", "w-20 font-mono uppercase", { maxLength: 10 })}{select(r, "type", "Type", ["", ...types], "w-32")}{input(r, "item", "What do they need?", "flex-1 min-w-[12rem]")}{select(r, "priority", "Priority", ["Routine", "Urgent", "Emergency"], "w-28")}{time(r)}{input(r, "notes", "Notes", "flex-1 min-w-[8rem]")}</>,
     bib: (r) => <>{select(r, "type", "Entry", [...(inOut ? ["In", "Out"] : ["Seen"]), "DNF", "DNS", "Completed"], "w-24")}{input(r, "bib", "Bib", "w-24 font-mono")}{time(r)}{input(r, "comment", "Comment", "flex-1 min-w-[10rem]")}</>,
     message: (r) => <>{input(r, "text", "Message", "flex-1 min-w-[14rem]")}{select(r, "priority", "Priority", ["Routine", "Welfare", "Priority", "Emergency"], "w-28")}{time(r)}</>,
   };

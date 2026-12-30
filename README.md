@@ -147,6 +147,7 @@ after changing any of that. Choose the forms, the stations and the number of cop
 
 ### ECS Configuration
 For admins only, and for every event on the server: **branding** (names and logo in the app, names on reports and e-mails), the **sections of the sidebar**, the
+**lists** people pick from (roles, position types and status, license classes, operator status, request and message types, frequency use and mode), the
 aprs.fi key, the map tile server, the admin PIN and the check for records without an event. Everybody can still arrange the sidebar on their own device with
 **Edit Sidebar**, until an admin changes the sections. The name and icon of a page saved to a phone's home screen are fixed in `app/index.html` and
 `app/public/manifest.json`.
@@ -166,7 +167,8 @@ pressed Done: either every so often (every 2 hours, counted from 00:15) or at se
 tasks, spread over the hour. **Done** covers everything up to now, or the next time if nothing is open, and is written to the event log.
 
 Whoever is net control gets a card at the bottom right of every page 5 minutes before a task, when it is due, and when it is 5 minutes overdue, with a sound for
-the last two. Net control is everybody signed in with the admin PIN, the event's net control callsign, or an operator with a **Net Control** assignment during its times.
+the last two. Net control is everybody signed in with the admin PIN, the event's net control callsign, or an operator with the
+role **Net Control Operator**: on an assignment during its times, or on the operator if there is no such assignment.
 Under **Alerts on this device** it can also be always on or off. The page says why there are no alerts, and **Test alert** shows one. Cards only appear while the event is **Active**, and need ECS to be open in the browser.
 
 ### Map overlays (GPX / KML / KMZ)

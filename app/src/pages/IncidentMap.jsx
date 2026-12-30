@@ -1,3 +1,4 @@
+import { useList } from "@/lib/site";
 import { useEffect, useRef, useState } from "react";
 import { db, callFunction } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
@@ -132,6 +133,7 @@ const makeOperatorIcon = (callsign, name) => {
 };
 
 export default function IncidentMap() {
+  const stationTypes = useList("station_type");
   const [stations, setStations] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [operators, setOperators] = useState([]);
@@ -384,15 +386,7 @@ ${wpts}
               <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Position Legend</h2>
             </div>
             <div className="p-3 grid grid-cols-2 md:grid-cols-1 gap-1.5">
-              {[
-                { type: "Net Control", color: "#06b6d4" },
-                { type: "Aide Station", color: "#22c55e" },
-                { type: "Command Post", color: "#8b5cf6" },
-                { type: "Staging", color: "#f59e0b" },
-                { type: "Water Point", color: "#3b82f6" },
-                { type: "Start Line", color: "#10b981" },
-                { type: "Finish Line", color: "#ec4899" },
-              ].map(({ type, color }) => (
+              {stationTypes.map(type => ({ type, color: (TYPE_COLOR_LABEL[type] || TYPE_COLOR_LABEL.Other)[0] })).map(({ type, color }) => (
                 <div key={type} className="flex items-center gap-2 text-xs text-gray-400">
                   <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: color }} />
                   {type}

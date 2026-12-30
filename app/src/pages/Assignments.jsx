@@ -1,3 +1,4 @@
+import ListSelect from "@/components/ListSelect";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
@@ -12,7 +13,7 @@ const STATUS_COLORS = {
 };
 
 const ROLE_COLORS = {
-  "Net Control": "text-cyan-400",
+  "Net Control Operator": "text-cyan-400",
   "Station Operator": "text-emerald-400",
   "Liaison": "text-violet-400",
   "Floater": "text-amber-400",
@@ -352,10 +353,8 @@ export default function Assignments() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Role</label>
-                  <select value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))}
-                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-                    {["Net Control","Station Operator","Liaison","Floater","Backup"].map(v => <option key={v}>{v}</option>)}
-                  </select>
+                  <ListSelect list="role" aria-label="Role" value={form.role} onChange={v => setForm(f => ({ ...f, role: v }))}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none" />
                 </div>
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Status</label>

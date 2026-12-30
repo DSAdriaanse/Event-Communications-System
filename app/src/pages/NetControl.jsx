@@ -65,7 +65,7 @@ export default function NetControl() {
   const { activeEvent, activeEventId } = useEvent();
   const { canEdit, isAdmin } = useAuth();
   const tz = activeEvent?.timezone || "America/Phoenix";
-  const { tasks, assignments, t } = useNcoTasks(activeEvent);
+  const { tasks, assignments, operators, t } = useNcoTasks(activeEvent);
   const { mode, sound } = useAlertPrefs();
   const [messages, setMessages] = useState([]);
   const [editing, setEditing] = useState(null);        // task id or "new"
@@ -107,7 +107,7 @@ export default function NetControl() {
   const blocked = mode === "off" ? "No alerts: they are switched off on this device."
     : activeEvent.status !== "Active" ? `No alerts: this event is "${activeEvent.status || "Planning"}". Set it to Active on the Events page.`
     : !isModuleEnabled(activeEvent, "NetControl") ? "No alerts: the NCO Task Assistant is switched off for this event."
-    : mode === "auto" && !isAdmin && !isNetControl(callsign, activeEvent, assignments, t) ? `No alerts: ${callsign.trim() ? `${callsign.trim()} is not net control right now` : "enter your callsign"}. Net control is the event's NCS callsign, or an assignment with the role Net Control during its times. Or choose Always.`
+    : mode === "auto" && !isAdmin && !isNetControl(callsign, activeEvent, assignments, t, operators) ? `No alerts: ${callsign.trim() ? `${callsign.trim()} is not net control right now` : "enter your callsign"}. Net control is the event's NCS callsign, or the role Net Control Operator, on the operator or on an assignment during its times. Or choose Always.`
     : !tasks?.length ? "No alerts: this event has no tasks yet." : "";
 
   return (

@@ -1,3 +1,5 @@
+import { useList } from "@/lib/site";
+import ListSelect from "@/components/ListSelect";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
@@ -11,7 +13,7 @@ const STATUS_COLORS = {
   Standby: "bg-amber-500/10 text-amber-400 border-amber-500/20",
 };
 
-const empty = { callsign: "", full_name: "", phone: "", email: "", license_class: "General", certifications: [], status: "Available", notes: "", position_source: "None", tracking_identifier: "", latitude: "", longitude: "" };
+const empty = { callsign: "", full_name: "", phone: "", email: "", license_class: "", role: "", certifications: [], status: "", notes: "", position_source: "None", tracking_identifier: "", latitude: "", longitude: "" };
 
 function SortIcon({ col, sortCol, sortDir }) {
   if (sortCol !== col) return <ChevronUp className="w-3 h-3 opacity-20" />;
@@ -19,6 +21,7 @@ function SortIcon({ col, sortCol, sortDir }) {
 }
 
 export default function Operators() {
+  const statuses = useList("operator_status"), licenses = useList("license_class");
   const [operators, setOperators] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [search, setSearch] = useState("");
@@ -45,7 +48,7 @@ export default function Operators() {
 
   useEffect(() => { load(); }, [activeEventId]);
 
-  const openNew = () => { setForm(empty); setEditing(null); setShowForm(true); setCertInput(""); };
+  const openNew = () => { setForm({ ...empty, license_class: licenses[0], status: statuses[0] }); setEditing(null); setShowForm(true); setCertInput(""); };
   const openEdit = (op) => { setForm({ ...op, certifications: op.certifications || [] }); setEditing(op.id); setShowForm(true); setCertInput(""); };
 
   const save = async () => {
@@ -128,11 +131,7 @@ export default function Operators() {
           {[
             { label: "All", value: "All" },
             { label: "Hide Off Duty", value: "Active" },
-            { label: "Available", value: "Available" },
-            { label: "Assigned", value: "Assigned" },
-            { label: "Standby", value: "Standby" },
-            { label: "En Route", value: "En Route" },
-            { label: "Off Duty", value: "Off Duty" },
+            ...statuses.map(s => ({ label: s, value: s })),
           ].map(({ label, value }) => (
             <button key={value} onClick={() => setFilterStatus(value)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${filterStatus === value ? "bg-cyan-500/20 text-cyan-400 border border-cyan-500/30" : "bg-gray-800 text-gray-400 hover:text-white"}`}>
@@ -170,7 +169,7 @@ export default function Operators() {
                 <div key={op.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-6 gap-3 px-4 py-3.5 border-b border-gray-800/50 hover:bg-gray-800/50 transition-colors items-center">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 md:contents">
                   <span className="text-cyan-400 font-bold text-sm font-mono">{op.callsign}</span>
-                  <span className="text-white text-sm">{op.full_name}</span>
+                  <span className="text-white text-sm">{op.full_name}{op.role && <span className="block text-xs text-gray-500">{op.role}</span>}</span>
                   <span className="basis-full h-0 md:hidden" />
                   <span className="text-gray-400 text-sm">{op.license_class}</span>
                   <span><span className={`inline-block px-2 py-0.5 rounded-full text-xs border ${STATUS_COLORS[op.status] || "bg-gray-700 text-gray-300"}`}>{op.status}</span></span>
@@ -219,18 +218,20 @@ export default function Operators() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">License Class</label>
-                  <select value={form.license_class} onChange={e => setForm(f => ({ ...f, license_class: e.target.value }))}
-                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-                    {["Technician","General","Amateur Extra","GMRS","Other"].map(v => <option key={v}>{v}</option>)}
-                  </select>
+                  <ListSelect list="license_class" aria-label="License class" value={form.license_class} onChange={v => setForm(f => ({ ...f, license_class: v }))}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none" />
                 </div>
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Status</label>
-                  <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
-                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-                    {["Available","Assigned","En Route","Off Duty","Standby"].map(v => <option key={v}>{v}</option>)}
-                  </select>
+                  <ListSelect list="operator_status" aria-label="Operator status" value={form.status} onChange={v => setForm(f => ({ ...f, status: v }))}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none" />
                 </div>
+              </div>
+
+              <div>
+                <label className="text-xs text-gray-400 mb-1 block">Role</label>
+                <ListSelect list="role" aria-label="Role" empty="No role" value={form.role} onChange={v => setForm(f => ({ ...f, role: v }))}
+                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none" />
               </div>
 
               {/* Position Source */}

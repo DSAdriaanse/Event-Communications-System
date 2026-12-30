@@ -1,5 +1,6 @@
 import AdminPin from "@/components/configuration/AdminPin";
 import BrandingSettings from "@/components/configuration/BrandingSettings";
+import ListSettings from "@/components/configuration/ListSettings";
 import SidebarSettings from "@/components/configuration/SidebarSettings";
 import IntegrationSettings from "@/components/IntegrationSettings";
 import OrphanCheck from "@/components/OrphanCheck";
@@ -15,6 +16,7 @@ export default function Configuration() {
         <div><h1 className="text-2xl font-bold text-white">ECS Configuration</h1><p className="text-gray-500 text-sm mt-1">For every event on this server</p></div>
         <BrandingSettings />
         <SidebarSettings />
+        <ListSettings />
         <IntegrationSettings />
         <AdminPin />
         <OrphanCheck />
