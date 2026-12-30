@@ -104,6 +104,8 @@ entry never moves anybody back, and correcting or deleting one puts the runner r
 Shows which bibs to check on. For everybody in a race with a start time, a course and an **expected pace**, ECS works out when they are due at the next
 station: from the moment they were logged **Out** (or **Seen**), at their own average pace for the race so far. Until their first station that is the
 race's expected pace. With seen-only tracking the pace includes the time spent at stations.
+- Every bib shows its next station, the next closing gate and the finish: when they get there at their own pace, when it closes, and the pace it takes to be in time.
+  For a bib in a station the times count from now.
 - **Late** (45 minutes past due) is often just a nap. **Overdue** (60 minutes) goes on the list to check. Both are set per race on the Races page,
   with an optional percentage of the leg for races with long legs. No clock runs while a runner is logged In.
 - A station that will have closed before a runner can get there is skipped, and they are expected at the next one.
