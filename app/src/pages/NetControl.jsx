@@ -1,3 +1,4 @@
+import Outbox from "@/components/bibtracker/Outbox";
 import { isModuleEnabled } from "@/lib/modules";
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Pencil, Plus, Radio, Save, Trash2, Undo2, X } from "lucide-react";
@@ -132,6 +133,7 @@ export default function NetControl() {
           {canEdit && editing !== "new" && <button onClick={() => setEditing("new")} className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm"><Plus className="w-4 h-4" /> Add task</button>}
         </div>
 
+        <Outbox event={activeEvent} />
         <div data-alert-settings className="bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-gray-400">
           <label className="flex items-center gap-2">Your callsign <input aria-label="Your callsign" value={callsign} maxLength={40} onChange={(e) => { const v = e.target.value.toUpperCase(); setCallsign(v); localStorage.setItem("ecs_nco_callsign", v.trim()); }} className={`${field} w-28`} /></label>
           <label className="flex items-center gap-2">Alerts on this device <select aria-label="Alerts on this device" value={mode} onChange={(e) => setAlertPrefs({ mode: e.target.value })} className={field}><option value="auto">Automatic</option><option value="on">Always</option><option value="off">Never</option></select></label>

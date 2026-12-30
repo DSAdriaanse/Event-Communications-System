@@ -10,7 +10,7 @@ import RaceTag from "@/components/RaceTag";
 import SightingResult from "@/components/bibtracker/SightingResult";
 import Outbox from "@/components/bibtracker/Outbox";
 import { useOutbox } from "@/lib/outbox";
-import { tracksInOut, typeLabel, usualType, useSightings, withWaiting } from "@/lib/sightings";
+import { enterOther, tracksInOut, typeLabel, usualType, useSightings, withWaiting } from "@/lib/sightings";
 import { isModuleEnabled } from "@/lib/modules";
 import { Radio, MapPin, Hash, Loader2, Plus, List, Search, Lock, LogOut, Eye, EyeOff, ChevronDown } from "lucide-react";
 
@@ -151,7 +151,7 @@ function ResourceRequestTab({ stations, operators, activeEventId, lockedStationI
     notes: "",
   });
   const [submitting, setSubmitting] = useState(false);
-  const [flash, setFlash] = useState(false);
+  const [flash, setFlash] = useState("");
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState("");
 
@@ -159,30 +159,23 @@ function ResourceRequestTab({ stations, operators, activeEventId, lockedStationI
     setError(""); setFailed(false);
     if (!form.item.trim()) return;
     if (!form.station_name) { setError("Please select your station before submitting."); return; }
-    setSubmitting(true); setFlash(false);
-    try { await db.resourceRequests.create({
-      event_id: activeEventId, type: form.type || types[0], item: form.item.trim(),
-      priority: form.priority, status: "Pending",
-      station_name: form.station_name || undefined,
-      requested_by: form.requested_by || undefined,
-      notes: form.notes.trim() || undefined,
-    }); } catch (e) {
-      setSubmitting(false); setFailed(true);
-      setError(`NOT SENT${form.priority === "Emergency" ? ". Use the radio now" : ""}. ${e?.status ? e?.response?.message || "The server refused it." : "No connection to the server."} ${form.priority === "Emergency" ? "" : "Try again, or use the radio."}`);
-      return;
-    }
+    setSubmitting(true); setFlash("");
+    const r = await enterOther("request", activeEventId, {
+      via: "phone", type: form.type || types[0], item: form.item.trim(), priority: form.priority, station_name: form.station_name, requested_by: form.requested_by, notes: form.notes.trim(),
+    }, form.requested_by);
+    setSubmitting(false);
+    if (r.refused) { setFailed(true); setError(`NOT SENT${form.priority === "Emergency" ? ". Use the radio now" : ""}. ${r.refused}`); return; }
     setForm(f => ({ ...f, item: "", notes: "" }));
-    setSubmitting(false); setFlash(true);
-    setTimeout(() => setFlash(false), 2500);
+    setFlash(r.waiting ? "waiting" : "sent");
+    setTimeout(() => setFlash(""), 4000);
   };
 
   const field = "w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white text-base focus:outline-none focus:border-cyan-500/50";
 
   return (
     <div className="flex flex-col gap-4">
-      {flash && (
-        <div className="px-4 py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-center text-sm font-semibold text-emerald-400">✓ Request submitted!</div>
-      )}
+      {flash === "sent" && <div className="px-4 py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-center text-sm font-semibold text-emerald-400">✓ Request submitted!</div>}
+      {flash === "waiting" && <div data-request-waiting className="px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/40 text-center text-sm font-semibold text-amber-400">Saved on this phone, not sent yet.</div>}
       <div>
         <label className="text-xs text-gray-500 mb-2 block">Type</label>
         <div className="flex flex-wrap gap-2">
@@ -265,9 +258,8 @@ function RequestCard({ request, onStatusChange }) {
 
   const applyStatus = async (newStatus) => {
     setUpdating(true);
-    await db.resourceRequests.update(r.id, { status: newStatus });
-    onStatusChange(r.id, newStatus);
-    setUpdating(false); setConfirm(null); setExpanded(false);
+    try { await db.resourceRequests.update(r.id, { status: newStatus }); onStatusChange(r.id, newStatus); setExpanded(false); } catch { /* says so on the page */ }
+    setUpdating(false); setConfirm(null);
   };
 
   return (
@@ -283,7 +275,7 @@ function RequestCard({ request, onStatusChange }) {
           <span className={PRIORITY_COLOR[r.priority]}>{r.priority}</span>
           {r.station_name && <span>📍 {r.station_name}</span>}
           {r.requested_by && <span>👤 {r.requested_by}</span>}
-          <span>{new Date(r.created_date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+          <span>{new Date(r.made_at || r.created_date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
         </div>
         {r.notes && <p className="text-xs text-gray-600 mt-1 italic">{r.notes}</p>}
       </div>
@@ -322,8 +314,8 @@ function ViewRequestsTab({ activeEventId }) {
 
   const load = async (silent = false) => {
     if (!silent) setLoading(true);
-    const reqs = await db.resourceRequests.filter({ event_id: activeEventId }, "-created_date");
-    setRequests(reqs); setLoading(false);
+    try { setRequests(await db.resourceRequests.filter({ event_id: activeEventId }, "-created_date")); } catch { /* no connection: keep what is there */ }
+    setLoading(false);
   };
 
   useEffect(() => { load(); }, [activeEventId]);
@@ -382,7 +374,7 @@ function BibDetailCard({ participant }) {
     const fetchHistory = (silent) => {
       if (!silent) setLoading(true);
       db.participantStatusUpdates.filter({ participant_id: participant.id }, "timestamp")
-        .then(updates => { setHistory(updates); setLoading(false); });
+        .then(updates => { setHistory(updates); setLoading(false); }).catch(() => setLoading(false));
     };
     fetchHistory(false);
     const unsub = db.participantStatusUpdates.subscribe(() => { clearTimeout(t); t = setTimeout(() => fetchHistory(true), 300); });
@@ -548,7 +540,7 @@ function MobileApp({ session, onLogout }) {
         ))}
       </div>
       <div className="flex-1 overflow-y-auto px-4 py-4 pb-10">
-        <Outbox tz={event?.timezone} className="mb-3" />
+        <Outbox tz={event?.timezone} event={event} stations={stations} stationId={session.stationId} sheet className="mb-3" />
         {(mobileOff || visibleTabs.length === 0) && (
           <p className="text-center text-sm text-gray-500 py-10">{mobileOff ? "Mobile entry is not enabled for this event." : "No mobile entry features are enabled for this event."}</p>
         )}
@@ -641,7 +633,7 @@ function MobileLogin({ onSession, notice }) {
           <BrandName full className="text-gray-500 text-sm mt-1" />
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5 space-y-4">
-          <Outbox />
+          <Outbox sheet />
           {notice && <p data-signed-out className="text-amber-300 text-xs bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">{notice}</p>}
           <div>
             <label className="text-xs text-gray-400 mb-1 block">Select Event</label>

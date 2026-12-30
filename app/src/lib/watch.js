@@ -120,11 +120,18 @@ export function watchAll(participants, races, stops, t) {
     .sort((a, b) => ORDER.indexOf(a.w.level) - ORDER.indexOf(b.w.level) || (a.w.due ?? a.w.since ?? Infinity) - (b.w.due ?? b.w.since ?? Infinity) || a.p.bib_number.localeCompare(b.p.bib_number, undefined, { numeric: true }));
 }
 
-/** Stations where several runners are overdue at once: more likely the station has gone quiet. [{ station_id, count }] */
-export function quietStations(rows, min = 3) {
+const QUIET_MS = 45 * 60 * 1000;
+/**
+ * Stations that may have gone quiet: several runners overdue there at once, or one while nothing came in from there for 45 minutes.
+ * reports: { station id: when the server last got an entry from there }. [{ station_id, count, silent: ms or null (never) }]
+ */
+export function quietStations(rows, min = 3, reports = null, t = 0) {
   const n = {};
   rows.forEach(({ w }) => { if (w.level === "overdue") n[w.next.station_id] = (n[w.next.station_id] || 0) + 1; });
-  return Object.entries(n).filter(([, count]) => count >= min).map(([station_id, count]) => ({ station_id, count }));
+  const list = Object.entries(n);
+  if (!reports) return list.filter(([, count]) => count >= min).map(([station_id, count]) => ({ station_id, count }));
+  return list.map(([station_id, count]) => ({ station_id, count, silent: reports[station_id] ? Math.max(0, t - Date.parse(reports[station_id])) : null }))
+    .filter((q) => q.count >= min || q.silent === null || q.silent >= QUIET_MS);
 }
 
 /** Races where several bibs were logged too soon and nobody has a good entry yet: more likely the start time is wrong. [{ race, count }] */

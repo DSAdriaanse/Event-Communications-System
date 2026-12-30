@@ -10,6 +10,8 @@ import { formatEventDate, formatEventDateTime, formatEventTime } from "@/lib/eve
 import { formatPace } from "@/lib/pace";
 import { doubtfulStarts, duration, quietStations } from "@/lib/watch";
 import { useWatch } from "@/lib/useWatch";
+import { useOutbox } from "@/lib/outbox";
+import Outbox from "@/components/bibtracker/Outbox";
 
 const REASON = {
   unknown: (w, race) => (!race.start_time && !w.seen ? "The race has no start time" : !w.pace ? "No expected pace set for the race" : "Cannot be projected"),
@@ -32,7 +34,8 @@ export default function BibWatch() {
   const station = (id) => data.stations.find((s) => s.id === id)?.name || "deleted station";
   const day = (ms) => formatEventDate(new Date(ms).toISOString(), tz);
   const time = (ms) => (day(ms) === day(t) ? formatEventTime : formatEventDateTime)(new Date(ms).toISOString(), tz, false);
-  const quiet = quietStations(rows);
+  const quiet = data ? quietStations(rows, 3, data.reports.stations, t) : [];
+  const { entries } = useOutbox(), unsent = (id) => entries.filter((e) => e.kind === "check" && e.data.participantId === id && !e.refused).pop();
   // never leave somebody out without saying so
   const watched = new Set(all.map((r) => r.p.id));
   const unwatched = data ? data.participants.filter((p) => (!p.status || p.status === "Active") && !watched.has(p.id)) : [];
@@ -110,6 +113,7 @@ export default function BibWatch() {
         </div>
       </div>
       <button onClick={() => setOpen(p.id)} className={`px-3 py-2 rounded-lg text-xs font-semibold ${alert ? "bg-cyan-500 hover:bg-cyan-400 text-gray-950" : "bg-gray-800 hover:bg-gray-700 text-gray-300"}`}>Check</button>
+      {unsent(p.id) && <p data-unsent className="col-span-2 text-xs rounded-lg px-3 py-1.5 bg-amber-500/10 text-amber-400">{unsent(p.id).data.status}, on this device, not sent yet</p>}
       {p.check_status && (
         <p className={`col-span-2 text-xs rounded-lg px-3 py-1.5 ${w.level === "pinned" ? "bg-red-500/15 text-red-400 font-semibold" : "bg-gray-800 text-gray-300"}`}>
           {p.check_status}{p.check_until ? ` until ${time(Date.parse(p.check_until))}${Date.parse(p.check_until) <= t ? " (passed)" : ""}` : ""} · {p.check_by || "?"} at {time(Date.parse(p.check_at))}{p.check_comment ? ` · ${p.check_comment}` : ""}
@@ -134,6 +138,8 @@ export default function BibWatch() {
             <option value="">All races</option>{races.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>}
           <Link to="/TimingReport" className="flex items-center gap-2 px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold rounded-lg text-sm"><FileText className="w-4 h-4" /> Timing report</Link>
         </div>
+        <Outbox event={activeEvent} />
+        {(data?.reports.catchingUp || []).map((x) => <p key={x} data-catching-up className="text-sm text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 rounded-xl px-4 py-3">{x} Positions below may jump.</p>)}
         {stale && <p role="alert" className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">No connection. This list may be out of date.</p>}
         {unwatched.length > 0 && <p data-unwatched className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">Not watched, because they have no race or their race has no course: {unwatched.length} active bib{unwatched.length === 1 ? "" : "s"} ({unwatched.slice(0, 8).map((p) => p.bib_number).join(", ")}{unwatched.length > 8 ? ", …" : ""}).</p>}
         {data && rows.length === 0 && (
@@ -142,7 +148,7 @@ export default function BibWatch() {
         )}
         {data && rows.length > 0 && <>
           {doubtfulStarts(rows).map(({ race, count }) => <p key={race.id} data-start className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">{count} bibs of <b>{race.name}</b> were logged too soon after its start at {time(Date.parse(race.start_time))}. Check the start time on the Races page.</p>)}
-          {quiet.map((q) => <p key={q.station_id} className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">{q.count} bibs are overdue at <b>{station(q.station_id)}</b>. The station may have stopped reporting: check with them first.</p>)}
+          {quiet.map((q) => <p key={q.station_id} className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">{q.count} {q.count === 1 ? "bib is" : "bibs are"} overdue at <b>{station(q.station_id)}</b>, and {q.silent === null ? "nothing was ever received from there" : `the last entry from there came in ${duration(q.silent)} ago`}. The station may be offline: ask them on the radio first.</p>)}
           {section("Overdue", "Check on these bibs", of("pinned", "overdue"), { color: "text-red-400", alert: true, empty: "Nobody is overdue." })}
           {section("Behind", "Not expected to make a closing gate", behind, { color: "text-red-400", alert: true, gate: true })}
           {questioned.length > 0 && (

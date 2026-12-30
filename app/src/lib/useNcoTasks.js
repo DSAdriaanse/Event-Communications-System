@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
 import { now, startClock } from "@/lib/clock";
 import { nextSlot, slotDone, taskState } from "@/lib/ncoTasks";
+import { useOutbox } from "@/lib/outbox";
+import { enterOther } from "@/lib/sightings";
+
+const mine = new Map();        // task id -> { slot, until }: just marked done here, until the server's copy has it
 
 /** { tasks: null or [{ ...task, state }], most urgent first, assignments, t }, kept up to date with the server and the clock. */
 export function useNcoTasks(event) {
@@ -24,20 +28,21 @@ export function useNcoTasks(event) {
     const offs = [db.ncoTasks.subscribe(refresh), db.assignments.subscribe(refresh), db.operators.subscribe(refresh)];
     return () => { gone = true; clearTimeout(timer); offs.forEach((f) => f()); };
   }, [id]);
-  const tasks = data && data.tasks.map((x) => ({ ...x, state: taskState(x, event, t) })).sort((a, b) => a.state.due - b.state.due || a.label.localeCompare(b.label));
+  const { entries } = useOutbox();
+  const slotOf = (x) => [x.done_slot, mine.get(x.id)?.until > Date.now() ? mine.get(x.id).slot : "", ...entries.filter((e) => e.kind === "task" && e.data.taskId === x.id && !e.refused).map((e) => e.data.slot)].filter(Boolean).sort().pop() || "";
+  const tasks = data && data.tasks.map((x) => { const y = { ...x, done_slot: slotOf(x) }; return { ...y, state: taskState(y, event, t) }; }).sort((a, b) => a.state.due - b.state.due || a.label.localeCompare(b.label));
   return { tasks, assignments: data?.assignments || [], operators: data?.operators || [], t };
 }
 
 export const myCallsign = () => localStorage.getItem("ecs_nco_callsign") || localStorage.getItem("ecs_callsign") || "";
 
-/** Mark a task done and log it. Resolves to false when somebody else already did. */
+/** Mark a task done and log it, now or when there is a connection again. Resolves to false when somebody else already did. */
 export async function markDone(task, event, note = "") {
-  const t = now().getTime(), by = myCallsign().toUpperCase();
-  const latest = await db.ncoTasks.get(task.id);
-  if ((latest.done_slot || "") > (task.done_slot || "")) return false;
-  await db.ncoTasks.update(task.id, { done_slot: new Date(slotDone(latest, event, t)).toISOString(), done_at: new Date(t).toISOString(), done_by: by });
-  await db.eventLogs.create({ event_id: event.id, type: "task_completion", task_id: task.id, task_label: task.label, content: note.trim() || task.label, priority: "Routine", ...(by ? { from_callsign: by } : {}) });
-  return true;
+  const slot = new Date(slotDone(task, event, now().getTime())).toISOString();
+  mine.set(task.id, { slot, until: Date.now() + 6000 });
+  const r = await enterOther("task", event.id, { taskId: task.id, label: task.label, slot, note: note.trim() }, myCallsign().toUpperCase());
+  if (r.refused) { mine.delete(task.id); throw new Error(r.refused); }
+  return !r.result?.already;
 }
 
 /** Not done after all: the last slot is open again. */
@@ -46,5 +51,6 @@ export const undoDone = (task, event) => {
   // the slot before it: the one from which the next is this one
   let before = slot - 1440 * 60000 - 60000;
   for (let n = nextSlot(task, tz, before); n < slot; n = nextSlot(task, tz, n)) before = n;
+  mine.delete(task.id);
   return db.ncoTasks.update(task.id, { done_slot: new Date(before).toISOString(), done_at: "", done_by: "" });
 };

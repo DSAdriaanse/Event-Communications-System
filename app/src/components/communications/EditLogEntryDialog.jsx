@@ -32,13 +32,11 @@ export default function EditLogEntryDialog({ entry, stations, operators, onClose
   const sortedOperators = [...operators].sort((a, b) => (a.callsign || "").localeCompare(b.callsign || ""));
 
   const handleSave = async () => {
-    await onSave(entry.id, form);
-    onClose();
+    try { await onSave(entry.id, form); onClose(); } catch { /* says so on the page, and the text stays */ }
   };
 
   const handleDelete = async () => {
-    await onDelete(entry.id);
-    onClose();
+    try { await onDelete(entry.id); onClose(); } catch { /* says so on the page */ }
   };
 
   return (

@@ -1,11 +1,15 @@
+import { useAuth } from "@/components/PinGate";
+import Outbox from "@/components/bibtracker/Outbox";
+import { enterOther } from "@/lib/sightings";
+import { myCallsign } from "@/lib/useNcoTasks";
 import { useList } from "@/lib/site";
 import ListSelect from "@/components/ListSelect";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
-import { db } from "@/api/ecs";
+import { db, reconcileRequest } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { Plus, Loader2, X, ListChecks } from "lucide-react";
-import { formatEventDateTime } from "@/lib/eventTime";
+import { formatEventDateTime, formatEventTime } from "@/lib/eventTime";
 
 // small dark check mark drawn inside the selected checkbox
 const CHECK_SVG = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23030712' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5'/%3E%3C/svg%3E")`;
@@ -59,7 +63,7 @@ const EMPTY = {
   notes: "",
 };
 
-function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz, bulk, selected, onToggle }) {
+function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz, bulk, selected, onToggle, onAck, onSame, twin }) {
   return (
     <div data-request={req.id} data-selected={bulk ? (selected ? "1" : "0") : undefined}
       onClick={bulk ? () => onToggle(req.id) : undefined}
@@ -74,22 +78,30 @@ function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz, b
         <span className={`mt-0.5 px-2 py-0.5 rounded border text-xs font-bold ${TYPE_COLORS[req.type] || TYPE_COLORS.Other}`}>{req.type}</span>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-white font-semibold text-sm">{req.item}</span>
-            {req.quantity && <span className="text-gray-400 text-xs">{req.quantity} {req.unit}</span>}
+            {!req.acknowledged && <span data-new title="New: nobody has acknowledged it yet" className="new-dot w-2.5 h-2.5 rounded-full bg-red-500 flex-shrink-0" />}<span className="text-white font-semibold text-sm">{req.item}</span>
+            {req.quantity > 0 && <span className="text-gray-400 text-xs">{req.quantity} {req.unit}</span>}
             <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${PRIORITY_COLORS[req.priority]}`}>{req.priority}</span>
           </div>
           <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1 text-xs text-gray-500">
             {showStation && req.station_name && <span>📍 {req.station_name}</span>}
             {req.requested_by && <span>👤 {req.requested_by}</span>}
             {req.fulfilled_by && <span>✔ Fulfilled by: {req.fulfilled_by}</span>}
-            <span>{formatEventDateTime(req.created_date, tz)}</span>
+            <span>{formatEventDateTime(req.made_at || req.created_date, tz)}{req.made_at && Date.parse(req.created_date) - Date.parse(req.made_at) > 120000 ? <span className="text-amber-400"> received {formatEventTime(req.created_date, tz, false)}</span> : null}</span>
+            {req.form_code && <span>Form {req.form_code}</span>}{req.relay_code && <span>Sheet {req.relay_code}</span>}
+            {req.acknowledged_by && <span>ACK {req.acknowledged_by}</span>}
           </div>
-          {req.notes && <p className="text-xs text-gray-500 mt-1 italic">{req.notes}</p>}
+          {req.notes && <p className="text-xs text-gray-500 mt-1 italic whitespace-pre-line">{req.notes}</p>}
+          {twin && !bulk && (
+            <div data-double className="mt-2 rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-xs text-amber-400">
+              May be the same as: <b>{twin.type}, {twin.item}</b>, {formatEventTime(twin.made_at || twin.created_date, tz, false)}, {twin.status}
+              <span className="flex gap-2 mt-2"><button onClick={() => onSame(req, true)} className="px-3 py-1.5 rounded-lg font-semibold bg-amber-400 text-gray-950">Same request</button><button onClick={() => onSame(req, false)} className="px-3 py-1.5 rounded-lg font-semibold bg-gray-800 text-gray-200">Keep both</button></span>
+            </div>)}
         </div>
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
         <span className={`text-xs font-semibold ${STATUS_COLORS[req.status]}`}>{STATUS_ICONS[req.status]} {req.status}</span>
         {!bulk && <>
+        {!req.acknowledged && <button onClick={() => onAck([req])} className="text-xs font-semibold text-red-400 hover:text-white border border-red-500/50 hover:bg-red-500/20 px-2 py-1 rounded">ACK</button>}
         <select value={req.status} onChange={e => updateStatus(req, e.target.value)}
           className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-xs text-gray-300 focus:outline-none focus:border-cyan-500/50">
           {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
@@ -112,6 +124,8 @@ export default function ResourceRequests() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [error, setError] = useState("");
+  const { isAdmin } = useAuth();
   const [form, setForm] = useState(EMPTY);
   const [filterStatus, setFilterStatus] = useState("All");
   const [filterType, setFilterType] = useState("All");
@@ -129,11 +143,13 @@ export default function ResourceRequests() {
   const load = async (silent = false) => {
     if (!activeEventId) { setLoading(false); return; }
     if (!silent) setLoading(true);
-    const [reqs, sts, ops] = await Promise.all([
+    let got;
+    try { got = await Promise.all([
       db.resourceRequests.filter({ event_id: activeEventId }, "-created_date"),
       db.aideStations.filter({ event_id: activeEventId }),
       db.operators.filter({ event_id: activeEventId }),
-    ]);
+    ]); } catch { setLoading(false); return; }       // no connection: keep what is there
+    const [reqs, sts, ops] = got;
     setRequests(reqs);
     setStations(sts);
     setOperators(ops);
@@ -164,7 +180,7 @@ export default function ResourceRequests() {
     if (!location.state?.draft) return;
     setEditing(null);
     setForm({ ...EMPTY, type: types[0] || "", ...location.state.draft });
-    setShowForm(true);
+    setError(""); setShowForm(true);
     navigate(".", { replace: true, state: null });
   }, [location.state]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -176,13 +192,13 @@ export default function ResourceRequests() {
       station_name: localStorage.getItem("ecs_station_name") || "",
       requested_by: localStorage.getItem("ecs_callsign") || "",
     });
-    setShowForm(true);
+    setError(""); setShowForm(true);
   };
 
   const openEdit = (r) => {
     setEditing(r);
     setForm({ ...r });
-    setShowForm(true);
+    setError(""); setShowForm(true);
   };
 
   const logEvent = (content, priority = "Routine") => {
@@ -192,28 +208,40 @@ export default function ResourceRequests() {
       content,
       priority,
       message_type: "Resource Request",
-    });
+    }).catch(() => {});
   };
 
   const save = async () => {
     const payload = { ...form, event_id: activeEventId, quantity: form.quantity !== "" ? Number(form.quantity) : undefined };
+    setError("");
+    if (!payload.item.trim()) { setError("Say what is needed."); return; }
     if (editing) {
-      await db.resourceRequests.update(editing.id, payload);
+      try { await db.resourceRequests.update(editing.id, payload); } catch (e) { setError(`Not saved. ${e?.response?.message || e.message}`); return; }
       const parts = [`[Resource Request] UPDATED: ${payload.type} — ${payload.item}`];
       if (payload.station_name) parts.push(`Station: ${payload.station_name}`);
       if (payload.requested_by) parts.push(`Requested by: ${payload.requested_by}`);
       if (payload.status) parts.push(`Status: ${payload.status}`);
       logEvent(parts.join(" | "), payload.priority === "Emergency" ? "Emergency" : payload.priority === "Urgent" ? "Priority" : "Routine");
     } else {
-      await db.resourceRequests.create(payload);      // the server logs it
+      const r = await enterOther("request", activeEventId, payload, payload.requested_by);      // the server logs it
+      if (r.refused) { setError(`Not saved. ${r.refused}`); return; }
     }
     setShowForm(false);
     load();
   };
 
+  // a request is new until somebody acknowledges it or changes its status
+  const ack = async (list) => {
+    const by = myCallsign().toUpperCase() || (isAdmin ? "ADMIN" : "NCO");
+    const done = await Promise.allSettled(list.map(r => db.resourceRequests.update(r.id, { acknowledged: true, acknowledged_by: by })));
+    const ids = list.filter((_, i) => done[i].status === "fulfilled").map(r => r.id);
+    setRequests(prev => prev.map(r => ids.includes(r.id) ? { ...r, acknowledged: true, acknowledged_by: by } : r));
+  };
+  const settle = async (req, same) => { try { await reconcileRequest(req.id, same); load(true); } catch (e) { alert(e.message); } };
+
   const updateStatus = async (req, status) => {
-    await db.resourceRequests.update(req.id, { status });
-    setRequests(prev => prev.map(r => r.id === req.id ? { ...r, status } : r));
+    try { await db.resourceRequests.update(req.id, { status }); } catch { return; }      // says so on the page
+    setRequests(prev => prev.map(r => r.id === req.id ? { ...r, status, acknowledged: true } : r));
     logEvent(`[Resource Request] STATUS: ${req.type} — ${req.item} → ${status}${req.station_name ? ` | Station: ${req.station_name}` : ""}`);
   };
 
@@ -221,7 +249,7 @@ export default function ResourceRequests() {
     const req = requests.find(r => r.id === id);
     const what = req ? `${req.type}: ${req.item}${req.station_name ? ` (${req.station_name})` : ""}` : "this request";
     if (!confirm(`Delete resource request "${what}"?\nThis cannot be undone.`)) return;
-    await db.resourceRequests.delete(id);
+    try { await db.resourceRequests.delete(id); } catch { return; }
     setRequests(prev => prev.filter(r => r.id !== id));
   };
 
@@ -278,6 +306,7 @@ export default function ResourceRequests() {
     setBulkBusy(false);
   };
 
+  const fresh = requests.filter(r => !r.acknowledged);
   const openCount = requests.filter(r => !["Fulfilled", "Cancelled"].includes(r.status)).length;
   const emergencyCount = requests.filter(r => r.priority === "Emergency" && !["Fulfilled", "Cancelled"].includes(r.status)).length;
 
@@ -309,6 +338,11 @@ export default function ResourceRequests() {
             </button>
           </div>
         </div>
+
+        <Outbox event={activeEvent} stations={stations} sheet={!!localStorage.getItem("ecs_station_name")} />
+        {fresh.length > 0 && !bulk && (
+          <div data-new-requests className="flex flex-wrap items-center gap-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm text-red-400"><span className="new-dot w-2.5 h-2.5 rounded-full bg-red-500" /><b className="flex-1">{fresh.length} new {fresh.length === 1 ? "request" : "requests"}</b>
+            {fresh.length > 1 && <button onClick={() => { if (confirm(`Acknowledge all ${fresh.length} new requests?`)) ack(fresh); }} className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-red-500/50 hover:bg-red-500/20">ACK all</button>}</div>)}
 
         {/* Bulk edit bar */}
         {bulk && (
@@ -423,14 +457,14 @@ export default function ResourceRequests() {
                   <span className="text-xs text-gray-600">{reqs.length} request{reqs.length !== 1 ? "s" : ""}</span>
                 </div>
                 <div className="space-y-2">
-                  {reqs.map(req => <RequestRow key={req.id} req={req} openEdit={openEdit} deleteReq={deleteReq} updateStatus={updateStatus} showStation={false} tz={tz} bulk={bulk} selected={picked.has(req.id)} onToggle={toggle} />)}
+                  {reqs.map(req => <RequestRow key={req.id} req={req} openEdit={openEdit} deleteReq={deleteReq} updateStatus={updateStatus} showStation={false} tz={tz} bulk={bulk} selected={picked.has(req.id)} onToggle={toggle} onAck={ack} onSame={settle} twin={req.duplicate_of ? requests.find(r => r.id === req.duplicate_of) : null} />)}
                 </div>
               </div>
             ))}
           </div>
         ) : (
           <div className="space-y-2">
-            {filtered.map(req => <RequestRow key={req.id} req={req} openEdit={openEdit} deleteReq={deleteReq} updateStatus={updateStatus} showStation={true} tz={tz} bulk={bulk} selected={picked.has(req.id)} onToggle={toggle} />)}
+            {filtered.map(req => <RequestRow key={req.id} req={req} openEdit={openEdit} deleteReq={deleteReq} updateStatus={updateStatus} showStation={true} tz={tz} bulk={bulk} selected={picked.has(req.id)} onToggle={toggle} onAck={ack} onSame={settle} twin={req.duplicate_of ? requests.find(r => r.id === req.duplicate_of) : null} />)}
           </div>
         )}
       </div>
@@ -512,6 +546,7 @@ export default function ResourceRequests() {
               </div>
             </div>
 
+            {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
             <div className="flex gap-3 justify-end pt-2">
               <button onClick={() => setShowForm(false)} className="px-4 py-2 text-sm text-gray-400 hover:text-white bg-gray-800 rounded-lg transition-all">Cancel</button>
               <button onClick={save} className="px-4 py-2 text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-gray-950 rounded-lg transition-all">

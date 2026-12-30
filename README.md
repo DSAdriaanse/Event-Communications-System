@@ -102,7 +102,7 @@ entry never moves anybody back, and correcting or deleting one puts the runner r
 - A bib exists once per event. Bibs that were already double can be merged on the Bib Tracker.
 - The clock shown on every page runs on the server's time, in the event's time zone, and entries are stamped with it, so a phone with a wrong clock
   does no harm. Keep the server's own clock right (NTP).
-- An entry that fails to save says so and can be sent again without being recorded twice. There is no offline storage yet.
+- An entry that fails to save says so and can be sent again without being recorded twice.
 
 ### Race Timing
 Shows which bibs to check on. For everybody in a race with a start time, a course and an **expected pace**, ECS works out when they are due at the next
@@ -134,11 +134,31 @@ It only knows what has been logged. It is a reminder to check on people, not pro
 in bib order. Under the title it lists the settings of each race that the
 numbers rest on. It follows new entries by itself, and **Print** makes a landscape copy with the time it was made.
 
+### Acknowledging
+
+New messages and new resource requests have a red dot, also in the sidebar, until somebody presses **ACK** (changing the status of a request counts too).
+Messages sent by net control are acknowledged at once: from the event's net control callsign, an operator with the role Net Control Operator, or a position of
+the type Net Control. The event's settings can ask for an ACK on those as well.
+
 ### Bulk Entry
-For net control, when a station without a connection reads its list over the radio. One sheet per station: requests, bibs and messages, each with the time it
-happened. Enter goes to the next row and Ctrl+Enter saves everything. A time later than now is taken as yesterday's. Rows that look like something that is
-already there (the same bib and entry within 10 minutes, or the same request code or type) are pointed out and left out, unless you tick **Save it anyway**.
-Rows that could not be saved stay on the sheet, and saving again does not make anything twice.
+
+For a station without a connection that reads its list over the radio. One paper form, or one sheet on a phone, is typed in and saved as a
+whole or not at all. Then the page is blank for the next one and shows a **confirmation code** to read back. The station writes that on its
+form or enters it on the phone. Requests, bibs and messages keep the code, and the page lists the forms received, so paperwork can be matched later.
+
+- A phone's sheet has a **sheet code** ("CB-A7": the 7th sheet of phone A at Casa Blanca), unique in the event. With the station chosen, "A7" is enough.
+- A bib that is here already is left out unless asked. A request that looks like another one is saved and marked, never dropped.
+
+### Working without a connection
+
+- Stored on the device with the time it happened, and sent when the connection is back while a page of ECS is open: bibs, bib checks, resource
+  requests, log messages, NCO notes and finished NCO tasks. Everything that others also change (status, assignments, edits, deletes, texts) is refused with a notice.
+- At a station, **Show radio operator** opens the sheet to read out. The last warning opens it by itself. By default a phone says to keep a paper log
+  and tell the radio operator after 15 minutes (or 20 entries), and to have the list read out after 60. Both can be set per event.
+- An emergency says NOT SENT, use the radio, until it is sent or read out. A request older than 30 minutes asks "Still needed?" before it is sent; without an answer it goes after 10 minutes, with a remark.
+- When the phone is back, its copies are matched with the form: a request on the same sheet, of the same type, with the same time or words is joined
+  with it, and a bib gets the phone's time. What only looks the same is marked on Resource Requests: **Same request** or **Keep both**.
+- The log counts what a station is catching up on, and Race Timing says when nothing has come in from a station where bibs are overdue.
 
 ### Paper Forms
 Blank forms to print before the event: the **Station Relay Form** (same parts and order as Bulk Entry), a **Bib Log**, **Resource Requests** and a **Radio Log**.

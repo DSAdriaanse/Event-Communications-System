@@ -4,7 +4,7 @@
 const LISTS = {
   role: { title: "Roles", about: "Who somebody is: on the operator, and per shift on an assignment. Net Control Operator gets the NCO alerts.", at: [["operators", "role"], ["assignments", "role"]], fixed: ["Net Control Operator"],
     items: ["Station Operator", "Net Control Operator", "Aide Station Captain", "Aide Station Volunteer", "Logistics", "Liaison", "Floater", "Backup"] },
-  station_type: { title: "Position types", about: "Drafting a course from a map file uses the fixed ones.", at: [["aide_stations", "type"]], fixed: ["Aide Station", "Start Line", "Finish Line"],
+  station_type: { title: "Position types", about: "Drafting a course from a map file uses the fixed ones. Messages from a Net Control position are acknowledged at once.", at: [["aide_stations", "type"]], fixed: ["Aide Station", "Net Control", "Start Line", "Finish Line"],
     items: ["Aide Station", "Net Control", "Command Post", "Staging", "Water Point", "Start Line", "Finish Line", "Other"] },
   station_status: { title: "Position status", about: "New ones from a map file are Standby. Closed ones cannot be picked for entries.", at: [["aide_stations", "status"]], fixed: ["Standby", "Closed"],
     items: ["Standby", "Active", "Closed", "Requested"] },
@@ -45,7 +45,7 @@ function save(e) {
   if (low.some((x, i) => low.indexOf(x) !== i)) throw new BadRequestError("A name is in the list twice.");
   $app.runInTransaction((tx) => {
     const before = names(tx, key), now = items.map((x) => x.name);
-    list.fixed.forEach((f) => { if (now.indexOf(f) < 0) throw new BadRequestError(`"${f}" is used by ECS itself and has to stay.`); });
+    list.fixed.forEach((f) => { if (before.indexOf(f) >= 0 && now.indexOf(f) < 0) throw new BadRequestError(`"${f}" is used by ECS itself and has to stay.`); });
     const renamed = items.filter((x) => x.was && x.was !== x.name && before.indexOf(x.was) >= 0 && list.fixed.indexOf(x.was) < 0);
     list.at.forEach(([collection, field]) => {
       const accept = (values) => { const c = tx.findCollectionByNameOrId(collection); c.fields.getByName(field).values = values.filter((v, i) => v && values.indexOf(v) === i); tx.save(c); };

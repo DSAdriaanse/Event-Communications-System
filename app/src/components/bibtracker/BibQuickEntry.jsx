@@ -113,7 +113,7 @@ export default function BibQuickEntry({ event, stations, participants, onSaved }
       </div>
 
       {inOut && !station && <p className="text-xs text-amber-400">Choose a station to log in and out times.</p>}
-      <Outbox tz={tz} />
+      <Outbox tz={tz} event={event} stations={stations} sheet={!!localStorage.getItem("ecs_station_name")} />
       <SightingResult entry={entry} tz={tz} onUndone={onSaved} />
     </div>
   );

@@ -6,6 +6,8 @@ import { startOutbox } from '@/lib/outbox'
 import { startSite } from '@/lib/site'
 
 startSite()
+// No connection: the red bar says so, a change that was refused has its own notice, and pages load again when it is back.
+window.addEventListener('unhandledrejection', (e) => { if (e.reason?.status === 0) e.preventDefault(); })
 startOutbox()   // entries left on this device go out whatever page is opened
 
 ReactDOM.createRoot(document.getElementById('root')).render(

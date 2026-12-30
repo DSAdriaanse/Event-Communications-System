@@ -37,7 +37,7 @@ const saveNavGroups = (groups, system) => localStorage.setItem(NAV_ORDER_KEY, JS
 // Pages that are accessible without an active event
 const ALWAYS_UNLOCKED = ["Events", "Landing", "APIInterface", "Configuration"];
 
-function NavItems({ activeEventId, currentPageName, onNavigate, unackedMsgs, editMode, navGroups, offPages, onDragEnd }) {
+function NavItems({ activeEventId, currentPageName, onNavigate, dots, editMode, navGroups, offPages, onDragEnd }) {
   if (editMode) {
     return (
       <DragDropContext onDragEnd={onDragEnd}>
@@ -108,11 +108,8 @@ function NavItems({ activeEventId, currentPageName, onNavigate, unackedMsgs, edi
                 <Icon className="w-4 h-4 flex-shrink-0" />
                 {label}
                 {offPages?.has(page) && <span className="ml-auto text-[9px] uppercase tracking-wider text-amber-400/80 border border-amber-500/30 rounded px-1">off</span>}
-                {page === "Communications" && unackedMsgs > 0 && (
-                  <style>{`@keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.3; } }`}</style>
-                )}
-                {page === "Communications" && unackedMsgs > 0 && (
-                  <span className="absolute right-2 w-2 h-2 rounded-full bg-red-500" style={{ animation: "blink 1s infinite" }} />
+                {dots[page] > 0 && (
+                  <span className="absolute right-2 w-2 h-2 rounded-full bg-red-500 new-dot" />
                 )}
               </Link>
             );
@@ -149,7 +146,7 @@ function LayoutInner({ children, currentPageName }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [unackedMsgs, setUnackedMsgs] = useState(0);
+  const [dots, setDots] = useState({});        // page -> how many messages or requests nobody has acknowledged yet
   const { branding, sidebar } = useSite();
   const [sections, setSections] = useState(() => loadNavGroups(sidebar));
   useEffect(() => setSections(loadNavGroups(sidebar)), [sidebar]);
@@ -196,23 +193,25 @@ function LayoutInner({ children, currentPageName }) {
   useEffect(() => {
     const loadUnackedCount = async () => {
       if (!activeEventId) {
-        setUnackedMsgs(0);
+        setDots({});
         return;
       }
-      let unacked;
-      try { unacked = await db.eventLogs.count({ event_id: activeEventId, type: "communication", acknowledged: false }); } catch { return; }   // offline: keep the last count
-      setUnackedMsgs(unacked);
+      try {
+        const [Communications, ResourceRequests] = await Promise.all([db.eventLogs.count({ event_id: activeEventId, type: "communication", acknowledged: false }), db.resourceRequests.count({ event_id: activeEventId, acknowledged: false })]);
+        setDots({ Communications, ResourceRequests });
+      } catch { /* offline: keep the last count */ }
     };
     loadUnackedCount();
     // Refresh every 10 seconds
     const interval = setInterval(loadUnackedCount, 10000);
     // Subscribe to real-time updates
     let t = null;
-    const unsubscribe = db.eventLogs.subscribe(() => { clearTimeout(t); t = setTimeout(loadUnackedCount, 300); });
+    const refresh = () => { clearTimeout(t); t = setTimeout(loadUnackedCount, 300); };
+    const offs = [db.eventLogs.subscribe(refresh), db.resourceRequests.subscribe(refresh)];
     return () => {
       clearInterval(interval);
       clearTimeout(t);
-      unsubscribe();
+      offs.forEach((f) => f());
     };
   }, [activeEventId]);
 
@@ -279,14 +278,14 @@ function LayoutInner({ children, currentPageName }) {
                 <Link key={page} to={createPageUrl(page)} title={label}
                   className={`flex items-center justify-center px-1 py-2.5 rounded-lg transition-all relative ${active ? "bg-cyan-500/15 text-cyan-400 border border-cyan-500/20" : "text-gray-400 hover:text-gray-200 hover:bg-gray-800"}`}>
                   <Icon className="w-4 h-4 flex-shrink-0" />
-                  {page === "Communications" && unackedMsgs > 0 && (
-                    <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500" />
+                  {dots[page] > 0 && (
+                    <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500 new-dot" />
                   )}
                 </Link>
               );
             })
           ) : (
-            <NavItems activeEventId={activeEventId} currentPageName={currentPageName} unackedMsgs={unackedMsgs} editMode={editMode} navGroups={editMode ? navGroups : visibleGroups} offPages={isAdmin ? off : null} onDragEnd={handleDragEnd} />
+            <NavItems activeEventId={activeEventId} currentPageName={currentPageName} dots={dots} editMode={editMode} navGroups={editMode ? navGroups : visibleGroups} offPages={isAdmin ? off : null} onDragEnd={handleDragEnd} />
           )}
         </nav>
 
@@ -367,7 +366,7 @@ function LayoutInner({ children, currentPageName }) {
               )}
             </div>
             <div className="px-3 py-2 space-y-0.5">
-              <NavItems activeEventId={activeEventId} currentPageName={currentPageName} onNavigate={() => setMobileOpen(false)} unackedMsgs={unackedMsgs} editMode={false} navGroups={visibleGroups} offPages={isAdmin ? off : null} onDragEnd={handleDragEnd} />
+              <NavItems activeEventId={activeEventId} currentPageName={currentPageName} onNavigate={() => setMobileOpen(false)} dots={dots} editMode={false} navGroups={visibleGroups} offPages={isAdmin ? off : null} onDragEnd={handleDragEnd} />
             </div>
             <div style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }} className="px-3 pt-3 mt-2 border-t border-gray-800">
               <button onClick={() => setTheme(t => t === "dark" ? "hc" : "dark")} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-400 hover:bg-gray-800">

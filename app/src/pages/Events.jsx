@@ -84,6 +84,9 @@ export default function Events() {
       timezone: ev.timezone || "America/Phoenix",
       pin: String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000),   // never an open copy
       tracking: ev.tracking,
+      nco_needs_ack: ev.nco_needs_ack,
+      offline_paper_min: ev.offline_paper_min,
+      offline_radio_min: ev.offline_radio_min,
       notes: ev.notes,
       discussion: ev.discussion,
       conops_comms: ev.conops_comms,
@@ -232,6 +235,19 @@ export default function Events() {
                     className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50">
                     <option value="Seen">Seen only: one tap when a bib passes a station</option>
                     <option value="InOut">In and out: a time for arriving and one for leaving</option>
+                  </select>
+                </div>
+                {[["offline_paper_min", "Offline: paper log after (min)", 15], ["offline_radio_min", "Offline: read out by radio after (min)", 60]].map(([key, label, usual]) => (
+                  <div key={key}><label className="text-xs text-gray-400 mb-1 block">{label}</label>
+                    <input type="number" min="1" max="1440" aria-label={label} placeholder={String(usual)} value={form[key] || ""} onChange={e => setForm(f => ({ ...f, [key]: Number(e.target.value) || 0 }))}
+                      className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50" /></div>
+                ))}
+                <div className="col-span-2">
+                  <label className="text-xs text-gray-400 mb-1 block">Messages sent by net control</label>
+                  <select aria-label="Messages sent by net control" value={form.nco_needs_ack ? "1" : ""} onChange={e => setForm(f => ({ ...f, nco_needs_ack: !!e.target.value }))}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50">
+                    <option value="">Need no ACK</option>
+                    <option value="1">Need an ACK, like all others</option>
                   </select>
                 </div>
                 <div className="col-span-2">

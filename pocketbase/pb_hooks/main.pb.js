@@ -169,6 +169,12 @@ onRecordUpdateRequest((e) => { require(`${__hooks}/lib/races.js`).checkParticipa
 // ------------------------------------------------------------- runner tracking (lib/tracking.js)
 // People enter sightings; the server works out visit, location and status from them.
 routerAdd("POST", "/api/ecs/sighting", (e) => require(`${__hooks}/lib/tracking.js`).sighting(e), REQUIRE_AUTH);
+// what may have waited on a device that was offline (lib/entries.js)
+routerAdd("POST", "/api/ecs/entry", (e) => require(`${__hooks}/lib/entries.js`).entry(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/reconcile", (e) => require(`${__hooks}/lib/entries.js`).reconcile(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/relay-form", (e) => require(`${__hooks}/lib/entries.js`).relayForm(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/relay-prefix", (e) => require(`${__hooks}/lib/entries.js`).relayPrefix(e), REQUIRE_AUTH);
+routerAdd("GET", "/api/ecs/station-reports", (e) => require(`${__hooks}/lib/entries.js`).stationReports(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/check", (e) => require(`${__hooks}/lib/tracking.js`).check(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/accept-sighting", (e) => require(`${__hooks}/lib/tracking.js`).acceptSighting(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/merge-bib", (e) => require(`${__hooks}/lib/tracking.js`).mergeBib(e), REQUIRE_AUTH);
@@ -204,6 +210,7 @@ onRecordUpdateExecute((e) => {
 
 // ------------------------------------------------------------- what was changed afterwards (lib/changes.js)
 const KEPT = ["event_logs", "participant_status_updates", "resource_requests"];
+onRecordUpdateRequest((e) => { require(`${__hooks}/lib/changes.js`).seen(e); e.next(); }, "resource_requests");
 onRecordUpdateRequest((e) => require(`${__hooks}/lib/changes.js`).keep(e, "update"), ...KEPT);
 onRecordDeleteRequest((e) => require(`${__hooks}/lib/changes.js`).keep(e, "delete"), ...KEPT);
 onRecordCreateRequest((e) => require(`${__hooks}/lib/changes.js`).logRequest(e), "resource_requests");

@@ -1,16 +1,21 @@
-// Bib entries wait here until the server has them. Every entry is written to the phone's storage the moment it is
-// tapped, with its time, and removed only when the server has confirmed it. Each has its own id, so one that was sent but
-// never answered can be sent again without being recorded twice.
+// What people enter waits here until the server has it: bibs, bib checks, resource requests, log messages, notes and finished NCO
+// tasks. Every entry is written to the device's storage the moment it is made, with its time, and removed only when the server
+// has confirmed it. Each has its own id, so one that was sent but never answered can be sent again without being recorded twice.
+// Only things that happened wait here. Changes to what others also change (a status, an assignment) need a connection.
 //
 // Needs the page to be open to send. Works the same with a good connection: the entry just does not wait long.
 import { useEffect, useState } from "react";
-import { recordSighting } from "@/api/ecs";
+import { recordCheck, recordEntry, recordSighting } from "@/api/ecs";
 import { pb } from "@/api/pb";
+import { deviceId, isEmergency, mustAsk } from "@/lib/relay";
 
 const KEY = "ecs_outbox";
 const RETRY_MS = 15000;
+const ASK_MS = 10 * 60 * 1000;       // a request that may not be needed anymore waits this long for an answer, then goes anyway
 
-// entries: { clientId, eventId, bib, type, stationId, stationName, comment, callsign, at, refused? }
+// entries: { clientId, eventId, at, callsign, queued, sheet?, relayed?, form?, askedAt?, confirmed?, refused? } and
+//   a bib:       { bib, type, stationId, stationName, comment }
+//   the others:  { kind: "check" | "request" | "log" | "task", data }
 const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 const watchers = new Set();
 const settled = new Map();        // clientId -> function told what became of the entry
@@ -21,6 +26,7 @@ function change(fn) {
   localStorage.setItem(KEY, JSON.stringify(fn(read())));      // throws when the storage is full or blocked: the caller must know
   tell();
 }
+const patch = (ids, v) => change((all) => all.map((e) => (ids.includes(e.clientId) ? { ...e, ...v } : e)));
 const tell = () => watchers.forEach((f) => f());
 
 const session = () => {
@@ -31,20 +37,37 @@ const session = () => {
 
 function again(ms = RETRY_MS) { clearTimeout(timer); timer = setTimeout(flush, ms); }
 
-/** Send what is waiting, oldest first. Stops at the first sign of no connection and tries again later. */
+function send(e, unconfirmed) {
+  if (!e.kind) { const { stationName, queued, relayed, ...entry } = e; return recordSighting({ ...entry, held: Math.max(0, Date.now() - (queued || Date.now())) }); }
+  if (e.kind === "check") return recordCheck({ ...e.data, eventId: e.eventId, clientId: e.clientId, callsign: e.callsign, made: e.at });
+  return recordEntry({ kind: e.kind, clientId: e.clientId, eventId: e.eventId, at: e.at, callsign: e.callsign, relayed: e.relayed, sheet: e.sheet, form: e.form, device: deviceId(), unconfirmed, data: e.data });
+}
+const reachable = async () => { try { return (await fetch("/api/ecs/health", { cache: "no-store", signal: AbortSignal.timeout(8000) })).ok; } catch { return false; } };
+
+/** Send what is waiting: emergencies first, then oldest first. Stops at the first sign of no connection and tries again later. */
 export async function flush() {
   clearTimeout(timer);
   if (sending) return;
-  const skip = new Set();         // entries of another event, for this round
+  const skip = new Set();         // entries of another event, or waiting for an answer, for this round
+  let asking = false;
   sending = true;
   try {
     for (;;) {
-      const next = read().find((e) => !e.refused && !skip.has(e.clientId));
+      const left = read().filter((e) => !e.refused && !skip.has(e.clientId));
+      const next = left.find(isEmergency) || left[0];
       if (!next) break;
       if (!session()) { problem = "signin"; break; }
-      const { stationName, ...entry } = next;
+      let unconfirmed = false;
+      if (mustAsk(next, Date.now())) {
+        if (!next.askedAt) {
+          if (!(await reachable())) { problem = "offline"; again(); break; }
+          patch([next.clientId], { askedAt: Date.now() });
+        }
+        if (Date.now() - (next.askedAt || Date.now()) < ASK_MS) { asking = true; problem = ""; skip.add(next.clientId); continue; }
+        unconfirmed = true;       // nobody looked at this device: net control has to know about it anyway
+      }
       try {
-        const result = await recordSighting(entry);
+        const result = await send(next, unconfirmed);
         problem = "";
         change((all) => all.filter((e) => e.clientId !== next.clientId));
         settled.get(next.clientId)?.({ result });
@@ -53,11 +76,12 @@ export async function flush() {
         if (err.status === 403) { problem = "event"; skip.add(next.clientId); continue; }        // signed in to another event
         if (!err.status || err.status === 429 || err.status >= 500) { problem = "offline"; again(); break; }
         // the server will never take this one: keep it, say why, and let a person decide
-        change((all) => all.map((e) => (e.clientId === next.clientId ? { ...e, refused: err.message } : e)));
+        patch([next.clientId], { refused: err.message });
         settled.get(next.clientId)?.({ refused: err.message });
       } finally { settled.delete(next.clientId); }
     }
   } finally { sending = false; tell(); }
+  if (asking && problem !== "offline") again(30000);
 }
 
 export function startOutbox() {
@@ -72,10 +96,10 @@ export function startOutbox() {
 
 /**
  * Save an entry and try to send it. Resolves with { result } or { refused } when the server answers within waitMs, else with
- * { waiting: true }: it is on the phone and goes out later. Throws only when the phone cannot store it.
+ * { waiting: true }: it is on the device and goes out later. Throws only when the device cannot store it.
  */
 export function enter(entry, waitMs = 4000) {
-  change((all) => [...all, entry]);
+  change((all) => [...all, { ...entry, queued: Date.now() }]);
   return new Promise((resolve) => {
     const t = setTimeout(() => resolve({ waiting: true }), waitMs);
     settled.set(entry.clientId, (r) => { clearTimeout(t); resolve(r); });
@@ -87,8 +111,15 @@ export function enter(entry, waitMs = 4000) {
 
 export const discard = (clientId) => change((all) => all.filter((e) => e.clientId !== clientId));
 export const isWaiting = (clientId) => read().some((e) => e.clientId === clientId);
+/** These are on the sheet with this code. */
+export const putOnSheet = (ids, sheet) => patch(ids, { sheet });
+/** Net control has them by radio; form: the confirmation code. They are still sent, so that net control gets the original. */
+export const markRelayed = (ids, form = "") => patch(ids, { relayed: new Date().toISOString(), form });
+/** "Still needed": send it now. */
+export const confirmNeeded = (clientId) => { patch([clientId], { confirmed: true }); flush(); };
+export const tryAgain = (clientId) => { patch([clientId], { refused: undefined }); flush(); };
 
-/** { entries, problem }: what is still on this phone, and why. */
+/** { entries, problem }: what is still on this device, and why. */
 export function useOutbox() {
   const [v, setV] = useState(() => ({ entries: read(), problem }));
   useEffect(() => {
