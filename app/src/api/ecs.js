@@ -88,14 +88,38 @@ function entity(name) {
      * type is create | update | delete, or "resync" (no id, no data) when changes may have been missed: fetch again.
      */
     subscribe(callback) {
-      let off = null;
-      let dead = false;
-      c().subscribe('*', (e) => {
-        try { callback({ type: e.action, id: e.record?.id, data: norm(e.record) }); } catch (err) { console.error(err); }
-      }).then((fn) => { off = () => fn().catch(() => {}); if (dead) off(); }).catch((err) => console.warn('realtime subscribe failed', err));
+      const offFeed = listen(col, (e) => callback({ type: e.action, id: e.record?.id, data: norm(e.record) }));
       const offResync = onResync(() => callback({ type: 'resync', id: null, data: null }));
-      return () => { dead = true; offResync(); if (off) off(); };
+      return () => { offFeed(); offResync(); };
     },
+  };
+}
+
+// One live feed per collection, shared by everything that listens to it. The SDK (0.29) can lose a listener that is added in the
+// same moment as the last one for that collection is removed, which is what happens when one page makes way for another.
+// So the feed is only given up after nobody has listened for a while.
+const feeds = {};
+const KEEP_MS = 10000;
+
+function listen(col, fn) {
+  const feed = (feeds[col] ||= { listeners: new Set(), open: false, timer: null });
+  clearTimeout(feed.timer);
+  const own = (e) => fn(e);                          // the same function may listen twice
+  feed.listeners.add(own);
+  if (!feed.open) {
+    feed.open = true;
+    pb.collection(col).subscribe('*', (e) => {
+      [...feed.listeners].forEach((f) => { try { f(e); } catch (err) { console.error(err); } });
+    }).catch((err) => console.warn('realtime subscribe failed', err));      // stays registered: api/live.js connects again
+  }
+  return () => {
+    feed.listeners.delete(own);
+    clearTimeout(feed.timer);
+    feed.timer = setTimeout(() => {
+      if (feed.listeners.size) return;
+      feed.open = false;
+      pb.collection(col).unsubscribe('*').catch(() => {});
+    }, KEEP_MS);
   };
 }
 
