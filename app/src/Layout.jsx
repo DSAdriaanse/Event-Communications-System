@@ -23,7 +23,6 @@ const DEFAULT_NAV_GROUPS = [
     items: [
       { label: "Dashboard", page: "Dashboard", icon: Shield },
       { label: "Communications Log", page: "Communications", icon: MessageSquare },
-      { label: "Bulk Entry", page: "BulkEntry", icon: Rows3 },
       { label: "Event Map", page: "IncidentMap", icon: MapPin },
       { label: "Positions", page: "AideStations", icon: Radio },
       { label: "Frequencies", page: "Frequencies", icon: Zap },
@@ -38,6 +37,12 @@ const DEFAULT_NAV_GROUPS = [
       { label: "Briefing", page: "Discussion", icon: MessageSquare },
       { label: "ConOps", page: "ConOps", icon: BookOpen },
       { label: "Documents", page: "Documents", icon: FolderOpen },
+    ],
+  },
+  {
+    label: "Station Relay",
+    items: [
+      { label: "Bulk Entry", page: "BulkEntry", icon: Rows3 },
       { label: "Paper Forms", page: "PaperForms", icon: Printer },
     ],
   },
@@ -78,16 +83,14 @@ function loadNavGroups() {
       ...g,
       items: g.items.filter(i => PAGE_LABELS[i.page]).map(i => ({ ...i, label: PAGE_LABELS[i.page] || i.label, icon: PAGE_ICONS[i.page] || Shield })),
     }));
-    // Merge in any new items from DEFAULT_NAV_GROUPS that aren't in saved order
+    // Sections and items that are new since the layout was saved: a section by its name, at its own place
     const savedPages = new Set(restored.flatMap(g => g.items.map(i => i.page)));
     DEFAULT_NAV_GROUPS.forEach((defGroup, gi) => {
-      defGroup.items.forEach(item => {
-        if (!savedPages.has(item.page)) {
-          // Add to the matching group index if it exists, otherwise last group
-          const target = restored[gi] || restored[restored.length - 1];
-          target.items.push(item);
-        }
-      });
+      const added = defGroup.items.filter(item => !savedPages.has(item.page));
+      if (!added.length) return;
+      const target = restored.find(g => g.label === defGroup.label);
+      if (target) target.items.push(...added);
+      else restored.splice(gi, 0, { label: defGroup.label, items: added });
     });
     return restored;
   } catch { return DEFAULT_NAV_GROUPS; }
