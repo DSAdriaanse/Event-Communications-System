@@ -1,3 +1,4 @@
+import { useList } from "@/lib/site";
 import ListSelect from "@/components/ListSelect";
 import { suite } from "@/lib/site";
 import { useEffect, useState } from "react";
@@ -17,7 +18,7 @@ const USE_COLORS = {
   "Other": "text-gray-400",
 };
 
-const empty = { name: "", frequency_mhz: "", tone: "", mode: "FM", use: "Primary Net", repeater_offset: "", remarks: "", notes: "" };
+const empty = { name: "", frequency_mhz: "", tone: "", mode: "", use: "Primary Net", repeater_offset: "", remarks: "", notes: "" };
 
 function exportICS205A(freqs, event) {
   const date = event?.date || new Date().toISOString().split("T")[0];
@@ -67,6 +68,7 @@ function exportICS205A(freqs, event) {
 }
 
 export default function Frequencies() {
+  const modes = useList("frequency_mode");
   const [freqs, setFreqs] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -94,7 +96,7 @@ export default function Frequencies() {
     await Promise.all(reordered.map((f, i) => db.frequencies.update(f.id, { sort_order: i })));
   };
 
-  const openNew = () => { setForm(empty); setEditing(null); setShowForm(true); };
+  const openNew = () => { setForm({ ...empty, mode: modes[0] || "" }); setEditing(null); setShowForm(true); };
   const openEdit = (f) => { setForm({ ...f }); setEditing(f.id); setShowForm(true); };
   const del = async (id) => { if (confirm("Delete?")) { await db.frequencies.delete(id); load(); } };
 

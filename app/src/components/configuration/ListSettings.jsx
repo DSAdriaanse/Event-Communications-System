@@ -8,12 +8,11 @@ const row = (name, was = "") => ({ key: `r${++made}`, name, was });
 /** The lists people pick from: roles, position types and so on. */
 export default function ListSettings() {
   const { lists } = useSite();
-  const keys = Object.keys(lists);
   const [key, setKey] = useState("role");
   const [form, setForm] = useState(null);            // null = as saved
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
-  const list = lists[key];
+  const list = lists.find((l) => l.key === key);
   if (!list) return null;
   const rows = form || list.items.map((n) => ({ key: n, name: n, was: n }));
   const change = (fn) => { const next = rows.map((r) => ({ ...r })); fn(next); setForm(next); setMsg(null); };
@@ -30,7 +29,7 @@ export default function ListSettings() {
   return (
     <section data-config="lists" className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-4">
       <div><h2 className="text-sm font-semibold text-white">Lists</h2><p className="text-xs text-gray-500 mt-1">What people can choose from, in every event. The first one is filled in on new records. A new name is changed wherever the old one was used; a name you remove stays on the records that have it.</p></div>
-      <div className="flex flex-wrap gap-2">{keys.map((k) => <button key={k} type="button" onClick={() => pick(k)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${k === key ? "bg-cyan-500 text-gray-950" : "bg-gray-800 text-gray-300 hover:bg-gray-700"}`}>{lists[k].title}</button>)}</div>
+      <div className="flex flex-wrap gap-2">{lists.map(({ key: k, title }) => <button key={k} type="button" onClick={() => pick(k)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${k === key ? "bg-cyan-500 text-gray-950" : "bg-gray-800 text-gray-300 hover:bg-gray-700"}`}>{title}</button>)}</div>
       {list.about && <p className="text-xs text-gray-400">{list.about}</p>}
       <div className="max-w-md space-y-1.5">
         {rows.map((r, i) => {

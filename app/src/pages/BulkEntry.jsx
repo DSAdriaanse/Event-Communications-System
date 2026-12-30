@@ -4,7 +4,7 @@ import { Check, Clock, Loader2, X } from "lucide-react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import Outbox from "@/components/bibtracker/Outbox";
-import { parseClock, sameEntry, sameRequest } from "@/lib/bulk";
+import { isEarlierDay, parseClock, sameEntry, sameRequest } from "@/lib/bulk";
 import { now, startClock } from "@/lib/clock";
 import { formatEventDateTime, formatEventTime } from "@/lib/eventTime";
 import { discard, enter } from "@/lib/outbox";
@@ -87,7 +87,7 @@ function Sheet({ event }) {
     const when = at(r);
     if (!r.time.trim()) return { text: "Time?", stop: true, quiet: true };
     if (!when) return { text: "Not a time. Type 1005 or 10:05.", stop: true };
-    const day = formatEventTime(new Date(t).toISOString(), tz, false) < formatEventTime(new Date(when).toISOString(), tz, false) ? `Yesterday, ${formatEventDateTime(new Date(when).toISOString(), tz, false)}. ` : "";
+    const day = isEarlierDay(when, t, tz) ? `Yesterday, ${formatEventDateTime(new Date(when).toISOString(), tz, false)}. ` : "";
     if (r.kind === "bib") {
       const old = station && sameEntry({ ...r, at: when }, stationId, data.updates);
       if (old) return { text: `Already logged at ${formatEventTime(old.timestamp, tz, false)}${old.recorded_by ? ` by ${old.recorded_by}` : ""}.`, skip: true };

@@ -9,7 +9,7 @@ const LISTS = {
   station_status: { title: "Position status", about: "New ones from a map file are Standby. Closed ones cannot be picked for entries.", at: [["aide_stations", "status"]], fixed: ["Standby", "Closed"],
     items: ["Standby", "Active", "Closed", "Requested"] },
   license_class: { title: "License classes", about: "", at: [["operators", "license_class"]], fixed: [], items: ["General", "Technician", "Amateur Extra", "GMRS", "Other"] },
-  operator_status: { title: "Operator status", about: "Off Duty can be hidden from the roster.", at: [["operators", "status"]], fixed: ["Off Duty"], items: ["Available", "Assigned", "En Route", "Off Duty", "Standby"] },
+  operator_status: { title: "Operator status", about: "The dashboard counts Assigned. Off Duty can be hidden from the roster.", at: [["operators", "status"]], fixed: ["Assigned", "Off Duty"], items: ["Available", "Assigned", "En Route", "Off Duty", "Standby"] },
   request_type: { title: "Resource request types", about: "Race Timing asks for Medical when a bib needs help.", at: [["resource_requests", "type"]], fixed: ["Medical"],
     items: ["SAG", "Food", "Water", "Medical", "Logistics", "Personnel", "Equipment", "Information", "Other"] },
   message_type: { title: "Message types", about: "For radio traffic in the log.", at: [["event_logs", "message_type"]], fixed: ["General", "Resource Request"],
@@ -24,11 +24,10 @@ function stored(app) {
 }
 const names = (app, key) => { const own = stored(app)[key]; return Array.isArray(own) && own.length ? own : LISTS[key].items; };
 
-/** All lists for the browser: { key: { title, about, fixed, items } }. */
+/** All lists for the browser: [{ key, title, about, fixed, items }]. An array, because the keys of an object go out in any order. */
 function all() {
-  const own = stored($app), out = {};
-  Object.keys(LISTS).forEach((k) => { const l = LISTS[k]; out[k] = { title: l.title, about: l.about, fixed: l.fixed, items: Array.isArray(own[k]) && own[k].length ? own[k] : l.items }; });
-  return out;
+  const own = stored($app);
+  return Object.keys(LISTS).map((k) => { const l = LISTS[k]; return { key: k, title: l.title, about: l.about, fixed: l.fixed, items: Array.isArray(own[k]) && own[k].length ? own[k] : l.items }; });
 }
 
 /** What a field gets when nobody filled it in: the first of its list. */

@@ -16,6 +16,12 @@ export function parseClock(text, tz, now) {
   return t <= now + 2 * MIN ? t : at(new Date(Date.parse(`${today}T00:00:00Z`) - 24 * 60 * MIN).toISOString().slice(0, 10));
 }
 
+/** Is this on a day before today, on the event's clock? By date: a time typed this minute can be just ahead of our clock. */
+export function isEarlierDay(at, now, tz) {
+  const day = (ms) => toEventLocalInput(new Date(ms).toISOString(), tz).slice(0, 10);
+  return day(at) < day(now);
+}
+
 /** The same bib, kind of entry and station within 10 minutes: most likely the same thing, logged before. */
 export function sameEntry(row, stationId, updates) {
   if (!row.at) return null;

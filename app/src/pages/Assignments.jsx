@@ -1,3 +1,4 @@
+import { useList } from "@/lib/site";
 import ListSelect from "@/components/ListSelect";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
@@ -20,9 +21,10 @@ const ROLE_COLORS = {
   "Backup": "text-gray-400",
 };
 
-const empty = { operator_callsign: "", station_name: "", role: "Station Operator", start_time: "", end_time: "", status: "Scheduled", notes: "" };
+const empty = { operator_callsign: "", station_name: "", role: "", start_time: "", end_time: "", status: "Scheduled", notes: "" };
 
 export default function Assignments() {
+  const roles = useList("role");
   const [assignments, setAssignments] = useState([]);
   const [operators, setOperators] = useState([]);
   const [stations, setStations] = useState([]);
@@ -92,7 +94,7 @@ export default function Assignments() {
     return new Date(naiveMs - offsetMs).toISOString();
   };
 
-  const openNew = () => { setForm(empty); setEditing(null); setShowForm(true); setCopyTimes(false); };
+  const openNew = () => { setForm({ ...empty, role: roles[0] || "" }); setEditing(null); setShowForm(true); setCopyTimes(false); };
   const openEdit = (a) => {
     setForm({ ...a, start_time: toEventLocalInput(a.start_time), end_time: toEventLocalInput(a.end_time) });
     setEditing(a.id);

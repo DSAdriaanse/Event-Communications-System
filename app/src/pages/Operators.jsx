@@ -172,7 +172,7 @@ export default function Operators() {
                   <span className="text-white text-sm">{op.full_name}{op.role && <span className="block text-xs text-gray-500">{op.role}</span>}</span>
                   <span className="basis-full h-0 md:hidden" />
                   <span className="text-gray-400 text-sm">{op.license_class}</span>
-                  <span><span className={`inline-block px-2 py-0.5 rounded-full text-xs border ${STATUS_COLORS[op.status] || "bg-gray-700 text-gray-300"}`}>{op.status}</span></span>
+                  <span><span className={`inline-block px-2 py-0.5 rounded-full text-xs border ${STATUS_COLORS[op.status] || "bg-gray-700 text-gray-300 border-gray-600"}`}>{op.status}</span></span>
                   <span>
                     {assignedStation
                       ? <span className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">{assignedStation}</span>

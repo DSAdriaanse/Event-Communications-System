@@ -8,7 +8,7 @@ import { pb } from "@/api/pb";
 export const DEFAULT_BRANDING = { short: "SWCRS", org: "Southwest Community Radio System", app: "Event Communications System", app_short: "ECS", tagline: "Integrated communications management tool for events: operators, stations, frequencies, and real-time traffic.", area: "AZ / NM", logo: "" };
 const KEY = "ecs_site", watchers = new Set();
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-const clean = (v) => ({ branding: { ...DEFAULT_BRANDING, ...(v?.branding || {}) }, sidebar: Array.isArray(v?.sidebar) ? v.sidebar : null, lists: v?.lists || {} });
+const clean = (v) => ({ branding: { ...DEFAULT_BRANDING, ...(v?.branding || {}) }, sidebar: Array.isArray(v?.sidebar) ? v.sidebar : null, lists: Array.isArray(v?.lists) ? v.lists : [] });
 let site = clean(read());
 
 function apply(next) {
@@ -42,7 +42,7 @@ export const suite = () => `${site.branding.short} ${site.branding.app}`.trim().
 
 const NONE = [];
 /** The names in one of the lists an admin can edit: see pb_hooks/lib/lists.js. */
-export const useList = (key) => useSite().lists[key]?.items || NONE;
+export const useList = (key) => useSite().lists.find((l) => l.key === key)?.items || NONE;
 
 /** Admins. items: [{ name, was }]; a changed name is changed in every record too. */
 export async function saveList(key, items) {

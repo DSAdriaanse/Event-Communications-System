@@ -190,7 +190,7 @@ export default function AideStations() {
                                 );
                               })() : "—"}
                             </div>
-                            <span className={`inline-block px-2 py-0.5 rounded-full text-xs border w-fit ${STATUS_COLORS[st.status]}`}>{st.status}</span>
+                            <span className={`inline-block px-2 py-0.5 rounded-full text-xs border w-fit ${STATUS_COLORS[st.status] || "bg-gray-700 text-gray-300 border-gray-600"}`}>{st.status}</span>
                             </div>
                             <div className="flex items-center justify-end gap-2">
                               <button onClick={() => openEdit(st)} className="p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>

@@ -163,7 +163,7 @@ export default function ResourceRequests() {
   useEffect(() => {
     if (!location.state?.draft) return;
     setEditing(null);
-    setForm({ ...EMPTY, ...location.state.draft });
+    setForm({ ...EMPTY, type: types[0] || "", ...location.state.draft });
     setShowForm(true);
     navigate(".", { replace: true, state: null });
   }, [location.state]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -171,7 +171,7 @@ export default function ResourceRequests() {
   const openNew = () => {
     setEditing(null);
     setForm({
-      ...EMPTY,
+      ...EMPTY, type: types[0] || "",
       event_id: activeEventId,
       station_name: localStorage.getItem("ecs_station_name") || "",
       requested_by: localStorage.getItem("ecs_callsign") || "",
