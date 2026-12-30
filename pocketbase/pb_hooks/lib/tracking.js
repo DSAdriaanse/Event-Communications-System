@@ -9,6 +9,8 @@ const PLACES = ["Seen", "In", "Out", "DNF", "Completed", "Withdrawn"];   // thes
 const ENDS = ["DNS", "DNF", "Completed", "Withdrawn"];                   // these change the runner's status
 const LEAVES = ["Out", "DNF", "Withdrawn"];
 const TYPES = ["Seen", "In", "Out", "DNS", "DNF", "Completed", "Comment", "Withdrawn"];
+const PINNED = ["Needs help", "Search started"];    // these stay until somebody closes them
+const iso = (ms) => (ms ? new Date(ms).toISOString() : "");
 const FASTEST_MPH = 12;            // for a race without an expected pace
 const FASTEST_TIMES_BASELINE = 2.5;
 
@@ -54,6 +56,35 @@ function matchVisits(stops, sightings, opt) {
   return { at, visits };
 }
 
+/**
+ * Pace and clock from matched sightings. Pure: no database.
+ *   seen   [{ stop: index, t, type }] in time order, only the ones that were matched
+ *   opt    { start (ms or null), inOut }
+ * Returns { pace (mph, 0 if unknown), clockStart, clockMile, inSince } (times in ms or null).
+ * Pace is miles / time over all legs so far, from leaving one station to arriving at the next. With "seen" only there is one
+ * time per station, so the time spent there counts as travel.
+ */
+function progress(stops, seen, opt) {
+  const visits = [];
+  seen.forEach((s) => {
+    const v = visits[visits.length - 1];
+    if (v && v.stop === s.stop) { v.last = s.t; v.type = s.type; if (s.type !== "In") v.in = null; else if (v.in === null) v.in = s.t; }
+    else visits.push({ stop: s.stop, first: s.t, last: s.t, type: s.type, in: s.type === "In" ? s.t : null });
+  });
+  let miles = 0, ms = 0, from = opt.start ? { mile: 0, t: opt.start } : null;
+  visits.forEach((v) => {
+    const mile = stops[v.stop].mile;
+    if (from && mile > from.mile && v.first > from.t) { miles += mile - from.mile; ms += v.first - from.t; }
+    from = { mile, t: opt.start ? Math.max(v.last, opt.start) : v.last };     // tapped at the start line before the start
+  });
+  const v = visits[visits.length - 1];
+  const inside = !!v && opt.inOut && v.type === "In";
+  return {
+    pace: ms > 0 ? Math.round(miles / (ms / HOUR) * 1000) / 1000 : 0,
+    clockStart: v && !inside ? from.t : null, clockMile: v ? from.mile : 0, inSince: inside ? v.in : null,
+  };
+}
+
 const when = (r) => { const t = Date.parse(r.getString("timestamp")); return isNaN(t) ? Date.parse(r.getString("created_date")) || 0 : t; };
 
 function put(rec, values) {
@@ -70,16 +101,18 @@ function findOrNull(app, col, id) {
 /** Work out a runner's visits, location and status again. removedType: the type of a sighting that was just deleted or changed. */
 function recompute(app, participantId, removedType) {
   const p = findOrNull(app, "participants", participantId);
-  if (!p || !findOrNull(app, "events", p.getString("event_id"))) return null;
+  const event = p && findOrNull(app, "events", p.getString("event_id"));
+  if (!event) return null;
   const all = app.findRecordsByFilter("participant_status_updates", "participant_id = {:p}", "", 0, 0, { p: p.id })
     .map((r) => ({ r, t: when(r), type: r.getString("update_type"), station: r.getString("aide_station_id"), name: r.getString("aide_station_name"), stopId: r.getString("stop_id"), fixed: r.getBool("stop_fixed") }))
     .sort((a, b) => a.t - b.t || (a.r.getString("created_date") < b.r.getString("created_date") ? -1 : 1));
   const race = findOrNull(app, "races", p.getString("race_id"));
+  const start = race ? Date.parse(race.getString("start_time")) || null : null;
   const stopRecs = race ? app.findRecordsByFilter("race_stops", "race_id = {:r}", "position", 0, 0, { r: race.id }) : [];
   const stops = stopRecs.map((s) => ({ id: s.id, station: s.getString("station_id"), mile: s.getFloat("mile") }));
   const places = all.filter((s) => PLACES.indexOf(s.type) >= 0);
   const m = matchVisits(stops, places, {
-    start: race ? Date.parse(race.getString("start_time")) || null : null,
+    start,
     fastMph: race && race.getFloat("baseline_mph") > 0 ? race.getFloat("baseline_mph") * FASTEST_TIMES_BASELINE : FASTEST_MPH,
   });
   places.forEach((s, i) => {
@@ -87,14 +120,32 @@ function recompute(app, participantId, removedType) {
     if (put(s.r, { stop_id: v.stop >= 0 ? stops[v.stop].id : "", flag: v.flag })) app.save(s.r);
   });
 
+  const g = progress(stops, places.map((s, i) => ({ stop: m.visits[i].stop, t: s.t, type: s.type })).filter((s) => s.stop >= 0), { start, inOut: event.getString("tracking") === "InOut" });
+
+  // Checks. One counts until the runner is seen again, except that help and searches stay until somebody closes them.
+  const checks = all.filter((s) => s.type === "Check").map((s) => ({ t: s.t, r: s.r, status: s.r.getString("check_status"), mile: s.r.getFloat("mile") }));
+  const lastSeen = places.length ? places[places.length - 1].t : -Infinity;
+  let check = null;
+  checks.forEach((c) => {
+    if (c.status === "Resolved") check = null;
+    else if (PINNED.indexOf(c.status) >= 0) check = c;
+    else if (c.t >= lastSeen && !(check && PINNED.indexOf(check.status) >= 0)) check = c;
+  });
+  // "seen near mile 80 at 14:10" restarts the clock from there
+  const spot = checks.filter((c) => c.mile > 0 && c.t >= lastSeen).pop();
+  if (spot) { g.clockStart = spot.t; g.clockMile = spot.mile; g.inSince = null; }
+
   const located = places.filter((s) => s.station || s.name);
   const here = located[located.length - 1];
-  const timed = all.filter((s) => s.type !== "Comment");
+  const timed = all.filter((s) => s.type !== "Comment" && s.type !== "Check");
   const values = {
     current_location_station_id: here ? here.station : "",
     current_location_name: here ? here.name : "",
     current_stop_id: m.at >= 0 ? stops[m.at].id : "",
     last_sighting_type: places.length ? places[places.length - 1].type : "",
+    pace_mph: String(g.pace), clock_mile: String(g.clockMile), clock_start: iso(g.clockStart), in_since: iso(g.inSince),
+    check_status: check ? check.status : "", check_until: check ? check.r.getString("check_until") : "", check_at: check ? iso(check.t) : "",
+    check_by: check ? check.r.getString("recorded_by") : "", check_comment: check ? check.r.getString("comment") : "",
     last_update_date: timed.length ? new Date(timed[timed.length - 1].t).toISOString() : "",
   };
   // Dropped and finished stay so until that entry is corrected. A status set by hand has no entry and is left alone.
@@ -103,6 +154,11 @@ function recompute(app, participantId, removedType) {
   else if (removedType && p.getString("status") === removedType) values.status = "Active";
   if (put(p, values)) app.save(p);
   return p;
+}
+
+/** Everybody in an event: it switched between "seen" and in and out. */
+function recomputeEvent(app, eventId) {
+  app.findRecordsByFilter("participants", "event_id = {:e}", "", 0, 0, { e: eventId }).forEach((p) => recompute(app, p.id));
 }
 
 /** Everybody in a race: its course, start or pace changed. */
@@ -132,7 +188,7 @@ function checkBib(app, record) {
 
 /** A sighting was saved. before: the record as it was, or null for a new one. */
 function sightingSaved(app, record, before) {
-  const watched = ["update_type", "participant_id", "aide_station_id", "aide_station_name", "timestamp", "stop_fixed"];
+  const watched = ["update_type", "participant_id", "aide_station_id", "aide_station_name", "timestamp", "stop_fixed", "check_status", "check_until", "mile", "comment"];
   if (before) {
     const same = (f) => before.getString(f) === record.getString(f);
     if (watched.every(same) && (same("stop_id") || !record.getBool("stop_fixed"))) return;
@@ -209,6 +265,57 @@ function sighting(e) {
   return e.json(200, out);
 }
 
+const CHECKS = ["Checking", "Seems OK", "Resting", "No contact", "Needs help", "Search started", "Resolved"];
+const CHECK_ENDS = { "Dropped": "DNF", "Did not start": "DNS" };
+
+/**
+ * POST /api/ecs/check { eventId, participantId, status, comment?, until?, mile?, at?, callsign?, clientId? }
+ * What net control found out about a late runner. Goes in the runner's history and in the event log.
+ */
+function check(e) {
+  const b = e.requestInfo().body || {};
+  const text = (k, max) => String(b[k] === undefined || b[k] === null ? "" : b[k]).trim().slice(0, max);
+  const eventId = text("eventId", 40), status = text("status", 40), clientId = text("clientId", 64), comment = text("comment", 2000);
+  access(e, eventId);
+  const p = findOrNull($app, "participants", text("participantId", 40));
+  if (!p || p.getString("event_id") !== eventId) throw new NotFoundError("Bib not found.");
+  const ends = CHECK_ENDS[status];
+  if (!ends && CHECKS.indexOf(status) < 0) throw new BadRequestError("Unknown status.");
+  const now = Date.now();
+  const at = b.at ? Date.parse(b.at) : now;
+  if (isNaN(at) || at > now + 5 * 60 * 1000) throw new BadRequestError("The time is not valid or is in the future.");
+  const mile = b.mile === undefined || b.mile === null || b.mile === "" ? 0 : Number(b.mile);
+  if (!isFinite(mile) || mile < 0 || mile > 10000) throw new BadRequestError("The mile is not valid.");
+  let until = "";
+  if (status === "Seems OK" || status === "Resting") {
+    const race = findOrNull($app, "races", p.getString("race_id"));
+    const t = b.until ? Date.parse(b.until) : status === "Seems OK" ? now + ((race && race.getInt("check_min")) || 60) * 60 * 1000 : NaN;
+    if (isNaN(t) || t <= now || t > now + 24 * HOUR) throw new BadRequestError("Choose until when, at most 24 hours from now.");
+    until = new Date(t).toISOString();
+  }
+  let repeated = false;
+  $app.runInTransaction((tx) => {
+    if (clientId && tx.findRecordsByFilter("participant_status_updates", "event_id = {:e} && client_id = {:c}", "", 1, 0, { e: eventId, c: clientId }).length) { repeated = true; return; }
+    const label = e.auth.getString("label"), who = text("callsign", 40) || label;
+    const u = new Record(tx.findCollectionByNameOrId("participant_status_updates"));
+    const values = {
+      event_id: eventId, participant_id: p.id, bib_number: p.getString("bib_number"), update_type: ends || "Check", check_status: ends ? "" : status,
+      check_until: until, mile: String(ends ? 0 : mile), timestamp: new Date(at).toISOString(), comment, recorded_by: who, created_by: label, client_id: clientId,
+    };
+    Object.keys(values).forEach((k) => u.set(k, values[k]));
+    tx.save(u);
+    const tz = findOrNull(tx, "events", eventId).getString("timezone") || "America/Phoenix";
+    const fmt = require(`${__hooks}/lib/tz.js`).fmtTz;
+    const name = p.getString("runner_name");
+    const log = new Record(tx.findCollectionByNameOrId("event_logs"));
+    log.set("event_id", eventId); log.set("type", "note"); log.set("from_callsign", who); log.set("created_by", label);
+    log.set("priority", PINNED.indexOf(status) >= 0 ? "Priority" : "Routine"); log.set("message_type", "General");
+    log.set("content", `[Runner check] Bib ${p.getString("bib_number")}${name && name !== "Unknown" ? ` (${name})` : ""}: ${status}${until ? ` until ${fmt(until, tz)}` : ""}${mile && !ends ? `, seen near mile ${mile} at ${fmt(new Date(at).toISOString(), tz)}` : ""}${comment ? `. ${comment}` : ""}`);
+    tx.save(log);
+  });
+  return e.json(200, { ok: true, repeated });
+}
+
 /** POST /api/ecs/merge-bib { eventId, bib }: one record out of several with the same bib, with all their sightings. */
 function mergeBib(e) {
   const b = e.requestInfo().body || {};
@@ -235,4 +342,4 @@ function mergeBib(e) {
   return e.json(200, { merged });
 }
 
-module.exports = { matchVisits, recompute, recomputeRace, checkBib, sightingSaved, sighting, mergeBib };
+module.exports = { matchVisits, progress, recompute, recomputeRace, recomputeEvent, check, checkBib, sightingSaved, sighting, mergeBib };

@@ -151,6 +151,12 @@
 /* Map: darken a light basemap (Settings > Map tile server > "Darken the tiles"). Markers and popups are not affected. */
 .ecs-dark-tiles .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.7); }
 
+/* The list of a dropdown takes the dropdown's text color but, in Edge and Chrome on Windows, its own white background
+   when the dropdown is see-through: white on white. Give it colors of its own. */
+option, optgroup { background-color: #1f2937; color: #ffffff; }
+option:disabled { color: #9ca3af; }
+[data-theme="hc"] option, [data-theme="hc"] optgroup { background-color: #ffffff; color: #000000; }
+
 /* iPhones give date fields a fixed width of their own; let them shrink to their box */
 input[type="datetime-local"], input[type="date"], input[type="time"] { min-width: 0; max-width: 100%; }
 

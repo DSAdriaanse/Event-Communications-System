@@ -11,6 +11,7 @@ export const MODULES = [
   { page: "ResourceRequests", label: "Resource Requests" },
   { page: "Races", label: "Races" },
   { page: "BibTracker", label: "Bib Tracker" },
+  { page: "RunnerWatch", label: "Runner Watch" },
   { page: "EventReport", label: "Event Report" },
   { page: "EventSchedule", label: "Event Schedule" },
   { page: "Discussion", label: "Briefing" },

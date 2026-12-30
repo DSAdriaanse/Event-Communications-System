@@ -416,7 +416,7 @@ function BibDetailCard({ participant }) {
               <span className="text-base leading-none mt-0.5">{UPDATE_ICON[u.update_type] || "•"}</span>
               <div className="flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-white">{typeLabel(u.update_type)}</span>
+                  <span className="font-semibold text-white">{u.check_status ? `Check: ${u.check_status}` : typeLabel(u.update_type)}</span>
                   <span className="text-gray-600">{new Date(u.timestamp).toLocaleDateString([], { month: "short", day: "numeric" })} {new Date(u.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                 </div>
                 {u.aide_station_name && <p className="text-gray-500">📍 {u.aide_station_name}</p>}

@@ -415,7 +415,7 @@ function buildBibReportHtml({ event, participants, bibUpdates }) {
     const updateRows = updates.length
       ? updates.map(u => `<tr>
           <td style="white-space:nowrap">${fmtTz(u.timestamp, tz)}</td>
-          <td style="font-weight:bold">${u.update_type}</td>
+          <td style="font-weight:bold">${u.check_status ? `Check: ${u.check_status}` : u.update_type}</td>
           <td>${u.aide_station_name || '—'}</td>
           <td>${u.comment || ''}</td>
           <td>${u.recorded_by || ''}</td>
@@ -673,7 +673,7 @@ function buildFullReportHtml({ event, messages, allLogs, stations, assignments, 
     const updateRows = updates.length
       ? updates.map(u => `<tr>
           <td style="white-space:nowrap">${fmtTz(u.timestamp, tz)}</td>
-          <td style="font-weight:bold">${u.update_type}</td>
+          <td style="font-weight:bold">${u.check_status ? `Check: ${u.check_status}` : u.update_type}</td>
           <td>${u.aide_station_name || '—'}</td>
           <td>${u.comment || ''}</td>
           <td>${u.recorded_by || ''}</td>

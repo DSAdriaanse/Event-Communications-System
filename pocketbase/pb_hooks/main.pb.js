@@ -161,6 +161,7 @@ onRecordUpdateRequest((e) => { require(`${__hooks}/lib/races.js`).checkParticipa
 // ------------------------------------------------------------- runner tracking (lib/tracking.js)
 // People enter sightings; the server works out visit, location and status from them.
 routerAdd("POST", "/api/ecs/sighting", (e) => require(`${__hooks}/lib/tracking.js`).sighting(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/check", (e) => require(`${__hooks}/lib/tracking.js`).check(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/merge-bib", (e) => require(`${__hooks}/lib/tracking.js`).mergeBib(e), REQUIRE_AUTH);
 onRecordCreate((e) => { require(`${__hooks}/lib/tracking.js`).checkBib(e.app, e.record); e.next(); }, "participants");
 onRecordUpdate((e) => { require(`${__hooks}/lib/tracking.js`).checkBib(e.app, e.record); e.next(); }, "participants");
@@ -185,6 +186,12 @@ onRecordUpdateExecute((e) => {
   e.next();
   if (changed) require(`${__hooks}/lib/tracking.js`).recomputeRace(e.app, e.record.id);
 }, "races");
+
+onRecordUpdateExecute((e) => {
+  const before = e.record.original().getString("tracking") === "InOut";
+  e.next();
+  if (before !== (e.record.getString("tracking") === "InOut")) require(`${__hooks}/lib/tracking.js`).recomputeEvent(e.app, e.record.id);
+}, "events");
 
 // ------------------------------------------------------------- integration settings (app_config)
 // aprs_api_key and map_tiles are written by admins from the app. Check what they send.

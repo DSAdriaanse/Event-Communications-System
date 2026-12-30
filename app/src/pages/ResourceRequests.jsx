@@ -1,3 +1,4 @@
+import { useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
@@ -153,6 +154,16 @@ export default function ResourceRequests() {
     ];
     return () => { clearTimeout(timer); unsubs.forEach((u) => u()); };
   }, [activeEventId]);
+
+  // "Needs help" on Runner Watch opens a request that is already filled in
+  const location = useLocation(), navigate = useNavigate();
+  useEffect(() => {
+    if (!location.state?.draft) return;
+    setEditing(null);
+    setForm({ ...EMPTY, ...location.state.draft });
+    setShowForm(true);
+    navigate(".", { replace: true, state: null });
+  }, [location.state]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const openNew = () => {
     setEditing(null);

@@ -4,7 +4,7 @@ import { createRequire } from "module";
 import { readFileSync } from "fs";
 const mod = { exports: {} };
 new Function("module", "exports", "require", readFileSync(new URL("../pb_hooks/lib/tracking.js", import.meta.url), "utf8"))(mod, mod.exports, createRequire(import.meta.url));
-const { matchVisits } = mod.exports;
+const { matchVisits, progress } = mod.exports;
 let failed = 0;
 const H = 3600e3, course = (str) => str.split(" ").map((x, i) => ({ id: "s" + i, station: x[0], mile: Number(x.slice(1)) }));
 // "A In 1.5": type In at station A, 1.5 hours after the start
@@ -34,5 +34,20 @@ is("finish without a station", run(line, ["B Seen 3", "- Completed 9"]), "1,3 at
 is("a visit chosen by hand", run(back, ["B Seen 2", "B Seen 2.2 s3", "A Seen 5"]), "1,3,4 at 4");
 is("a fast race: bikes on a 10 mile lap", run("A0 A10 A20", ["A Seen 0.5", "A Seen 1"], { fastMph: 40 }), "1,2 at 2");
 is("no course", run("", ["A Seen 1"]).replace("NaN", ""), "off_course at -1");
+console.log("--- pace and clock");
+const pace = (stops, list, opt = {}) => {
+  const c = course(stops), seen = list.map((x) => { const [stop, type, h] = x.split(" "); return { stop: Number(stop), type, t: H * 100 + Number(h) * H }; });
+  const g = progress(c, seen, { start: H * 100, inOut: true, ...opt }), h = (t) => (t === null ? "-" : Math.round((t / H - 100) * 100) / 100);
+  return `${g.pace} mph, clock ${h(g.clockStart)} at ${g.clockMile}, in ${h(g.inSince)}`;
+};
+is("first leg from the start", pace(line, ["1 In 4"]), "2.5 mph, clock - at 10, in 4");
+is("time in the station does not count", pace(line, ["1 In 4", "1 Out 9", "2 In 13", "2 Out 14"]), "2.5 mph, clock 14 at 20, in -");
+is("seen only: it does", pace(line, ["1 Seen 4", "2 Seen 10"], { inOut: false }), "2 mph, clock 10 at 20, in -");
+is("an Out without an In", pace(line, ["1 Out 5"]), "2 mph, clock 5 at 10, in -");
+is("in again after going out", pace(line, ["1 In 4", "1 Out 5", "1 In 5.5"]), "2.5 mph, clock - at 10, in 5.5");
+is("tapped before the start", pace(line, ["0 Out -0.5"]), "0 mph, clock 0 at 0, in -");
+is("a skipped station", pace(line, ["1 Out 4", "3 In 12"]), "2.5 mph, clock - at 30, in 12");
+is("no start time", pace(line, ["1 Out 4"], { start: null }), "0 mph, clock 4 at 10, in -");
+is("nothing yet", pace(line, []), "0 mph, clock - at 0, in -");
 console.log(failed ? `${failed} FAILED` : "ALL PASSED");
 process.exit(failed ? 1 : 0);

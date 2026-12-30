@@ -4,7 +4,7 @@ import { db } from "@/api/ecs";
 import { FLAG_TEXT, typeLabel, tracksInOut } from "@/lib/sightings";
 import { visitNumbers } from "@/lib/course";
 import { X, Edit2, LogIn, LogOut, Save, Trash2, MapPin, XCircle, CheckCircle, Clock, AlertTriangle } from "lucide-react";
-import { formatEventDateTime, fromEventLocalInput, toEventLocalInput } from "@/lib/eventTime";
+import { formatEventDateTime, formatEventTime, fromEventLocalInput, toEventLocalInput } from "@/lib/eventTime";
 
 const STATUS_STYLE = {
   Active: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
@@ -218,7 +218,9 @@ export default function BibParticipantDetail({ participant, event, updates, stat
                         <div className="flex items-start gap-2.5 min-w-0">
                           <span className="mt-0.5 flex-shrink-0">{UPDATE_ICON[upd.update_type] || UPDATE_ICON["Comment"]}</span>
                           <div className="min-w-0">
-                            <span className="font-semibold text-white">{typeLabel(upd.update_type)}</span>
+                            <span className="font-semibold text-white">{upd.update_type === "Check" ? `Check: ${upd.check_status}` : typeLabel(upd.update_type)}</span>
+                            {upd.check_until && <span className="text-gray-400"> until {formatEventTime(upd.check_until, tz, false)}</span>}
+                            {upd.mile > 0 && <span className="text-gray-400"> near mile {upd.mile}</span>}
                             {upd.aide_station_name && <span className="text-gray-400"> @ {upd.aide_station_name}</span>}
                             {visitText(upd.stop_id) && <span className="text-gray-500 text-xs"> · {visitText(upd.stop_id)}{upd.stop_fixed ? " (set by hand)" : ""}</span>}
                             {FLAG_TEXT[upd.flag] && <p className="text-amber-400 text-xs mt-0.5">⚠ {FLAG_TEXT[upd.flag]}</p>}
@@ -227,7 +229,7 @@ export default function BibParticipantDetail({ participant, event, updates, stat
                           </div>
                         </div>
                         <div className="flex gap-1.5 flex-shrink-0">
-                          <button onClick={() => startEditUpdate(upd)} className="p-1 text-gray-600 hover:text-cyan-400 transition-colors"><Edit2 className="w-3.5 h-3.5" /></button>
+                          {upd.update_type !== "Check" && <button onClick={() => startEditUpdate(upd)} className="p-1 text-gray-600 hover:text-cyan-400 transition-colors"><Edit2 className="w-3.5 h-3.5" /></button>}
                           <button onClick={() => deleteUpdate(upd)} className="p-1 text-gray-600 hover:text-red-400 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
                       </div>

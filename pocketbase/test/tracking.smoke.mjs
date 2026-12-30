@@ -75,6 +75,39 @@ check((await runner("42"))[0].current_stop_id === stops[2].id && (await sighting
 await call("PATCH", rec("participants", p.id), admin, { race_id: "" });
 check((await runner("7"))[0].current_stop_id === "", "a bib taken out of the race has no stop");
 
+console.log("--- pace, clock and checks");
+const long = await make("races", { event_id: ev.id, name: "Long", start_time: at(0), baseline_mph: 3, check_min: 30 });
+const far = (await call("POST", "/api/ecs/course", admin, { raceId: long.id, stops: [[A, 0], [B, 10], [C, 20]].map(([s, mile]) => ({ station_id: s.id, mile })) })).j.stops;
+const w = await make("participants", { event_id: ev.id, bib_number: "300", runner_name: "Made Up", race_id: long.id });
+const get = async () => (await call("GET", rec("participants", w.id), op)).j;
+await see({ bib: "300", type: "In", stationId: B.id, at: at(4) });
+let g = await get();
+check(g.pace_mph === 2.5 && g.in_since.startsWith(at(4).slice(0, 16)) && g.clock_start === "", "in: pace is known, no clock runs", g);
+await see({ bib: "300", type: "Out", stationId: B.id, at: at(6) });
+g = await get();
+check(g.pace_mph === 2.5 && g.clock_mile === 10 && g.clock_start.startsWith(at(6).slice(0, 16)) && g.in_since === "", "out: the clock runs from there", g);
+const chk = (b, tok = op) => call("POST", "/api/ecs/check", tok, { eventId: ev.id, participantId: w.id, ...b });
+check((await chk({ status: "Seems OK", comment: "waved", callsign: "TEST9", clientId: "chk1" })).s === 200 && (await chk({ status: "Seems OK", clientId: "chk1" })).j.repeated === true, "a check, sent twice");
+g = await get();
+const mins = (Date.parse(g.check_until) - Date.now()) / 60000;
+check(g.check_status === "Seems OK" && g.check_by === "TEST9" && g.check_comment === "waved" && mins > 28 && mins <= 30, "seems OK lasts as long as the race says", g);
+check(g.current_location_name === "B" && g.last_sighting_type === "Out" && g.status === "Active" && g.last_update_date.startsWith(at(6).slice(0, 16)), "a check is not a sighting", g);
+const logs = (await call("GET", rec("event_logs") + `?filter=${encodeURIComponent(`event_id="${ev.id}" && type="note"`)}`, op)).j.items;
+check(logs.length === 1 && /Bib 300 \(Made Up\): Seems OK until .*waved/.test(logs[0].content) && logs[0].from_callsign === "TEST9", "it is in the event log once", logs.map((l) => l.content));
+await chk({ status: "No contact", mile: 14.5, at: at(8) }); g = await get();
+check(g.clock_mile === 14.5 && g.clock_start.startsWith(at(8).slice(0, 16)), "seen near a mile: the clock runs from there", g);
+await chk({ status: "Search started" }); await chk({ status: "Checking" });
+await see({ bib: "300", type: "In", stationId: C.id }); g = await get();
+check(g.check_status === "Search started" && g.current_stop_id === far[2].id, "a search stays open, also when they are seen", g);
+await chk({ status: "Resolved" }); check((await get()).check_status === "", "until it is closed");
+await chk({ status: "Checking" }); await see({ bib: "300", type: "Out", stationId: C.id });
+check((await get()).check_status === "", "any other check ends with the next sighting");
+await chk({ status: "Dropped", comment: "picked up" }); check((await get()).status === "DNF", "dropped is a DNF");
+for (const [what, b, tok, s] of [["an unknown status", { status: "Fine" }, op, 400], ["resting without a time", { status: "Resting" }, op, 400], ["resting until yesterday", { status: "Resting", until: at(-30) }, op, 400], ["a bad mile", { status: "Checking", mile: "far" }, op, 400], ["another event's session", { status: "Checking" }, op2, 403]]) check((await chk(b, tok)).s === s, `refused: ${what}`);
+check((await see({ bib: "300", type: "Check" })).s === 400, "refused: a check through the bib entry");
+await call("PATCH", rec("events", ev.id), admin, { tracking: "Seen" });
+await call("DELETE", rec("participants", w.id), admin); await call("DELETE", rec("races", long.id), admin);
+
 console.log("--- refused");
 for (const [what, b, tok, s] of [["no bib", { bib: " ", type: "Seen" }, op, 400], ["an unknown type", { bib: "1", type: "Fast" }, op, 400], ["in without a station", { bib: "1", type: "In" }, op, 400], ["a station of another event", { bib: "1", type: "In", stationId: X.id }, op, 400], ["a time in the future", { bib: "1", type: "Seen", at: at(30) }, op, 400], ["a bad time", { bib: "1", type: "Seen", at: "soon" }, op, 400], ["another event's session", { bib: "1", type: "Seen" }, op2, 403], ["no session", { bib: "1", type: "Seen" }, null, 401]]) {
   const got = await see(b, tok); check(got.s === s, `${what}`, got);
