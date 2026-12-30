@@ -234,7 +234,7 @@ function SchemaSection({ doc }) {
         onClick={() => setOpen(o => !o)}
         className="w-full flex items-center justify-between px-4 py-3 bg-gray-900 hover:bg-gray-800 transition-all text-left"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
           <FileJson className="w-4 h-4 text-cyan-400 flex-shrink-0" />
           <span className="text-sm font-mono font-semibold text-white">{doc.label}</span>
           <span className="text-xs text-gray-500">{doc.desc}</span>
@@ -243,7 +243,7 @@ function SchemaSection({ doc }) {
       </button>
       {open && (
         <div className="bg-gray-950 border-t border-gray-800">
-          <table className="w-full text-xs">
+          <div className="overflow-x-auto"><table className="w-full text-xs">
             <thead>
               <tr className="border-b border-gray-800">
                 <th className="text-left px-4 py-2 text-gray-600 font-semibold w-48">Field</th>
@@ -260,7 +260,7 @@ function SchemaSection({ doc }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
     </div>
@@ -335,9 +335,9 @@ export default function APIInterface() {
 
         {/* Active event info */}
         {activeEvent && (
-          <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 flex items-center gap-3">
+          <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 flex flex-wrap items-center gap-3">
             <BookOpen className="w-4 h-4 text-cyan-400 flex-shrink-0" />
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-[10rem]">
               <p className="text-xs text-gray-500">Active Event</p>
               <p className="text-sm font-semibold text-white truncate">{activeEvent.name}</p>
             </div>
@@ -356,7 +356,7 @@ export default function APIInterface() {
             The function returns a fully rendered <span className="text-cyan-400 font-mono">text/html</span> document you can open directly in a browser, embed in an iframe, or print.
           </p>
           <div className="bg-gray-950 border border-gray-700 rounded-lg p-3">
-            <code className="text-xs text-gray-300 font-mono block">
+            <code className="text-xs text-gray-300 font-mono block break-all">
               GET {FUNCTION_BASE}<br />
               &nbsp;&nbsp;?eventId=<span className="text-amber-300">{"<EVENT_ID>"}</span><br />
               &nbsp;&nbsp;&amp;reportType=<span className="text-green-400">{"<REPORT_ID>"}</span><br />

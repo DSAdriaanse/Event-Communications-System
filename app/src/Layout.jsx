@@ -424,6 +424,14 @@ function LayoutInner({ children, currentPageName }) {
             <div className="px-3 py-2 space-y-0.5">
               <NavItems activeEventId={activeEventId} currentPageName={currentPageName} onNavigate={() => setMobileOpen(false)} unackedMsgs={unackedMsgs} editMode={false} navGroups={visibleGroups} offPages={isAdmin ? off : null} onDragEnd={handleDragEnd} />
             </div>
+            <div style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }} className="px-3 pt-3 mt-2 border-t border-gray-800">
+              <button onClick={() => setTheme(t => t === "dark" ? "hc" : "dark")} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-400 hover:bg-gray-800">
+                {theme === "hc" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />} {theme === "hc" ? "Dark Theme" : "High Contrast"}
+              </button>
+              <button onClick={logout} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-400 hover:text-red-400 hover:bg-gray-800">
+                <LogOut className="w-4 h-4" /> Sign Out
+              </button>
+            </div>
           </div>
         </div>
       )}

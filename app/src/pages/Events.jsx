@@ -156,8 +156,8 @@ export default function Events() {
   return (
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-4xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex-1 min-w-[11rem]">
             <h1 className="text-2xl font-bold text-white">Events</h1>
             <p className="text-gray-500 text-sm mt-1">{events.length} events · click to set active</p>
           </div>
@@ -180,7 +180,7 @@ export default function Events() {
                 value={adminPin}
                 onChange={e => setAdminPin(e.target.value)}
                 placeholder="Set global admin PIN"
-                className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-cyan-500/50"
+                className="flex-1 min-w-0 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-cyan-500/50"
               />
               <button
                 onClick={saveAdminPin}
@@ -207,15 +207,15 @@ export default function Events() {
             return (
               <div key={ev.id} className={`bg-gray-900 border rounded-xl p-5 transition-all cursor-pointer ${isActive ? "border-cyan-500/50 ring-1 ring-cyan-500/30" : "border-gray-800 hover:border-gray-700"}`}
                 onClick={() => activate(ev.id)}>
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-3">
+                <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2">
+                  <div className="flex items-start gap-3 min-w-0">
                     {isActive && (
                       <div className="mt-0.5 w-5 h-5 rounded-full bg-cyan-500/20 flex items-center justify-center flex-shrink-0">
                         <CheckCircle className="w-3.5 h-3.5 text-cyan-400" />
                       </div>
                     )}
                     <div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <h3 className="text-white font-semibold">{ev.name}</h3>
                         {isActive && <span className="text-xs font-bold text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded-full">ACTIVE</span>}
                         <span className={`inline-block px-2 py-0.5 rounded-full text-xs border ${STATUS_COLORS[ev.status]}`}>{ev.status}</span>
@@ -235,7 +235,7 @@ export default function Events() {
                     </div>
                   </div>
                   {isAdmin && (
-                    <div className="flex items-center gap-1 flex-shrink-0 ml-4" onClick={e => e.stopPropagation()}>
+                    <div className="flex items-center gap-1 flex-shrink-0 ml-auto sm:ml-4" onClick={e => e.stopPropagation()}>
                       <button onClick={() => openEdit(ev)} className="p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>
                       <button onClick={() => duplicate(ev)} className="p-1.5 text-gray-500 hover:text-violet-400 transition-colors" title="Duplicate event"><Copy className="w-4 h-4" /></button>
                       <button onClick={() => del(ev.id)} className="p-1.5 text-gray-500 hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
@@ -265,7 +265,7 @@ export default function Events() {
                   { label: "Location", key: "location", placeholder: "Los Angeles, CA" },
                   { label: "Net Control", key: "net_control_callsign", placeholder: "W6NET" },
                 ].map(({ label, key, placeholder, type: inputType }) => (
-                  <div key={key}>
+                  <div key={key} className={inputType ? "col-span-2 sm:col-span-1" : ""}>
                     <label className="text-xs text-gray-400 mb-1 block">{label}</label>
                     <input
                       type={inputType || "text"}

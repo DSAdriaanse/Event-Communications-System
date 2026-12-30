@@ -135,8 +135,8 @@ export default function Discussion() {
       `}</style>
 
       <div className="max-w-4xl mx-auto space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex-1 min-w-[11rem]">
             <h1 className="text-2xl font-bold text-white">Briefing</h1>
             <p className="text-gray-500 text-sm mt-1">{activeEvent?.name} — Situational Awareness &amp; Briefing</p>
           </div>
@@ -144,7 +144,7 @@ export default function Discussion() {
             <button
               onClick={handleManualSave}
               disabled={saving}
-              className="flex items-center gap-2 px-4 py-2 bg-cyan-500 hover:bg-cyan-400 disabled:bg-gray-700 text-gray-950 font-semibold rounded-lg text-sm transition-all"
+              className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 disabled:bg-gray-700 text-gray-950 font-semibold rounded-lg text-sm transition-all"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
               {saving ? "Saving…" : saved ? "Saved ✓" : "Save"}

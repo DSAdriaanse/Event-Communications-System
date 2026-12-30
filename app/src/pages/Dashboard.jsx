@@ -103,12 +103,12 @@ export default function Dashboard() {
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-6xl mx-auto space-y-8">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex-1 min-w-[11rem]">
             <h1 className="text-2xl font-bold text-white tracking-tight">Operations Dashboard</h1>
             <p className="text-gray-500 text-sm mt-1">SWCRS Event Communications Systems</p>
           </div>
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full">
+          <div className="flex items-center gap-2 whitespace-nowrap px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full">
             <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />
             <span className="text-xs text-emerald-400 font-medium">NET ACTIVE</span>
           </div>
@@ -130,7 +130,7 @@ export default function Dashboard() {
           ))}
         </div>
 
-        <div className="grid lg:grid-cols-2 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           {/* Operator Status */}
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
             <div className="flex items-center justify-between mb-4">
@@ -149,12 +149,12 @@ export default function Dashboard() {
                     onClick={() => setSelectedOperator(op)}
                     className="w-full flex items-center justify-between bg-gray-800 hover:bg-gray-700 rounded-lg px-3 py-2 transition-colors text-left"
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       <span className={`w-2 h-2 rounded-full flex-shrink-0 ${OP_STATUS_DOT[op.status] || "bg-gray-500"}`} />
                       <span className="text-sm text-white font-bold font-mono">{op.callsign}</span>
-                      <span className="text-xs text-gray-400 truncate max-w-[120px]">{op.full_name}</span>
+                      <span className="text-xs text-gray-400 truncate sm:max-w-[160px]">{op.full_name}</span>
                     </div>
-                    <span className={`text-xs font-medium ${OP_STATUS_COLOR[op.status] || "text-gray-400"}`}>{op.status}</span>
+                    <span className={`text-xs font-medium flex-shrink-0 pl-2 ${OP_STATUS_COLOR[op.status] || "text-gray-400"}`}>{op.status}</span>
                   </button>
                 ))}
               </div>
@@ -197,7 +197,7 @@ export default function Dashboard() {
                           {pending.length}
                         </span>
                       ) : (
-                        <span className="w-8 flex-shrink-0" />
+                        <span className="hidden sm:block w-8 flex-shrink-0" />
                       )}
                       <span className={`text-xs font-medium flex-shrink-0 ${ST_COLOR[st.status]}`}>{st.status}</span>
                     </button>

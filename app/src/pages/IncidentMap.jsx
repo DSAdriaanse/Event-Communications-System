@@ -99,6 +99,17 @@ function MapBoundsController({ stations, fittedRef }) {
   return null;
 }
 
+/** Redraws the map when its box changes size: panel opened or closed, phone turned. Leaflet only watches the window. */
+function MapResizer() {
+  const map = useMap();
+  useEffect(() => {
+    const ro = new ResizeObserver(() => map.invalidateSize());
+    ro.observe(map.getContainer());
+    return () => ro.disconnect();
+  }, [map]);
+  return null;
+}
+
 const STATUS_DOT = { Active: "#22c55e", Standby: "#f59e0b", Closed: "#6b7280", Requested: "#3b82f6" };
 
 const makeOperatorIcon = (callsign, name) => {
@@ -126,7 +137,7 @@ export default function IncidentMap() {
   const [operators, setOperators] = useState([]);
   const [frequencies, setFrequencies] = useState([]);
   const [resourceRequests, setResourceRequests] = useState([]);
-  const [showPanel, setShowPanel] = useState(true);
+  const [showPanel, setShowPanel] = useState(() => window.matchMedia("(min-width: 768px)").matches);   // on a phone the map comes first
   const [showOperators, setShowOperators] = useState(false);
   const [loading, setLoading] = useState(true);
   const [mapCfg, setMapCfg] = useState(DEFAULT_MAP);
@@ -234,13 +245,13 @@ ${wpts}
     : [34.0522, -118.2437];
 
   return (
-    <div className="h-screen bg-gray-950 flex flex-col">
-      <div className="flex-none px-6 py-4 border-b border-gray-800 bg-gray-900 flex items-center justify-between">
+    <div className="h-[calc(100dvh-3rem-env(safe-area-inset-top,0px))] lg:h-screen bg-gray-950 flex flex-col">
+      <div className="flex-none px-4 py-3 sm:px-6 sm:py-4 border-b border-gray-800 bg-gray-900 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-white font-bold">Event Map</h1>
           <p className="text-gray-500 text-xs">{validStations.length} of {stations.length} positions plotted</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button onClick={downloadGPX} disabled={validStations.length === 0}
             className="flex items-center gap-2 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-300 transition-all disabled:opacity-40 disabled:cursor-not-allowed">
             <Download className="w-3.5 h-3.5" />
@@ -254,14 +265,14 @@ ${wpts}
           <button onClick={() => setShowPanel(!showPanel)}
             className="flex items-center gap-2 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-300 transition-all">
             <Layers className="w-3.5 h-3.5" />
-            {showPanel ? "Hide Panel" : "Show Panel"}
+            <span className="whitespace-nowrap">{showPanel ? "Hide Panel" : "Show Panel"}</span>
           </button>
         </div>
       </div>
 
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
         {/* Map */}
-        <div className="flex-1 relative">
+        <div className="flex-1 min-h-0 relative isolate">
           {loading ? (
             <div className="absolute inset-0 flex items-center justify-center bg-gray-900 text-gray-600">Loading map...</div>
           ) : (
@@ -272,6 +283,7 @@ ${wpts}
                 url={tileUrl(mapCfg)}
               />
               <OverlayLayers overlays={overlays} hidden={hidden} focus={focus} />
+              <MapResizer />
               {validStations.length > 1 && <MapBoundsController stations={validStations} fittedRef={fittedRef} />}
               {showOperators && operators.filter(o => o.latitude && o.longitude).map(op => (
                 <Marker key={op.id} position={[op.latitude, op.longitude]} icon={makeOperatorIcon(op.callsign, op.full_name)}>
@@ -367,11 +379,11 @@ ${wpts}
 
         {/* Side panel */}
         {showPanel && (
-          <div className="w-72 bg-gray-900 border-l border-gray-800 overflow-y-auto flex-shrink-0">
+          <div data-map-panel className="h-1/2 md:h-auto w-full md:w-72 bg-gray-900 border-t md:border-t-0 md:border-l border-gray-800 overflow-y-auto flex-shrink-0">
             <div className="px-4 py-3 border-b border-gray-800">
               <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Position Legend</h2>
             </div>
-            <div className="p-3 space-y-1.5">
+            <div className="p-3 grid grid-cols-2 md:grid-cols-1 gap-1.5">
               {[
                 { type: "Net Control", color: "#06b6d4" },
                 { type: "Aide Station", color: "#22c55e" },

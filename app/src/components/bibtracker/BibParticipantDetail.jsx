@@ -61,17 +61,17 @@ export default function BibParticipantDetail({ participant, updates, races = [],
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-800">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-4 border-b border-gray-800">
+          <div className="flex items-center gap-2 sm:gap-3">
             <span className="text-cyan-400 font-mono font-bold text-2xl">#{participant.bib_number}</span>
             <RaceTag race={races.find(r => r.id === participant.race_id)} races={races} />
             <span className={`px-2.5 py-0.5 rounded-full text-sm border ${STATUS_STYLE[participant.status] || ""}`}>{participant.status}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 ml-auto">
             {!confirmDelete ? (
               <button
                 onClick={() => setConfirmDelete(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 rounded-lg transition-all"
+                className="flex items-center gap-1.5 whitespace-nowrap px-2 sm:px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 rounded-lg transition-all"
               >
                 <Trash2 className="w-3.5 h-3.5" /> Delete Bib
               </button>
@@ -133,8 +133,8 @@ export default function BibParticipantDetail({ participant, updates, races = [],
                 <div>
                   <p className="text-white font-semibold text-lg">{participant.runner_name}</p>
                   {participant.current_location_name && (
-                    <p className="text-sm text-gray-400 mt-1 flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5" /> Last seen at <span className="text-gray-300 font-medium">{participant.current_location_name}</span>
+                    <p className="text-sm text-gray-400 mt-1">
+                      <MapPin className="inline w-3.5 h-3.5 mr-1.5 align-[-2px]" />Last seen at <span className="text-gray-300 font-medium">{participant.current_location_name}</span>
                     </p>
                   )}
                   {participant.last_update_date && (

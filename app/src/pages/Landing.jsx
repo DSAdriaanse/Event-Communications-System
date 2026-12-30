@@ -94,13 +94,13 @@ export default function Landing() {
               <Link
                 key={page}
                 to={createPageUrl(page)}
-                className="group bg-gray-800/50 hover:bg-gray-800 border border-gray-700/50 hover:border-cyan-500/30 rounded-xl p-5 transition-all"
+                className="group bg-gray-800/50 hover:bg-gray-800 border border-gray-700/50 hover:border-cyan-500/30 rounded-xl p-4 sm:p-5 min-w-0 transition-all"
               >
                 <div className="w-9 h-9 rounded-lg bg-cyan-500/10 flex items-center justify-center mb-3 group-hover:bg-cyan-500/20 transition-colors">
                   <Icon className="w-4 h-4 text-cyan-400" />
                 </div>
                 <div className="text-sm font-semibold text-white mb-1">{label}</div>
-                <div className="text-xs text-gray-500">{desc}</div>
+                <div className="text-xs text-gray-500 break-words">{desc}</div>
               </Link>
             ))}
           </div>

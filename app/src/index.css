@@ -122,6 +122,12 @@
 [data-theme="hc"] .bg-emerald-600   { background-color: #166534 !important; }
 
 [data-theme="hc"] .text-amber-400  { color: #92400e !important; }
+[data-theme="hc"] .text-amber-300  { color: #92400e !important; }
+[data-theme="hc"] .hover\:bg-gray-800\/20:hover,
+[data-theme="hc"] .hover\:bg-gray-800\/30:hover,
+[data-theme="hc"] .hover\:bg-gray-800\/40:hover,
+[data-theme="hc"] .hover\:bg-gray-800\/50:hover,
+[data-theme="hc"] .hover\:bg-gray-800\/60:hover { background-color: #e0e0e0 !important; }
 [data-theme="hc"] .bg-amber-400    { background-color: #92400e !important; }
 [data-theme="hc"] .text-red-400    { color: #991b1b !important; }
 [data-theme="hc"] .bg-red-500      { background-color: #991b1b !important; }
@@ -144,6 +150,9 @@
 [data-theme="hc"] aside option  { background-color: #ffffff !important; color: #000000 !important; }
 /* Map: darken a light basemap (Settings > Map tile server > "Darken the tiles"). Markers and popups are not affected. */
 .ecs-dark-tiles .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.7); }
+
+/* iPhones give date fields a fixed width of their own; let them shrink to their box */
+input[type="datetime-local"], input[type="date"], input[type="time"] { min-width: 0; max-width: 100%; }
 
 /* date pickers and other built-in controls follow the dark theme */
 input[type="datetime-local"], input[type="date"], input[type="time"] { color-scheme: dark; }

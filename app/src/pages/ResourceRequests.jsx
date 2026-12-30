@@ -284,18 +284,18 @@ export default function ResourceRequests() {
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-5xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex-1 min-w-[11rem]">
             <h1 className="text-2xl font-bold text-white">Resource Requests</h1>
             <p className="text-gray-500 text-sm mt-0.5">{activeEvent?.name}</p>
           </div>
           <div className="flex items-center gap-2">
             <button onClick={() => bulk ? exitBulk() : setBulk(true)} data-bulk-toggle
-              className={`flex items-center gap-2 px-4 py-2 font-semibold rounded-lg text-sm transition-all border ${bulk ? "bg-cyan-500/15 border-cyan-400 text-cyan-300" : "bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700"}`}>
+              className={`flex items-center gap-2 whitespace-nowrap px-4 py-2 font-semibold rounded-lg text-sm transition-all border ${bulk ? "bg-cyan-500/15 border-cyan-400 text-cyan-300" : "bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700"}`}>
               <ListChecks className="w-4 h-4" /> {bulk ? "Done" : "Bulk edit"}
             </button>
             <button onClick={openNew}
-              className="flex items-center gap-2 px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
+              className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
               <Plus className="w-4 h-4" /> New Request
             </button>
           </div>
@@ -339,7 +339,7 @@ export default function ResourceRequests() {
 
         {/* Filters */}
         <div className="flex flex-wrap gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-gray-500">Status:</span>
             {["All", "Pending", "Approved", "En Route", "Fulfilled", "Cancelled"].map(s => (
               <button key={s} onClick={() => setFilterStatus(s)}
@@ -348,7 +348,7 @@ export default function ResourceRequests() {
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-gray-500">Type:</span>
             {["All", "SAG", "Food", "Water", "Medical", "Logistics", "Personnel", "Equipment", "Information", "Other"].map(t => (
               <button key={t} onClick={() => setFilterType(t)}
@@ -371,7 +371,7 @@ export default function ResourceRequests() {
             By Aide Station
           </button>
 
-          <div className="w-px h-4 bg-gray-700 mx-1" />
+          <div className="hidden sm:block w-px h-4 bg-gray-700 mx-1" />
 
           <button
             onClick={() => setMyStationOnly(v => !v)}

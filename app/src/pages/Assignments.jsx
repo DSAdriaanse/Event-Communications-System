@@ -159,12 +159,12 @@ export default function Assignments() {
   return (
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-5xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex-1 min-w-[11rem]">
             <h1 className="text-2xl font-bold text-white">Assignments</h1>
             <p className="text-gray-500 text-sm mt-1">{assignments.length} total assignments{activeEvent ? ` · ${activeEvent.name}` : ""}</p>
           </div>
-          <button onClick={openNew} className="flex items-center gap-2 px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm">
+          <button onClick={openNew} className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm">
             <Plus className="w-4 h-4" /> New Assignment
           </button>
         </div>
@@ -205,29 +205,32 @@ export default function Assignments() {
               return (
                 <div key={station.id} className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
                   <button onClick={() => toggleCollapse(station.name)}
-                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-800/50 transition-colors text-left">
+                    className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-gray-800/50 transition-colors text-left">
                     {isOpen ? <ChevronDown className="w-4 h-4 text-gray-500 flex-shrink-0" /> : <ChevronRight className="w-4 h-4 text-gray-500 flex-shrink-0" />}
-                    <span className="text-cyan-400 font-bold font-mono text-sm">{station.station_id}</span>
-                    <span className="text-white font-semibold text-sm">{station.name}</span>
-                    <span className="text-gray-500 text-xs ml-1">— {station.type}</span>
-                    <span className="ml-auto text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full">
+                    <span className="text-cyan-400 font-bold font-mono text-sm whitespace-nowrap">{station.station_id}</span>
+                    <span className="flex-1 min-w-[7rem] sm:flex-none text-white font-semibold text-sm">{station.name}</span>
+                    <span className="hidden sm:inline text-gray-500 text-xs ml-1">— {station.type}</span>
+                    <span className="ml-auto whitespace-nowrap text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full">
                       {stationAssignments.length} {stationAssignments.length === 1 ? "operator" : "operators"}
                     </span>
                   </button>
                   {isOpen && (
                     <div className="border-t border-gray-800">
-                      <div className="grid grid-cols-5 px-6 py-2 text-xs text-gray-600 font-medium uppercase tracking-wider bg-gray-950/40">
+                      <div className="hidden md:grid grid-cols-5 gap-3 px-6 py-2 text-xs text-gray-600 font-medium uppercase tracking-wider bg-gray-950/40">
                         <span>Operator</span><span>Role</span><span>Status</span><span>Time</span><span className="text-right">Actions</span>
                       </div>
                       {stationAssignments.map(a => (
-                        <div key={a.id} className="grid grid-cols-5 px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
+                        <div key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-5 gap-3 px-4 md:px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 md:contents">
                           <span className="text-cyan-400 font-bold font-mono text-sm">{a.operator_callsign}</span>
                           <span className={`text-sm font-medium ${ROLE_COLORS[a.role] || "text-gray-400"}`}>{a.role}</span>
+                          <span className="basis-full h-0 md:hidden" />
                           <span><span className={`inline-block px-2 py-0.5 rounded-full text-xs border ${STATUS_COLORS[a.status]}`}>{a.status}</span></span>
                           <span className="text-gray-500 text-xs">
                             {a.start_time ? formatEventTime(a.start_time, tz, false) : "—"}
                             {a.end_time ? ` → ${formatEventTime(a.end_time, tz, false)}` : ""}
                           </span>
+                          </div>
                           <div className="flex items-center justify-end gap-2">
                             <button onClick={() => openEdit(a)} className="p-1.5 text-gray-500 hover:text-cyan-400"><Edit2 className="w-4 h-4" /></button>
                             <button onClick={() => del(a.id)} className="p-1.5 text-gray-500 hover:text-red-400"><Trash2 className="w-4 h-4" /></button>
@@ -242,22 +245,25 @@ export default function Assignments() {
             {noStation.length > 0 && (
               <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
                 <button onClick={() => toggleCollapse("__unmatched__")}
-                  className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-800/50 transition-colors text-left">
+                  className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-gray-800/50 transition-colors text-left">
                   {!collapsed["__unmatched__"] ? <ChevronDown className="w-4 h-4 text-gray-500 flex-shrink-0" /> : <ChevronRight className="w-4 h-4 text-gray-500 flex-shrink-0" />}
                   <span className="text-amber-400 font-semibold text-sm">Other / Unmatched Stations</span>
-                  <span className="ml-auto text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full">{noStation.length}</span>
+                  <span className="ml-auto whitespace-nowrap text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full">{noStation.length}</span>
                 </button>
                 {!collapsed["__unmatched__"] && (
                   <div className="border-t border-gray-800">
-                    <div className="grid grid-cols-5 px-6 py-2 text-xs text-gray-600 font-medium uppercase tracking-wider bg-gray-950/40">
+                    <div className="hidden md:grid grid-cols-5 gap-3 px-6 py-2 text-xs text-gray-600 font-medium uppercase tracking-wider bg-gray-950/40">
                       <span>Operator</span><span>Station</span><span>Role</span><span>Status</span><span className="text-right">Actions</span>
                     </div>
                     {noStation.map(a => (
-                      <div key={a.id} className="grid grid-cols-5 px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
+                      <div key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-5 gap-3 px-4 md:px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 md:contents">
                         <span className="text-cyan-400 font-bold font-mono text-sm">{a.operator_callsign}</span>
                         <span className="text-white text-sm">{a.station_name || "—"}</span>
                         <span className={`text-sm font-medium ${ROLE_COLORS[a.role] || "text-gray-400"}`}>{a.role}</span>
+                        <span className="basis-full h-0 md:hidden" />
                         <span><span className={`inline-block px-2 py-0.5 rounded-full text-xs border ${STATUS_COLORS[a.status]}`}>{a.status}</span></span>
+                        </div>
                         <div className="flex items-center justify-end gap-2">
                           <button onClick={() => openEdit(a)} className="p-1.5 text-gray-500 hover:text-cyan-400"><Edit2 className="w-4 h-4" /></button>
                           <button onClick={() => del(a.id)} className="p-1.5 text-gray-500 hover:text-red-400"><Trash2 className="w-4 h-4" /></button>
@@ -278,28 +284,31 @@ export default function Assignments() {
               return (
                 <div key={callsign} className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
                   <button onClick={() => toggleCollapse(key)}
-                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-800/50 transition-colors text-left">
+                    className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-gray-800/50 transition-colors text-left">
                     {isOpen ? <ChevronDown className="w-4 h-4 text-gray-500 flex-shrink-0" /> : <ChevronRight className="w-4 h-4 text-gray-500 flex-shrink-0" />}
                     <span className="text-cyan-400 font-bold font-mono text-sm">{callsign}</span>
-                    {fullName && <span className="text-white font-semibold text-sm">{fullName}</span>}
-                    <span className="ml-auto text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full">
+                    {fullName && <span className="flex-1 min-w-[7rem] sm:flex-none text-white font-semibold text-sm">{fullName}</span>}
+                    <span className="ml-auto whitespace-nowrap text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full">
                       {opAssignments.length} {opAssignments.length === 1 ? "assignment" : "assignments"}
                     </span>
                   </button>
                   {isOpen && (
                     <div className="border-t border-gray-800">
-                      <div className="grid grid-cols-5 px-6 py-2 text-xs text-gray-600 font-medium uppercase tracking-wider bg-gray-950/40">
+                      <div className="hidden md:grid grid-cols-5 gap-3 px-6 py-2 text-xs text-gray-600 font-medium uppercase tracking-wider bg-gray-950/40">
                         <span>Station</span><span>Role</span><span>Status</span><span>Time</span><span className="text-right">Actions</span>
                       </div>
                       {opAssignments.map(a => (
-                        <div key={a.id} className="grid grid-cols-5 px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
+                        <div key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-5 gap-3 px-4 md:px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 md:contents">
                           <span className="text-white text-sm font-medium">{a.station_name || "—"}</span>
                           <span className={`text-sm font-medium ${ROLE_COLORS[a.role] || "text-gray-400"}`}>{a.role}</span>
+                          <span className="basis-full h-0 md:hidden" />
                           <span><span className={`inline-block px-2 py-0.5 rounded-full text-xs border ${STATUS_COLORS[a.status]}`}>{a.status}</span></span>
                           <span className="text-gray-500 text-xs">
                             {a.start_time ? formatEventTime(a.start_time, tz, false) : "—"}
                             {a.end_time ? ` → ${formatEventTime(a.end_time, tz, false)}` : ""}
                           </span>
+                          </div>
                           <div className="flex items-center justify-end gap-2">
                             <button onClick={() => openEdit(a)} className="p-1.5 text-gray-500 hover:text-cyan-400"><Edit2 className="w-4 h-4" /></button>
                             <button onClick={() => del(a.id)} className="p-1.5 text-gray-500 hover:text-red-400"><Trash2 className="w-4 h-4" /></button>
@@ -356,7 +365,7 @@ export default function Assignments() {
                   </select>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Start Time</label>
                   <input type="datetime-local" value={form.start_time || ""} onChange={e => setForm(f => ({ ...f, start_time: e.target.value }))}
