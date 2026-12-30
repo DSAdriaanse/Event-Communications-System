@@ -134,6 +134,15 @@ It only knows what has been logged. It is a reminder to check on people, not pro
 in bib order. Under the title it lists the settings of each race that the
 numbers rest on. It follows new entries by itself, and **Print** makes a landscape copy with the time it was made.
 
+### NCO tasks and alerts
+The NCO Task Assistant keeps the things net control does again and again, per event. Tasks run on the event's clock, not from the last time somebody
+pressed Done: either every so often (every 2 hours, counted from 00:15) or at set times of the day (06:00 and 18:00). An empty list offers ten standard
+tasks, spread over the hour. **Done** covers everything up to now, or the next time if nothing is open, and is written to the event log.
+
+Whoever is net control gets a card at the bottom right of every page 5 minutes before a task, when it is due, and when it is 5 minutes overdue, with a sound for
+the last two. Net control is the event's net control callsign, or an operator with a **Net Control** assignment during its times. Under **Alerts on this device** it
+can also be always on or off. Cards only appear while the event is **Active**, and need ECS to be open in the browser.
+
 ### Map overlays (GPX / KML / KMZ)
 On the **Event Map**, **Upload** adds a course, route or area file (GPX, KML, or zipped KML/KMZ) as an overlay: tracks, routes, areas
 and waypoints are drawn on the map. The browser converts the file to small GeoJSON (no elevation or time; long tracks are simplified

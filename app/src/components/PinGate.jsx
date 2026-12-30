@@ -113,7 +113,7 @@ function LoginScreen({ events, onAuth, notice }) {
       const st = stations.find(s => s.id === stationId);
       if (st) localStorage.setItem("ecs_station_name", st.name);
     }
-    if (callsign) localStorage.setItem("ecs_callsign", callsign);
+    if (callsign) { localStorage.setItem("ecs_callsign", callsign); localStorage.setItem("ecs_nco_callsign", callsign); }
     onAuth({ role: "user", eventId: selectedEventId }, selectedEventId, stationId, callsign);
   };
 

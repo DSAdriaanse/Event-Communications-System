@@ -1,3 +1,4 @@
+import TaskAlerts from "@/components/nco/TaskAlerts";
 import EventClock from "@/components/EventClock";
 import Copyright from "@/components/Copyright";
 import { Link } from "react-router-dom";
@@ -459,6 +460,7 @@ function LayoutInner({ children, currentPageName }) {
           <Copyright className="relative -mt-7" />
         </div>
       </main>
+      <TaskAlerts event={activeEvent} />
     </div>
   );
 }
