@@ -35,12 +35,14 @@ function norm(rec) {
   return out;
 }
 
-function cleanBody(data, creating) {
+function cleanBody(data, creating, col) {
   const out = {};
   for (const [k, v] of Object.entries(data || {})) {
     if (READONLY_ON_WRITE.includes(k) && !(creating && k === 'id' && v)) continue;
     out[k] = v === undefined ? null : v;
   }
+  // an event's PIN is hidden on the server and is set through a field of its own (admins only)
+  if (col === 'events' && 'pin' in out) { out.new_pin = out.pin; delete out.pin; }
   return out;
 }
 
@@ -72,10 +74,10 @@ function entity(name) {
     list: (sort, limit) => fetchList('', sort, limit),
     filter: (query, sort, limit) => fetchList(buildFilter(query), sort, limit),
     get: async (id) => norm(await c().getOne(id)),
-    create: async (data) => norm(await c().create(cleanBody(data, true))),
-    update: async (id, data) => norm(await c().update(id, cleanBody(data, false))),
+    create: async (data) => norm(await c().create(cleanBody(data, true, col))),
+    update: async (id, data) => norm(await c().update(id, cleanBody(data, false, col))),
     delete: async (id) => { await c().delete(id); return { success: true }; },
-    bulkCreate: async (rows) => Promise.all((rows || []).map((r) => c().create(cleanBody(r, true)).then(norm))),
+    bulkCreate: async (rows) => Promise.all((rows || []).map((r) => c().create(cleanBody(r, true, col)).then(norm))),
     /** Realtime: returns an unsubscribe function synchronously. callback({type, id, data}) */
     subscribe(callback) {
       let off = null;
@@ -110,6 +112,13 @@ export async function callFunction(fn, params) {
     throw err;
   }
   return { data, status: res.status };
+}
+
+/** The key that makes an event's report links work without a login. */
+export async function fetchReportKey(eventId) {
+  const res = await fetch(`/api/ecs/report-key?eventId=${encodeURIComponent(eventId)}`, { headers: { authorization: pb.authStore.token } });
+  if (!res.ok) throw new Error(`Could not load the report key (${res.status})`);
+  return (await res.json()).key;
 }
 
 /** Admin-only server routes (/api/ecs/admin/...). Resolves to the parsed JSON; rejects with a readable message. */

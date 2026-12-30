@@ -48,8 +48,9 @@ routerAdd("POST", "/api/functions/aprsFiTracker", (e) => {
   return e.json(r.status, r.body);
 }, REQUIRE_AUTH);
 
-// Printable reports: HTTP GET, no auth
-// ("All report URLs are simple HTTP GET requests"). The 24-char event id is the capability.
+// Printable reports: plain GET links, so they open in a browser or a script without a login. The link carries
+// the event's report key (?key=...), which signed-in users get from the route below. A session works too.
+routerAdd("GET", "/api/ecs/report-key", (e) => require(`${__hooks}/lib/functions.js`).reportKey(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/functions/generatePrintableReport", (e) => require(`${__hooks}/lib/functions.js`).generatePrintableReport(e));
 routerAdd("POST", "/api/functions/generatePrintableReport", (e) => require(`${__hooks}/lib/functions.js`).generatePrintableReport(e));
 
@@ -179,10 +180,26 @@ onRecordEnrich((e) => {
   e.record.set("has_pin", !!e.record.getString("pin").trim());
   if (isSuper) return e.next();
   const isAdmin = auth && auth.collection().name === "ecs_users" && auth.getString("role") === "admin";
-  if (isAdmin) return e.next();
+  if (isAdmin) { e.record.unhide("pin"); return e.next(); }
   e.record.hide("pin");
   const own = auth && auth.getString("event_id") === e.record.id;
   if (!own) e.record.hide("discussion", "conops_comms", "notes", "documents_url");
+  e.next();
+}, "events");
+
+// App admins set the PIN with `new_pin` (see takePin).
+onRecordCreateRequest((e) => { require(`${__hooks}/lib/auth.js`).takePin(e); e.next(); }, "events");
+onRecordUpdateRequest((e) => { require(`${__hooks}/lib/auth.js`).takePin(e); e.next(); }, "events");
+
+// Every event has a report key. A changed PIN also replaces the key, so old report links stop working.
+onRecordCreate((e) => {
+  if (!e.record.getString("report_key")) e.record.set("report_key", $security.randomString(32));
+  e.next();
+}, "events");
+onRecordUpdate((e) => {
+  if (!e.record.getString("report_key") || e.record.original().getString("pin") !== e.record.getString("pin")) {
+    e.record.set("report_key", $security.randomString(32));
+  }
   e.next();
 }, "events");
 
