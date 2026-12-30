@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { SIGNED_OUT } from "@/components/PinGate";
 import { db } from "@/api/ecs";
 import { pb, ecsLogin, fetchPublicEvents } from "@/api/pb";
+import RaceTag from "@/components/RaceTag";
 import { isModuleEnabled } from "@/lib/modules";
 import { Radio, MapPin, Hash, Loader2, Plus, List, Search, Lock, LogOut, Eye, EyeOff, ChevronDown } from "lucide-react";
 
@@ -25,7 +26,7 @@ const PRIORITY_COLOR = { Routine: "text-gray-400", Urgent: "text-amber-400", Eme
 
 
 // ─── BIB ENTRY TAB ────────────────────────────────────────────────────────────
-function BibEntryTab({ stations, participants, activeEventId, setParticipants, lockedStationId, lockedCallsign }) {
+function BibEntryTab({ stations, participants, activeEventId, setParticipants, lockedStationId, lockedCallsign, races = [] }) {
   const [bib, setBib] = useState("");
   const [comment, setComment] = useState("");
   const [station, setStation] = useState(lockedStationId || localStorage.getItem("ecs_bib_station") || "");
@@ -97,7 +98,7 @@ function BibEntryTab({ stations, participants, activeEventId, setParticipants, l
             {bib || <span className="text-gray-700">—</span>}
           </span>
         </div>
-        {matched && <p className="text-sm text-cyan-300 font-medium">{matched.runner_name} · <span className="text-gray-500">{matched.status}</span></p>}
+        {matched && <p className="text-sm text-cyan-300 font-medium"><RaceTag race={races.find(r => r.id === matched.race_id)} races={races} className="mr-1.5" />{matched.runner_name} · <span className="text-gray-500">{matched.status}</span></p>}
         {bib && !matched && <p className="text-xs text-amber-400 italic">New bib — will be created</p>}
         {!bib && <p className="text-xs text-gray-700">Enter bib number below</p>}
       </div>
@@ -503,6 +504,7 @@ function MobileApp({ session, onLogout }) {
   const [stations, setStations] = useState([]);
   const [operators, setOperators] = useState([]);
   const [participants, setParticipants] = useState([]);
+  const [races, setRaces] = useState([]);
 
   useEffect(() => {
     let t = null;
@@ -510,7 +512,9 @@ function MobileApp({ session, onLogout }) {
       db.aideStations.filter({ event_id: session.eventId }),
       db.operators.filter({ event_id: session.eventId }),
       db.participants.filter({ event_id: session.eventId }),
-    ]).then(([sts, ops, ps]) => {
+      db.races.filter({ event_id: session.eventId }, "sort_order"),
+    ]).then(([sts, ops, ps, rs]) => {
+      setRaces(rs);
       setStations(sts.filter(s => s.status !== "Closed"));
       setOperators(ops);
       setParticipants(ps);
@@ -522,6 +526,7 @@ function MobileApp({ session, onLogout }) {
       db.participants.subscribe(refresh),
       db.aideStations.subscribe(refresh),
       db.operators.subscribe(refresh),
+      db.races.subscribe(refresh),
     ];
     return () => { clearTimeout(t); unsubs.forEach(u => u()); };
   }, [session.eventId]);
@@ -551,7 +556,7 @@ function MobileApp({ session, onLogout }) {
         {(mobileOff || visibleTabs.length === 0) && (
           <p className="text-center text-sm text-gray-500 py-10">{mobileOff ? "Mobile entry is not enabled for this event." : "No mobile entry features are enabled for this event."}</p>
         )}
-        {tabOk("bib") && tab === "bib" && <BibEntryTab stations={stations} participants={participants} activeEventId={session.eventId} setParticipants={setParticipants} lockedStationId={session.stationId || null} lockedCallsign={session.callsign || null} />}
+        {tabOk("bib") && tab === "bib" && <BibEntryTab races={races} stations={stations} participants={participants} activeEventId={session.eventId} setParticipants={setParticipants} lockedStationId={session.stationId || null} lockedCallsign={session.callsign || null} />}
         {tabOk("request") && tab === "request" && <ResourceRequestTab stations={stations} operators={operators} activeEventId={session.eventId} lockedStationId={session.stationId || null} lockedCallsign={session.callsign || null} />}
         {tabOk("requests") && tab === "requests" && <ViewRequestsTab activeEventId={session.eventId} />}
         {tabOk("lookup") && tab === "lookup" && <BibLookupTab participants={participants} activeEventId={session.eventId} />}

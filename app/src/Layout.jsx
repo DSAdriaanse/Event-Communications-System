@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { useState, useEffect } from "react";
 import {
-  Radio, Users, MapPin, Zap, ClipboardList, MessageSquare, Menu, X, Shield, CalendarDays, ChevronDown, FileText, Maximize, Minimize, ListChecks, CalendarClock, FolderOpen, LogOut, PackageSearch, Hash, Smartphone, BookOpen, GripVertical, Settings2, Terminal, Sun, Moon
+  Radio, Users, MapPin, Zap, ClipboardList, MessageSquare, Menu, X, Shield, CalendarDays, ChevronDown, FileText, Maximize, Minimize, ListChecks, Flag, CalendarClock, FolderOpen, LogOut, PackageSearch, Hash, Smartphone, BookOpen, GripVertical, Settings2, Terminal, Sun, Moon
 } from "lucide-react";
 import { useTheme } from "@/lib/useTheme";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
@@ -25,6 +25,7 @@ const DEFAULT_NAV_GROUPS = [
       { label: "Operators", page: "Operators", icon: Users },
       { label: "Assignments", page: "Assignments", icon: ClipboardList },
       { label: "Resource Requests", page: "ResourceRequests", icon: PackageSearch },
+      { label: "Races", page: "Races", icon: Flag },
       { label: "Bib Tracker", page: "BibTracker", icon: Hash },
       { label: "Event Report", page: "EventReport", icon: FileText },
       { label: "Event Schedule", page: "EventSchedule", icon: CalendarClock },
@@ -211,12 +212,13 @@ function LayoutInner({ children, currentPageName }) {
   const [unackedMsgs, setUnackedMsgs] = useState(0);
   const [navGroups, setNavGroups] = useState(() => loadNavGroups());
   const [editMode, setEditMode] = useState(false);
-  const { activeEventId, activeEvent } = useEvent();
+  const { activeEventId, activeEvent, races } = useEvent();
   const { auth, logout, isAdmin } = useAuth();
   const { theme, setTheme } = useTheme();
 
   // Modules switched off for the active event: hidden for operators, dimmed (still usable) for admins.
   const off = new Set(MODULE_PAGES.filter(p => !isModuleEnabled(activeEvent, p)));
+  if (!isAdmin && races.length === 0) off.add("Races");     // nothing for operators to see until an admin adds one
   const visibleGroups = isAdmin
     ? navGroups
     : navGroups.map(g => ({ ...g, items: g.items.filter(i => !off.has(i.page)) })).filter(g => g.items.length > 0);

@@ -9,7 +9,7 @@ import BibImportModal from "@/components/bibtracker/BibImportModal";
 import BibAddModal from "@/components/bibtracker/BibAddModal";
 
 export default function BibTracker() {
-  const { activeEventId, activeEvent } = useEvent();
+  const { activeEventId, activeEvent, races } = useEvent();
   const tz = activeEvent?.timezone || "America/Phoenix";
   const [participants, setParticipants] = useState([]);
   const [stations, setStations] = useState([]);
@@ -20,6 +20,7 @@ export default function BibTracker() {
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [raceFilter, setRaceFilter] = useState("");
 
   const load = async (silent = false) => {
     if (!activeEventId) { setLoading(false); return; }
@@ -106,7 +107,8 @@ export default function BibTracker() {
     const matchesSearch = p.bib_number?.toLowerCase().includes(search.toLowerCase()) ||
       p.runner_name?.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = statusFilter === "All" || p.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    const matchesRace = !raceFilter || (raceFilter === "none" ? !p.race_id : p.race_id === raceFilter);
+    return matchesSearch && matchesStatus && matchesRace;
   });
 
   const stats = {
@@ -193,6 +195,14 @@ export default function BibTracker() {
                 )}
               </button>
             ))}
+            {races.length > 1 && (
+              <select aria-label="Filter by race" value={raceFilter} onChange={e => setRaceFilter(e.target.value)}
+                className="ml-auto bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-gray-200 focus:outline-none">
+                <option value="">All races</option>
+                {races.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+                <option value="none">No race</option>
+              </select>
+            )}
           </div>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
@@ -203,6 +213,7 @@ export default function BibTracker() {
           <BibList
             participants={filtered}
             updates={updates}
+            races={races}
             loading={loading}
             onSelect={handleSelectParticipant}
             selectedId={selectedParticipant?.id}
@@ -215,6 +226,7 @@ export default function BibTracker() {
             participant={selectedParticipant}
             updates={updates.filter(u => u.participant_id === selectedParticipant.id)}
             stations={stations}
+            races={races}
             onClose={() => setSelectedParticipant(null)}
             onRefresh={load}
             onDelete={handleDeleteParticipant}
@@ -226,6 +238,7 @@ export default function BibTracker() {
       {showImport && (
         <BibImportModal
           eventId={activeEventId}
+          races={races}
           onClose={() => setShowImport(false)}
           onImported={load}
         />
@@ -233,6 +246,7 @@ export default function BibTracker() {
       {showAdd && (
         <BibAddModal
           eventId={activeEventId}
+          races={races}
           onClose={() => setShowAdd(false)}
           onSaved={load}
         />

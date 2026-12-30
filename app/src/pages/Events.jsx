@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { db } from "@/api/ecs";
+import { db, saveCourse } from "@/api/ecs";
 import { MODULES } from "@/lib/modules";
 import { useEvent } from "@/components/EventContext";
 import { useAuth } from "@/components/PinGate";
@@ -97,7 +97,7 @@ export default function Events() {
   };
 
   const duplicate = async (ev) => {
-    if (!window.confirm(`Duplicate "${ev.name}"? Frequencies, positions, operators, assignments and map overlays are copied. The log, requests, bibs and bulletins are not. The copy gets a new PIN.`)) return;
+    if (!window.confirm(`Duplicate "${ev.name}"? Frequencies, positions, operators, assignments, races with their courses, and map overlays are copied. The log, requests, bibs and bulletins are not. The copy gets a new PIN.`)) return;
     // Create new event (reset date and status to Planning)
     const newEvent = await db.events.create({
       name: ev.name + " (Copy)",
@@ -115,12 +115,14 @@ export default function Events() {
     });
     const newId = newEvent.id;
     const strip = ({ id, created_date, updated_date, created_by, ...rest }) => rest;
-    const [operators, stations, assignments, frequencies, overlays] = await Promise.all([
+    const [operators, stations, assignments, frequencies, overlays, races, stops] = await Promise.all([
       db.operators.filter({ event_id: ev.id }),
       db.aideStations.filter({ event_id: ev.id }),
       db.assignments.filter({ event_id: ev.id }),
       db.frequencies.filter({ event_id: ev.id }),
       db.eventOverlays.filter({ event_id: ev.id }),
+      db.races.filter({ event_id: ev.id }),
+      db.raceStops.filter({ event_id: ev.id }, "position"),
     ]);
     const opIdMap = {}, stationIdMap = {};
     // Create frequencies first and build an old-ID → new-ID map
@@ -140,6 +142,12 @@ export default function Events() {
       })).id;
     }
     for (const a of assignments) await db.assignments.create({ ...strip(a), event_id: newId, status: "Scheduled", operator_id: opIdMap[a.operator_id] || "", station_id: stationIdMap[a.station_id] || "" });
+    // times belong to the old dates, so races come over without a start and courses without cutoffs
+    for (const r of races) {
+      const copy = await db.races.create({ ...strip(r), event_id: newId, start_time: "" });
+      const course = stops.filter(s => s.race_id === r.id).map(s => ({ station_id: stationIdMap[s.station_id], mile: s.mile, cutoff: "" }));
+      if (course.length) await saveCourse(copy.id, course);
+    }
     for (const o of overlays) await db.eventOverlays.create({ ...strip(o), event_id: newId });
     load();
     loadEvents();

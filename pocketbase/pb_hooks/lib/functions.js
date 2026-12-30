@@ -143,7 +143,7 @@ function importEventData(e) {
         records.forEach((src) => {
           const rec = new Record(col);
           Object.keys(src).forEach((k) => {
-            if (["id", "created_date", "updated_date", "created_by", "event_id", "file"].indexOf(k) !== -1) return;
+            if (["id", "created_date", "updated_date", "created_by", "event_id", "file", "race_id"].indexOf(k) !== -1) return;
             if (known.indexOf(k) === -1) return;
             if (src[k] === null || src[k] === undefined) return;
             rec.set(k, src[k]);

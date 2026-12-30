@@ -1,3 +1,4 @@
+import RaceTag from "@/components/RaceTag";
 import { useState } from "react";
 import { db } from "@/api/ecs";
 import { X, Edit2, Save, Trash2, MapPin, XCircle, CheckCircle, Clock, AlertTriangle } from "lucide-react";
@@ -20,9 +21,9 @@ const UPDATE_ICON = {
   Withdrawn: <XCircle className="w-3.5 h-3.5 text-gray-400" />,
 };
 
-export default function BibParticipantDetail({ participant, updates, onClose, onRefresh, onDelete, tz = "America/Phoenix" }) {
+export default function BibParticipantDetail({ participant, updates, races = [], onClose, onRefresh, onDelete, tz = "America/Phoenix" }) {
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({ bib_number: participant.bib_number, runner_name: participant.runner_name, notes: participant.notes || "" });
+  const [form, setForm] = useState({ bib_number: participant.bib_number, runner_name: participant.runner_name, notes: participant.notes || "", race_id: participant.race_id || "" });
   const [editingUpdate, setEditingUpdate] = useState(null);
   const [editUpdateForm, setEditUpdateForm] = useState({});
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -63,6 +64,7 @@ export default function BibParticipantDetail({ participant, updates, onClose, on
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-800">
           <div className="flex items-center gap-3">
             <span className="text-cyan-400 font-mono font-bold text-2xl">#{participant.bib_number}</span>
+            <RaceTag race={races.find(r => r.id === participant.race_id)} races={races} />
             <span className={`px-2.5 py-0.5 rounded-full text-sm border ${STATUS_STYLE[participant.status] || ""}`}>{participant.status}</span>
           </div>
           <div className="flex items-center gap-2">
@@ -104,6 +106,16 @@ export default function BibParticipantDetail({ participant, updates, onClose, on
                       className="w-full mt-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50" />
                   </div>
                 </div>
+                {races.length > 0 && (
+            <div>
+              <label className="text-xs text-gray-500 mb-1 block">Race</label>
+              <select aria-label="Race" value={form.race_id || ""} onChange={e => setForm(f => ({ ...f, race_id: e.target.value }))}
+                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
+                <option value="">— No race —</option>
+                      {races.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+            </div>
+          )}
                 <div>
                   <label className="text-xs text-gray-500">Notes</label>
                   <textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2}

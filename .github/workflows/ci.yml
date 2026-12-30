@@ -97,5 +97,7 @@ jobs:
         run: |
           PB_URL=http://127.0.0.1:8090 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234 ECS_ADMIN_PIN=246810 \
             node pocketbase/test/access.smoke.mjs
+      - name: Races and courses
+        run: PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/races.smoke.mjs
       - if: failure()
         run: cat serve.log

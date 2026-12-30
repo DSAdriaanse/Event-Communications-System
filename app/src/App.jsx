@@ -19,6 +19,7 @@ import Operators from './pages/Operators';
 import Assignments from './pages/Assignments';
 import ResourceRequests from './pages/ResourceRequests';
 import BibTracker from './pages/BibTracker';
+import Races from './pages/Races';
 import EventReport from './pages/EventReport';
 import EventSchedule from './pages/EventSchedule';
 import Discussion from './pages/Discussion';
@@ -49,6 +50,7 @@ const AppRoutes = () => {
       <Route path="/Operators" element={<LayoutWrapper currentPageName="Operators"><Operators /></LayoutWrapper>} />
       <Route path="/Assignments" element={<LayoutWrapper currentPageName="Assignments"><Assignments /></LayoutWrapper>} />
       <Route path="/ResourceRequests" element={<LayoutWrapper currentPageName="ResourceRequests"><ResourceRequests /></LayoutWrapper>} />
+      <Route path="/Races" element={<LayoutWrapper currentPageName="Races"><Races /></LayoutWrapper>} />
       <Route path="/BibTracker" element={<LayoutWrapper currentPageName="BibTracker"><BibTracker /></LayoutWrapper>} />
       <Route path="/EventReport" element={<LayoutWrapper currentPageName="EventReport"><EventReport /></LayoutWrapper>} />
       <Route path="/EventSchedule" element={<LayoutWrapper currentPageName="EventSchedule"><EventSchedule /></LayoutWrapper>} />

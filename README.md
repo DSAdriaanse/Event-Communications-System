@@ -75,6 +75,14 @@ has **Select all shown** (only what the current filters show), **Clear**, a stat
 station has **Select group**. Applying asks first, skips requests that already have that status, and writes one summary line to the event log.
 Requests hidden by a filter are never changed. **Done** leaves bulk mode.
 
+### Races and courses
+Optional. On the **Races** page an admin adds a race for each distance or start in the event, with a name, a short label, a color and a start
+time. Each race has a **course**: its stops in order, with a mile and an optional cutoff. A stop is one visit, so a station that is passed
+several times is listed several times ("visit 2 of 3"). **Repeat a section** adds laps. A course is saved as a whole.
+Bibs are put in a race one by one or with the CSV import (a `race` column with the race's name or label, or one race for the whole file). With two
+or more races, bibs show the race's label. Operators can see courses but not change them. Duplicating an event copies races and courses
+without their dates. The JSON export does not contain races yet.
+
 ### Map overlays (GPX / KML / KMZ)
 On the **Event Map**, **Upload** adds a course, route or area file (GPX, KML, or zipped KML/KMZ) as an overlay: tracks, routes, areas
 and waypoints are drawn on the map. The browser converts the file to small GeoJSON (no elevation or time; long tracks are simplified

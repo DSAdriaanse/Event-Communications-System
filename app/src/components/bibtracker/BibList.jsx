@@ -1,3 +1,4 @@
+import RaceTag from "@/components/RaceTag";
 import { formatEventTime } from "@/lib/eventTime";
 
 const STATUS_STYLE = {
@@ -8,7 +9,7 @@ const STATUS_STYLE = {
   Withdrawn: "bg-gray-500/10 text-gray-400 border-gray-500/20",
 };
 
-export default function BibList({ participants, updates, loading, onSelect, selectedId, tz = "America/Phoenix" }) {
+export default function BibList({ participants, updates, races = [], loading, onSelect, selectedId, tz = "America/Phoenix" }) {
   if (loading) return <div className="text-center text-gray-600 py-12">Loading...</div>;
   if (participants.length === 0) return (
     <div className="text-center text-gray-600 py-12">
@@ -39,7 +40,7 @@ export default function BibList({ participants, updates, loading, onSelect, sele
                 selectedId === p.id ? "bg-cyan-500/10 border-l-2 border-cyan-500" : "hover:bg-gray-800/60"
               }`}
             >
-              <span className="text-cyan-400 font-mono font-bold text-sm">{p.bib_number}</span>
+              <span className="text-cyan-400 font-mono font-bold text-sm flex items-center gap-2 flex-wrap">{p.bib_number}<RaceTag race={races.find(r => r.id === p.race_id)} races={races} /></span>
               <span className="col-span-2 text-white text-sm truncate">{p.runner_name}</span>
               <span>
                 <span className={`inline-block px-2 py-0.5 rounded-full text-xs border ${STATUS_STYLE[p.status] || "bg-gray-700 text-gray-300"}`}>
