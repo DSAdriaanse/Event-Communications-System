@@ -1,8 +1,13 @@
 import { useState, useEffect } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
-import { Plus, Loader2, X } from "lucide-react";
+import { Plus, Loader2, X, ListChecks } from "lucide-react";
 import { formatEventDateTime } from "@/lib/eventTime";
+
+// small dark check mark drawn inside the selected checkbox
+const CHECK_SVG = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23030712' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5'/%3E%3C/svg%3E")`;
+
+const STATUSES = ["Pending", "Approved", "En Route", "Fulfilled", "Cancelled"];
 
 const TYPE_COLORS = {
   SAG: "bg-orange-500/20 text-orange-300 border-orange-500/30",
@@ -51,9 +56,17 @@ const EMPTY = {
   notes: "",
 };
 
-function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz }) {
+function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz, bulk, selected, onToggle }) {
   return (
-    <div className={`bg-gray-900 border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3 transition-all ${req.priority === "Emergency" ? "border-red-500/40" : req.priority === "Urgent" ? "border-amber-500/30" : "border-gray-800"}`}>
+    <div data-request={req.id} data-selected={bulk ? (selected ? "1" : "0") : undefined}
+      onClick={bulk ? () => onToggle(req.id) : undefined}
+      className={`bg-gray-900 border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3 transition-all ${bulk ? "cursor-pointer" : ""} ${bulk && selected ? "border-cyan-500/50 bg-cyan-500/5" : req.priority === "Emergency" ? "border-red-500/40" : req.priority === "Urgent" ? "border-amber-500/30" : "border-gray-800"}`}>
+      {bulk && (
+        <input type="checkbox" checked={!!selected} onChange={() => onToggle(req.id)} onClick={e => e.stopPropagation()}
+          aria-label={`Select ${req.item}`} data-select
+          style={{ backgroundImage: selected ? CHECK_SVG : "none" }}
+          className={`appearance-none w-4 h-4 flex-shrink-0 rounded border cursor-pointer bg-center bg-no-repeat transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50 ${selected ? "bg-cyan-500 border-cyan-500" : "bg-gray-800 border-gray-600 hover:border-gray-400"}`} />
+      )}
       <div className="flex items-start gap-3 flex-1 min-w-0">
         <span className={`mt-0.5 px-2 py-0.5 rounded border text-xs font-bold ${TYPE_COLORS[req.type] || TYPE_COLORS.Other}`}>{req.type}</span>
         <div className="flex-1 min-w-0">
@@ -73,12 +86,14 @@ function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz })
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
         <span className={`text-xs font-semibold ${STATUS_COLORS[req.status]}`}>{STATUS_ICONS[req.status]} {req.status}</span>
+        {!bulk && <>
         <select value={req.status} onChange={e => updateStatus(req, e.target.value)}
           className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-xs text-gray-300 focus:outline-none focus:border-cyan-500/50">
-          {["Pending", "Approved", "En Route", "Fulfilled", "Cancelled"].map(s => <option key={s} value={s}>{s}</option>)}
+          {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
         <button onClick={() => openEdit(req)} className="text-gray-600 hover:text-cyan-400 transition-colors text-xs px-2 py-1 bg-gray-800 rounded">Edit</button>
         <button onClick={() => deleteReq(req.id)} title="Delete request" aria-label="Delete request" className="text-gray-600 hover:text-red-400 transition-colors"><X className="w-4 h-4" /></button>
+        </>}
       </div>
     </div>
   );
@@ -98,6 +113,12 @@ export default function ResourceRequests() {
   const [filterType, setFilterType] = useState("All");
   const [sortBy, setSortBy] = useState("chronological"); // "chronological" | "station"
   const [myStationOnly, setMyStationOnly] = useState(false);
+  // Bulk edit: tick requests, then set their status in one go
+  const [bulk, setBulk] = useState(false);
+  const [picked, setPicked] = useState(() => new Set());
+  const [bulkStatus, setBulkStatus] = useState("Fulfilled");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMsg, setBulkMsg] = useState(null);
   // Always a dropdown; defaults to login station if set, else ""
   const [stationFilter, setStationFilter] = useState(() => localStorage.getItem("ecs_station_name") || "");
 
@@ -218,6 +239,36 @@ export default function ResourceRequests() {
       }, {})
     : null;
 
+  // Only requests that are on screen count as selected (a filter change never acts on hidden ones)
+  const selected = filtered.filter(r => picked.has(r.id));
+  const toggle = (id) => setPicked(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const setMany = (ids, on) => setPicked(prev => { const n = new Set(prev); ids.forEach(id => on ? n.add(id) : n.delete(id)); return n; });
+  const exitBulk = () => { setBulk(false); setPicked(new Set()); setBulkMsg(null); };
+
+  const applyBulk = async () => {
+    const targets = selected.filter(r => r.status !== bulkStatus);
+    if (!selected.length) return;
+    if (!targets.length) { setBulkMsg({ ok: true, text: `All ${selected.length} selected are already ${bulkStatus}.` }); return; }
+    const skipped = selected.length - targets.length;
+    if (!confirm(`Set ${targets.length} request${targets.length !== 1 ? "s" : ""} to "${bulkStatus}"?` + (skipped ? `\n(${skipped} already ${bulkStatus}, skipped.)` : ""))) return;
+    setBulkBusy(true); setBulkMsg(null);
+    const results = await Promise.allSettled(targets.map(r => db.resourceRequests.update(r.id, { status: bulkStatus })));
+    const done = targets.filter((_, i) => results[i].status === "fulfilled");
+    const failed = targets.length - done.length;
+    const doneIds = new Set(done.map(r => r.id));
+    setRequests(prev => prev.map(r => doneIds.has(r.id) ? { ...r, status: bulkStatus } : r));
+    if (done.length) {
+      const names = done.slice(0, 8).map(r => `${r.type} — ${r.item}${r.station_name ? ` (${r.station_name})` : ""}`).join("; ");
+      logEvent(`[Resource Request] BULK STATUS: ${done.length} request${done.length !== 1 ? "s" : ""} → ${bulkStatus} | ${names}${done.length > 8 ? `; +${done.length - 8} more` : ""}`);
+    }
+    // keep only the failures ticked so they can be retried
+    setPicked(new Set(targets.filter((_, i) => results[i].status === "rejected").map(r => r.id)));
+    setBulkMsg(failed
+      ? { ok: false, text: `${done.length} updated, ${failed} failed (still ticked so you can retry).` }
+      : { ok: true, text: `${done.length} request${done.length !== 1 ? "s" : ""} set to ${bulkStatus}.` });
+    setBulkBusy(false);
+  };
+
   const openCount = requests.filter(r => !["Fulfilled", "Cancelled"].includes(r.status)).length;
   const emergencyCount = requests.filter(r => r.priority === "Emergency" && !["Fulfilled", "Cancelled"].includes(r.status)).length;
 
@@ -238,11 +289,38 @@ export default function ResourceRequests() {
             <h1 className="text-2xl font-bold text-white">Resource Requests</h1>
             <p className="text-gray-500 text-sm mt-0.5">{activeEvent?.name}</p>
           </div>
-          <button onClick={openNew}
-            className="flex items-center gap-2 px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
-            <Plus className="w-4 h-4" /> New Request
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={() => bulk ? exitBulk() : setBulk(true)} data-bulk-toggle
+              className={`flex items-center gap-2 px-4 py-2 font-semibold rounded-lg text-sm transition-all border ${bulk ? "bg-cyan-500/15 border-cyan-400 text-cyan-300" : "bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700"}`}>
+              <ListChecks className="w-4 h-4" /> {bulk ? "Done" : "Bulk edit"}
+            </button>
+            <button onClick={openNew}
+              className="flex items-center gap-2 px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
+              <Plus className="w-4 h-4" /> New Request
+            </button>
+          </div>
         </div>
+
+        {/* Bulk edit bar */}
+        {bulk && (
+          <div data-bulk-bar className="sticky top-2 z-30 bg-gray-900/95 backdrop-blur border border-cyan-500/40 rounded-xl p-3 flex flex-wrap items-center gap-3 shadow-lg">
+            <span className="text-sm text-white font-semibold" data-bulk-count>{selected.length} selected</span>
+            <button onClick={() => setMany(filtered.map(r => r.id), true)} disabled={!filtered.length} className="text-xs text-cyan-300 underline disabled:opacity-40">Select all shown ({filtered.length})</button>
+            <button onClick={() => setPicked(new Set())} disabled={!picked.size} className="text-xs text-gray-300 underline disabled:opacity-40">Clear</button>
+            <div className="flex items-center gap-2 ml-auto">
+              <span className="text-xs text-gray-500">Set status to</span>
+              <select value={bulkStatus} onChange={e => setBulkStatus(e.target.value)} data-bulk-status
+                className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-cyan-500/50">
+                {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+              <button onClick={applyBulk} disabled={!selected.length || bulkBusy} data-bulk-apply
+                className="px-4 py-1.5 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-gray-950 font-semibold rounded-lg text-xs flex items-center gap-1.5">
+                {bulkBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Apply
+              </button>
+            </div>
+            {bulkMsg && <p data-bulk-msg className={`basis-full text-xs ${bulkMsg.ok ? "text-green-400" : "text-red-400"}`}>{bulkMsg.text}</p>}
+          </div>
+        )}
 
         {/* Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -330,17 +408,20 @@ export default function ResourceRequests() {
                     <span>📍</span> {stationName}
                   </div>
                   <div className="flex-1 h-px bg-gray-800" />
+                  {bulk && (() => { const all = reqs.every(r => picked.has(r.id)); return (
+                    <button onClick={() => setMany(reqs.map(r => r.id), !all)} data-select-group className="text-xs text-cyan-300 underline">{all ? "Unselect group" : "Select group"}</button>
+                  ); })()}
                   <span className="text-xs text-gray-600">{reqs.length} request{reqs.length !== 1 ? "s" : ""}</span>
                 </div>
                 <div className="space-y-2">
-                  {reqs.map(req => <RequestRow key={req.id} req={req} openEdit={openEdit} deleteReq={deleteReq} updateStatus={updateStatus} showStation={false} tz={tz} />)}
+                  {reqs.map(req => <RequestRow key={req.id} req={req} openEdit={openEdit} deleteReq={deleteReq} updateStatus={updateStatus} showStation={false} tz={tz} bulk={bulk} selected={picked.has(req.id)} onToggle={toggle} />)}
                 </div>
               </div>
             ))}
           </div>
         ) : (
           <div className="space-y-2">
-            {filtered.map(req => <RequestRow key={req.id} req={req} openEdit={openEdit} deleteReq={deleteReq} updateStatus={updateStatus} showStation={true} tz={tz} />)}
+            {filtered.map(req => <RequestRow key={req.id} req={req} openEdit={openEdit} deleteReq={deleteReq} updateStatus={updateStatus} showStation={true} tz={tz} bulk={bulk} selected={picked.has(req.id)} onToggle={toggle} />)}
           </div>
         )}
       </div>
