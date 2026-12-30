@@ -85,6 +85,19 @@ Bibs are put in a race one by one or with the CSV import (a `race` column with t
 or more races, bibs show the race's label. Operators can see courses but not change them. Duplicating an event copies races and courses
 without their dates. The JSON export does not contain races yet.
 
+### Bib tracking: seen only, or in and out
+**Bib tracking** in the event's settings chooses between one tap per station (**Seen**) and separate **In** and **Out** times. Entries are made on
+the Bib Tracker, the bib keypad or the volunteer page. The Bib Tracker also takes a time, for entries that arrive later by radio or on paper.
+
+The server works out where a runner is from all of their entries in time order (`POST /api/ecs/sighting`, `pb_hooks/lib/tracking.js`), so a late
+entry never moves anybody back, and correcting or deleting one puts the runner right again:
+- With a course, each entry is matched to a visit ("visit 2 of 3, mile 61"). A second entry at the same station is the same visit unless there was
+  time to go round. That uses 2.5 times the race's **expected pace**, or 12 mph if it has none, so set one for bike races.
+- Entries that cannot be right are saved with a warning: a station that is not on the course, one already passed, or one reached impossibly fast.
+- Mistakes: **Undo** right after an entry, or open the bib and edit its history (type, station, time, visit).
+- A bib exists once per event. Bibs that were already double can be merged on the Bib Tracker.
+- An entry that fails to save says so and can be sent again without being recorded twice. There is no offline storage yet.
+
 ### Map overlays (GPX / KML / KMZ)
 On the **Event Map**, **Upload** adds a course, route or area file (GPX, KML, or zipped KML/KMZ) as an overlay: tracks, routes, areas
 and waypoints are drawn on the map. The browser converts the file to small GeoJSON (no elevation or time; long tracks are simplified

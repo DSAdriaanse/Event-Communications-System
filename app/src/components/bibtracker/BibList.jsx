@@ -9,7 +9,7 @@ const STATUS_STYLE = {
   Withdrawn: "bg-gray-500/10 text-gray-400 border-gray-500/20",
 };
 
-export default function BibList({ participants, updates, races = [], loading, onSelect, selectedId, tz = "America/Phoenix" }) {
+export default function BibList({ participants, stops = [], races = [], loading, onSelect, selectedId, tz = "America/Phoenix" }) {
   if (loading) return <div className="text-center text-gray-600 py-12">Loading...</div>;
   if (participants.length === 0) return (
     <div className="text-center text-gray-600 py-12">
@@ -29,9 +29,7 @@ export default function BibList({ participants, updates, races = [], loading, on
       </div>
       <div className="divide-y divide-gray-800/50 max-h-[50vh] overflow-y-auto">
         {participants.map(p => {
-          const lastUpdate = updates
-            .filter(u => u.participant_id === p.id)
-            .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0];
+          const mile = stops.find(x => x.id === p.current_stop_id)?.mile;
           return (
             <div
               key={p.id}
@@ -50,12 +48,12 @@ export default function BibList({ participants, updates, races = [], loading, on
               </span>
               <span className="flex flex-wrap gap-x-2 md:block text-xs text-gray-500">
                 {p.current_location_name
-                  ? <span className="text-gray-400">{p.current_location_name}</span>
+                  ? <span className="text-gray-400">{["In", "Out"].includes(p.last_sighting_type) && <b className={p.last_sighting_type === "In" ? "text-emerald-400" : "text-blue-400"}>{p.last_sighting_type} </b>}{p.current_location_name}{mile !== undefined && ` · mi ${mile}`}</span>
                   : <span className="italic text-gray-700">—</span>
                 }
-                {lastUpdate && (
+                {p.last_update_date && (
                   <div className="text-gray-600 md:mt-0.5">
-                    {formatEventTime(lastUpdate.timestamp, tz, false)}
+                    {formatEventTime(p.last_update_date, tz, false)}
                   </div>
                 )}
               </span>

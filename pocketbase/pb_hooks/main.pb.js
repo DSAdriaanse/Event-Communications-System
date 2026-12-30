@@ -158,6 +158,34 @@ routerAdd("POST", "/api/ecs/course", (e) => require(`${__hooks}/lib/races.js`).s
 onRecordCreateRequest((e) => { require(`${__hooks}/lib/races.js`).checkParticipant(e.record); e.next(); }, "participants");
 onRecordUpdateRequest((e) => { require(`${__hooks}/lib/races.js`).checkParticipant(e.record); e.next(); }, "participants");
 
+// ------------------------------------------------------------- runner tracking (lib/tracking.js)
+// People enter sightings; the server works out visit, location and status from them.
+routerAdd("POST", "/api/ecs/sighting", (e) => require(`${__hooks}/lib/tracking.js`).sighting(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/merge-bib", (e) => require(`${__hooks}/lib/tracking.js`).mergeBib(e), REQUIRE_AUTH);
+onRecordCreate((e) => { require(`${__hooks}/lib/tracking.js`).checkBib(e.app, e.record); e.next(); }, "participants");
+onRecordUpdate((e) => { require(`${__hooks}/lib/tracking.js`).checkBib(e.app, e.record); e.next(); }, "participants");
+onRecordUpdateExecute((e) => {
+  const moved = e.record.original().getString("race_id") !== e.record.getString("race_id");
+  e.next();
+  if (moved) require(`${__hooks}/lib/tracking.js`).recompute(e.app, e.record.id);
+}, "participants");
+onRecordCreateExecute((e) => { e.next(); require(`${__hooks}/lib/tracking.js`).sightingSaved(e.app, e.record, null); }, "participant_status_updates");
+onRecordUpdateExecute((e) => {
+  const before = e.record.original();
+  e.next();
+  require(`${__hooks}/lib/tracking.js`).sightingSaved(e.app, e.record, before);
+}, "participant_status_updates");
+onRecordDeleteExecute((e) => {
+  const who = e.record.getString("participant_id"), type = e.record.getString("update_type");
+  e.next();
+  require(`${__hooks}/lib/tracking.js`).recompute(e.app, who, type);
+}, "participant_status_updates");
+onRecordUpdateExecute((e) => {
+  const b = e.record.original(), changed = ["start_time", "baseline_mph"].some((f) => b.getString(f) !== e.record.getString(f));
+  e.next();
+  if (changed) require(`${__hooks}/lib/tracking.js`).recomputeRace(e.app, e.record.id);
+}, "races");
+
 // ------------------------------------------------------------- integration settings (app_config)
 // aprs_api_key and map_tiles are written by admins from the app. Check what they send.
 onRecordCreateRequest((e) => { require(`${__hooks}/lib/settings.js`).check(e.record); e.next(); }, "app_config");

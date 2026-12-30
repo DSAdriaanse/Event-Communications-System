@@ -3,6 +3,8 @@ import { SIGNED_OUT } from "@/components/PinGate";
 import { db } from "@/api/ecs";
 import { pb, ecsLogin, fetchPublicEvents } from "@/api/pb";
 import RaceTag from "@/components/RaceTag";
+import SightingResult from "@/components/bibtracker/SightingResult";
+import { tracksInOut, typeLabel, usualType, useSightings } from "@/lib/sightings";
 import { isModuleEnabled } from "@/lib/modules";
 import { Radio, MapPin, Hash, Loader2, Plus, List, Search, Lock, LogOut, Eye, EyeOff, ChevronDown } from "lucide-react";
 
@@ -26,52 +28,26 @@ const PRIORITY_COLOR = { Routine: "text-gray-400", Urgent: "text-amber-400", Eme
 
 
 // ─── BIB ENTRY TAB ────────────────────────────────────────────────────────────
-function BibEntryTab({ stations, participants, activeEventId, setParticipants, lockedStationId, lockedCallsign, races = [] }) {
+function BibEntryTab({ event, stations, participants, activeEventId, setParticipants, lockedStationId, lockedCallsign, races = [] }) {
   const [bib, setBib] = useState("");
   const [comment, setComment] = useState("");
   const [station, setStation] = useState(lockedStationId || localStorage.getItem("ecs_bib_station") || "");
-  const [submitting, setSubmitting] = useState(false);
-  const [flash, setFlash] = useState(null);
+  const entry = useSightings(activeEventId, lockedCallsign);
+  const submitting = entry.busy;
+  const [needStation, setNeedStation] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null);
 
   const matched = participants.find(p => p.bib_number === bib.trim());
 
-  const press = async (updateType) => {
-    const bibNum = bib.trim();
-    if (!bibNum) return;
-    if (!station) { setFlash({ type: "error", msg: "Please select your station first." }); setTimeout(() => setFlash(null), 2500); return; }
-    setSubmitting(true);
-    const st = stations.find(s => s.id === station);
-    let participant = matched;
-    if (!participant) {
-      participant = await db.participants.create({
-        event_id: activeEventId, bib_number: bibNum, runner_name: "Unknown",
-        status: updateType === "Seen" ? "Active" : updateType,
-        current_location_name: st?.name || null, current_location_station_id: st?.id || null,
-        last_update_date: new Date().toISOString(),
-      });
-    } else {
-      const newStatus = updateType === "Seen"
-        ? (participant.status === "Active" || !participant.status ? "Active" : participant.status)
-        : updateType;
-      await db.participants.update(participant.id, {
-        status: newStatus,
-        current_location_name: updateType === "Seen" ? st?.name : participant.current_location_name,
-        current_location_station_id: updateType === "Seen" ? st?.id : participant.current_location_station_id,
-        last_update_date: new Date().toISOString(),
-      });
-    }
-    await db.participantStatusUpdates.create({
-      event_id: activeEventId, participant_id: participant.id, bib_number: bibNum,
-      update_type: updateType, aide_station_id: st?.id || null, aide_station_name: st?.name || null,
-      timestamp: new Date().toISOString(),
-      comment: comment.trim() || undefined,
-    });
-    setFlash({ type: updateType, bib: bibNum, name: matched?.runner_name });
-    setBib(""); setComment(""); setConfirmAction(null); setSubmitting(false);
-    db.participants.filter({ event_id: activeEventId }).then(setParticipants);
-    setTimeout(() => setFlash(null), 2500);
+  const inOut = tracksInOut(event);
+  const reload = () => db.participants.filter({ event_id: activeEventId }).then(setParticipants).catch(() => {});
+  const press = async (type) => {
+    if (!station) { setNeedStation(true); return; }
+    setNeedStation(false);
+    if (await entry.submit({ bib, type, stationId: station, comment })) { setBib(""); setComment(""); reload(); }
+    setConfirmAction(null);
   };
+  const usual = usualType(event, matched, station);
 
   return (
     <div className="flex flex-col gap-3">
@@ -106,14 +82,8 @@ function BibEntryTab({ stations, participants, activeEventId, setParticipants, l
       <input value={comment} onChange={e => setComment(e.target.value)} placeholder="Comment (optional)"
         className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-2.5 text-base text-white placeholder-gray-600 focus:outline-none focus:border-cyan-500/50" />
 
-      {flash && flash.type === "error" && (
-        <div className="px-4 py-3 rounded-xl bg-red-500/15 border border-red-500/30 text-center text-sm font-semibold text-red-400">⚠ {flash.msg}</div>
-      )}
-      {flash && flash.type !== "error" && (
-        <div className="px-4 py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-center text-sm font-semibold text-emerald-400">
-          ✓ Bib <span className="font-mono">{flash.bib}</span>{flash.name && flash.name !== "Unknown" ? ` · ${flash.name}` : ""} → {flash.type}
-        </div>
-      )}
+      {needStation && !station && <div role="alert" className="px-4 py-3 rounded-xl bg-red-500/15 border border-red-500/30 text-center text-sm font-semibold text-red-400">⚠ Please select your station first.</div>}
+      <SightingResult entry={entry} tz={event?.timezone} onUndone={reload} />
 
       <div className="grid grid-cols-3 gap-2">
         {["1","2","3","4","5","6","7","8","9"].map(k => (
@@ -127,10 +97,14 @@ function BibEntryTab({ stations, participants, activeEventId, setParticipants, l
           className="h-14 rounded-xl text-xl font-bold bg-gray-800 text-gray-300 active:bg-gray-700 transition-all">⌫</button>
       </div>
 
-      <button onPointerDown={() => press("Seen")} disabled={!bib.trim() || submitting}
-        className="w-full h-16 rounded-2xl bg-emerald-600 active:bg-emerald-500 text-white text-xl font-black tracking-wide transition-all disabled:opacity-30 flex items-center justify-center">
-        {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : "✓ SEEN"}
-      </button>
+      <div className={`grid gap-2 ${inOut ? "grid-cols-2" : ""}`}>
+        {(inOut ? ["In", "Out"] : ["Seen"]).map(type => (
+          <button key={type} onPointerDown={() => press(type)} disabled={!bib.trim() || submitting}
+            className={`w-full h-16 rounded-2xl text-white text-xl font-black tracking-wide transition-all disabled:opacity-30 flex items-center justify-center ${type === "Out" ? "bg-blue-600 active:bg-blue-500" : "bg-emerald-600 active:bg-emerald-500"} ${inOut && matched && usual === type ? "ring-2 ring-white/70" : ""}`}>
+            {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : type === "Seen" ? "✓ SEEN" : type.toUpperCase()}
+          </button>
+        ))}
+      </div>
 
       {!confirmAction ? (
         <div className="grid grid-cols-3 gap-2">
@@ -384,7 +358,7 @@ const STATUS_BADGE = {
   Completed: "bg-cyan-500/20 text-cyan-300 border-cyan-500/30",
   Withdrawn: "bg-gray-500/20 text-gray-300 border-gray-500/30",
 };
-const UPDATE_ICON = { Seen: "👁", DNS: "🚫", DNF: "⛔", Completed: "🏁", Comment: "💬", Withdrawn: "↩️" };
+const UPDATE_ICON = { In: "➡️", Out: "⬅️", Seen: "👁", DNS: "🚫", DNF: "⛔", Completed: "🏁", Comment: "💬", Withdrawn: "↩️" };
 
 function BibDetailCard({ participant }) {
   const [history, setHistory] = useState(null);
@@ -414,7 +388,7 @@ function BibDetailCard({ participant }) {
         <p className="text-cyan-300 font-semibold text-base mb-3">{participant.runner_name}</p>
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div className="bg-gray-800 rounded-lg px-3 py-2">
-            <p className="text-gray-500 mb-0.5">Last Seen At</p>
+            <p className="text-gray-500 mb-0.5">{{ In: "In At", Out: "Left" }[participant.last_sighting_type] || "Last Seen At"}</p>
             <p className="text-white font-medium">{participant.current_location_name || "—"}</p>
           </div>
           <div className="bg-gray-800 rounded-lg px-3 py-2">
@@ -440,7 +414,7 @@ function BibDetailCard({ participant }) {
               <span className="text-base leading-none mt-0.5">{UPDATE_ICON[u.update_type] || "•"}</span>
               <div className="flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-white">{u.update_type}</span>
+                  <span className="font-semibold text-white">{typeLabel(u.update_type)}</span>
                   <span className="text-gray-600">{new Date(u.timestamp).toLocaleDateString([], { month: "short", day: "numeric" })} {new Date(u.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                 </div>
                 {u.aide_station_name && <p className="text-gray-500">📍 {u.aide_station_name}</p>}
@@ -556,7 +530,7 @@ function MobileApp({ session, onLogout }) {
         {(mobileOff || visibleTabs.length === 0) && (
           <p className="text-center text-sm text-gray-500 py-10">{mobileOff ? "Mobile entry is not enabled for this event." : "No mobile entry features are enabled for this event."}</p>
         )}
-        {tabOk("bib") && tab === "bib" && <BibEntryTab races={races} stations={stations} participants={participants} activeEventId={session.eventId} setParticipants={setParticipants} lockedStationId={session.stationId || null} lockedCallsign={session.callsign || null} />}
+        {tabOk("bib") && tab === "bib" && <BibEntryTab event={event} races={races} stations={stations} participants={participants} activeEventId={session.eventId} setParticipants={setParticipants} lockedStationId={session.stationId || null} lockedCallsign={session.callsign || null} />}
         {tabOk("request") && tab === "request" && <ResourceRequestTab stations={stations} operators={operators} activeEventId={session.eventId} lockedStationId={session.stationId || null} lockedCallsign={session.callsign || null} />}
         {tabOk("requests") && tab === "requests" && <ViewRequestsTab activeEventId={session.eventId} />}
         {tabOk("lookup") && tab === "lookup" && <BibLookupTab participants={participants} activeEventId={session.eventId} />}
