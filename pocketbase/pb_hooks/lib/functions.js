@@ -150,9 +150,18 @@ function importEventData(e) {
 
 const APRS_COOLDOWN_MS = 5 * 60 * 1000;
 
+/** The aprs.fi key: set by an admin in the app (Events > Integrations), else the env file's APRS_FI_API_KEY. */
+function aprsKey() {
+  try {
+    const v = $app.findFirstRecordByData("app_config", "key", "aprs_api_key").getString("value").trim();
+    if (v) return v;
+  } catch (_) { /* not set in the app */ }
+  return String($os.getenv("APRS_FI_API_KEY") || "").trim();
+}
+
 function aprsFiTracker() {
-  const key = $os.getenv("APRS_FI_API_KEY");
-  if (!key) return { status: 200, body: { skipped: true, reason: "APRS_FI_API_KEY not configured" } };
+  const key = aprsKey();
+  if (!key) return { status: 200, body: { skipped: true, reason: "No aprs.fi API key set (an admin can add it under Events > Integrations)" } };
 
   // 1. cooldown — only one real APRS.fi call per 5 minutes, no matter how many browsers ask
   let lastRun = null;

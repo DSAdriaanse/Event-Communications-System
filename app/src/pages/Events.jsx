@@ -4,6 +4,7 @@ import { MODULES } from "@/lib/modules";
 import { useEvent } from "@/components/EventContext";
 import { useAuth } from "@/components/PinGate";
 import OrphanCheck from "@/components/OrphanCheck";
+import IntegrationSettings from "@/components/IntegrationSettings";
 import { Plus, Edit2, Trash2, X, Save, Radio, CheckCircle, Copy, ShieldCheck } from "lucide-react";
 import { TIMEZONE_OPTIONS, formatEventDateTime, getTzAbbr } from "@/lib/eventTime";
 
@@ -182,6 +183,7 @@ export default function Events() {
           </div>
         )}
 
+        {isAdmin && <IntegrationSettings />}
         {isAdmin && <OrphanCheck />}
 
         <div className="space-y-3">

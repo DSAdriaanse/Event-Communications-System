@@ -142,3 +142,5 @@
 [data-theme="hc"] aside .hover\:bg-gray-800:hover { background-color: #e0e0e0 !important; }
 [data-theme="hc"] aside select { background-color: #e0e0e0 !important; color: #000000 !important; border-color: #888888 !important; }
 [data-theme="hc"] aside option  { background-color: #ffffff !important; color: #000000 !important; }
+/* Map: darken a light basemap (Settings > Map tile server > "Darken the tiles"). Markers and popups are not affected. */
+.ecs-dark-tiles .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.7); }
