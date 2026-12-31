@@ -1,3 +1,4 @@
+import { steady } from "@/lib/steady";
 import { useEffect, useState, useRef } from "react";
 import { db, mergeBib } from "@/api/ecs";
 import { tracksInOut } from "@/lib/sightings";
@@ -27,10 +28,9 @@ export default function BibTracker() {
   const load = async (silent = false) => {
     if (!activeEventId) { setLoading(false); return; }
     if (!silent) setLoading(true);
-    const [ps, sts, upds, sps] = await Promise.all([
+    const [ps, sts, sps] = await Promise.all([
       db.participants.filter({ event_id: activeEventId }),
       db.aideStations.filter({ event_id: activeEventId }),
-      db.participantStatusUpdates.filter({ event_id: activeEventId }),
       db.raceStops.filter({ event_id: activeEventId }, "position"),
     ]);
     setParticipants(ps.sort((a, b) => {
@@ -39,7 +39,6 @@ export default function BibTracker() {
       return an !== bn ? an - bn : a.bib_number.localeCompare(b.bib_number);
     }));
     setStations(sts);
-    setUpdates(upds);
     setStops(sps);
     setLoading(false);
   };
@@ -49,19 +48,26 @@ export default function BibTracker() {
   // Live updates: refetch quietly (no spinner) when records change, e.g. from the mobile app.
   useEffect(() => {
     if (!activeEventId) return;
-    let timer = null;
-    const refresh = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => load(true), 300);
-    };
+    const refresh = steady(() => load(true));
     const unsubs = [
       db.participants.subscribe(refresh),
-      db.participantStatusUpdates.subscribe(refresh),
       db.aideStations.subscribe(refresh),
       db.raceStops.subscribe(refresh),
     ];
-    return () => { clearTimeout(timer); unsubs.forEach((u) => u()); };
+    return () => { refresh.stop(); unsubs.forEach((u) => u()); };
   }, [activeEventId]);
+
+  // Entries of the bib that is open only: late in a long race there are thousands.
+  const openId = selectedParticipant?.id;
+  useEffect(() => {
+    setUpdates([]);
+    if (!openId) return;
+    let gone = false;
+    const get = () => db.participantStatusUpdates.filter({ participant_id: openId }).then(x => { if (!gone) setUpdates(x); }).catch(() => {});
+    get();
+    const refresh = steady(get), off = db.participantStatusUpdates.subscribe(e => { if (!e.data || e.data.participant_id === openId) refresh(); });
+    return () => { gone = true; refresh.stop(); off(); };
+  }, [openId]);
 
   // Bibs that were added twice before the server refused that
   const doubles = participants.map(p => p.bib_number).filter((b, i, all) => all.indexOf(b) !== i).filter((b, i, all) => all.indexOf(b) === i);
@@ -215,7 +221,7 @@ export default function BibTracker() {
             participant={participants.find(p => p.id === selectedParticipant.id) || selectedParticipant}
             event={activeEvent}
             stops={stops}
-            updates={updates.filter(u => u.participant_id === selectedParticipant.id)}
+            updates={updates}
             stations={stations}
             races={races}
             onClose={() => setSelectedParticipant(null)}

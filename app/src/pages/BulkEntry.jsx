@@ -1,3 +1,4 @@
+import { steady } from "@/lib/steady";
 import { useList } from "@/lib/site";
 import { useEffect, useRef, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
@@ -44,7 +45,7 @@ function Sheet({ event }) {
   useEffect(() => { try { sessionStorage.setItem(store(event.id), JSON.stringify(sheet)); } catch { /* private mode */ } }, [sheet, event.id]);
   useEffect(() => {
     startClock();
-    let gone = false, timer = null;
+    let gone = false;
     const E = { event_id: event.id };
     const load = async () => {
       try {
@@ -53,9 +54,9 @@ function Sheet({ event }) {
       } catch { /* no connection: the checks use what is there */ }
     };
     load();
-    const refresh = () => { clearTimeout(timer); timer = setTimeout(load, 500); };
+    const refresh = steady(load, 500);
     const offs = [db.aideStations, db.operators, db.participants, db.participantStatusUpdates, db.resourceRequests, db.relayForms].map((c) => c.subscribe(refresh));
-    return () => { gone = true; clearTimeout(timer); offs.forEach((f) => f()); };
+    return () => { gone = true; refresh.stop(); offs.forEach((f) => f()); };
   }, [event.id, stationId]);
 
   const station = data.stations.find((s) => s.id === stationId), t = now().getTime();
@@ -113,7 +114,7 @@ function Sheet({ event }) {
     let out;
     try {
       out = await saveRelayForm({ clientId: sheet.formId, eventId: event.id, stationId, readBy: from.trim(), callsign: myCallsign(), sheet: code.trim(), again,
-        rows: ready.map((r) => ({ id: r.id, kind: r.kind, at: new Date(at(r)).toISOString(), ...(r.kind === "request" ? { type: r.type, item: r.item.trim(), priority: r.priority, notes: r.notes.trim() } : r.kind === "bib" ? { bib: r.bib.trim(), type: r.type, comment: r.comment.trim() } : { content: r.text.trim(), priority: r.priority }) })) });
+        rows: ready.map((r) => ({ id: r.id, kind: r.kind, at: new Date(at(r)).toISOString(), ...(r.kind === "request" ? { type: r.type, item: r.item.trim(), priority: r.priority, notes: r.notes.trim() } : r.kind === "bib" ? { bib: r.bib.trim(), type: r.type, comment: r.comment.trim(), anyway: !!r.anyway } : { content: r.text.trim(), priority: r.priority }) })) });
     } catch (e) {
       const row = rows.find((r) => r.id === e.row);
       if (row) patch(row.key, { note: e.message });

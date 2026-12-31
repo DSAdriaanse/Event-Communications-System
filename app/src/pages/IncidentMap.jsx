@@ -1,3 +1,4 @@
+import { steady } from "@/lib/steady";
 import { useList } from "@/lib/site";
 import { useEffect, useRef, useState } from "react";
 import { db, callFunction } from "@/api/ecs";
@@ -190,8 +191,7 @@ export default function IncidentMap() {
     loadData();
 
     // one refetch per burst of changes (an APRS poll updates many positions at once)
-    let t = null;
-    const refresh = () => { clearTimeout(t); t = setTimeout(loadData, 500); };
+    const refresh = steady(loadData, 500);
     const unsubs = [
       db.aideStations.subscribe(refresh),
       db.assignments.subscribe(refresh),
@@ -200,7 +200,7 @@ export default function IncidentMap() {
       db.frequencies.subscribe(refresh),
       db.eventOverlays.subscribe(refresh),
     ];
-    return () => { clearTimeout(t); unsubs.forEach(u => u()); };
+    return () => { refresh.stop(); unsubs.forEach(u => u()); };
   }, [activeEventId]);
 
   // APRS.fi heartbeat — fires while this page is open; backend enforces 5-min cooldown

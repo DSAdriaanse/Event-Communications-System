@@ -134,6 +134,17 @@ function request(tx, c) {
     return { id: same.id, joined: true };
   }
 
+  // the other way round: the phone got its connection back while net control was still typing this sheet
+  const early = c.form && c.sheet ? near(tx.findRecordsByFilter("resource_requests", "event_id = {:e} && via = 'phone' && form_code = '' && relay_code = {:s} && type = {:t}", "", 0, 0, { e: c.eventId, s: c.sheet, t: type }))
+    .filter((r) => alikeText(r.getString("item"), item) || Math.abs(madeAt(r) - c.at) <= MIN).sort((x, y) => alikeText(y.getString("item"), item) - alikeText(x.getString("item"), item))[0] : null;
+  if (early) {
+    join(tx, early, inc);
+    if ((RANK[priority] || 0) > (RANK[early.getString("priority")] || 0)) early.set("priority", priority);
+    if (early.getString("duplicate_of") && !find(tx, "resource_requests", early.getString("duplicate_of"))) early.set("duplicate_of", "");
+    tx.save(early);
+    return { id: early.id, joined: true };
+  }
+
   let twin = read[0] || null;
   if (!twin && stationName && (via === "radio" || late)) {
     twin = near(tx.findRecordsByFilter("resource_requests", "event_id = {:e} && station_name = {:s} && type = {:t} && status != 'Cancelled'", "", 0, 0, { e: c.eventId, s: stationName, t: type })
@@ -279,7 +290,7 @@ function relayForm(e) {
         const c = { id: bad, eventId, now, at, label, callsign: by, form, sheet, device: "", data: r };
         if (r.kind === "request") request(tx, { ...c, data: { ...r, station_name: name, requested_by: readBy } });
         else if (r.kind === "message") message(tx, { ...c, data: { content: r.content, priority: r.priority, message_type: "General", from_callsign: readBy, from_station: name, to_station: "Net Control", acknowledged: true, acknowledged_by: by || "Net Control" } });
-        else tracking.record(tx, { eventId, bib: r.bib, type: r.type, station, at, now, comment: r.comment, by: readBy || by || label, label, clientId: bad, form });
+        else tracking.record(tx, { eventId, bib: r.bib, type: r.type, station, at, now, comment: r.comment, by: readBy || by || label, label, clientId: bad, form, anyway: !!r.anyway });
         count[r.kind]++;
       });
       bad = "";

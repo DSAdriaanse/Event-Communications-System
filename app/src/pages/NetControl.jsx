@@ -1,3 +1,4 @@
+import { steady } from "@/lib/steady";
 import Outbox from "@/components/bibtracker/Outbox";
 import { isModuleEnabled } from "@/lib/modules";
 import { useEffect, useState } from "react";
@@ -78,12 +79,12 @@ export default function NetControl() {
 
   useEffect(() => {
     if (!activeEventId) return;
-    let gone = false, timer = null;
+    let gone = false;
     const load = () => db.eventLogs.filter({ event_id: activeEventId, type: "communication", acknowledged: false }).then((x) => { if (!gone) setMessages(x); }).catch(() => {});
     setMessages([]);
     load();
-    const off = db.eventLogs.subscribe(() => { clearTimeout(timer); timer = setTimeout(load, 300); });
-    return () => { gone = true; clearTimeout(timer); off(); };
+    const refresh = steady(load), off = db.eventLogs.subscribe(refresh);
+    return () => { gone = true; refresh.stop(); off(); };
   }, [activeEventId]);
 
   if (!activeEventId || !activeEvent) {

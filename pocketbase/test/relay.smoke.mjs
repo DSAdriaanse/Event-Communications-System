@@ -67,6 +67,14 @@ check(rep.stations[cb.id] && !rep.stations[fr.id] && rep.catchingUp.length === 1
 await call("POST", "/api/ecs/sighting", A.t, { clientId: id(), eventId: A.id, at: ago(90), bib: "42", type: "Seen", stationId: fr.id });
 check((await all("event_logs", ' && batch_at!=""')).length === 1, "an old time typed in by hand is not a station coming back");
 
+const early = await entry("request", 15, water("Paper cups, 3 boxes"), { sheet: "CB-A8" });
+await call("POST", "/api/ecs/sighting", A.t, { clientId: id(), eventId: A.id, at: ago(14), bib: "55", type: "Seen", stationId: cb.id, held: 12 * 60e3 });
+const f8 = await form([row("request", 15, { type: "Water", item: "3 boxes of cups", priority: "Urgent" }), row("bib", 14.5, { bib: "55", type: "Seen" })], { sheet: "a8" });
+const e8 = (await all("resource_requests", ' && relay_code="CB-A8"')), b8 = await all("participant_status_updates", ' && bib_number="55"');
+check(e8.length === 1 && e8[0].id === early.j.id && e8[0].form_code === f8.j.code && e8[0].priority === "Urgent" && b8.length === 1 && b8[0].form_code === f8.j.code, "the phone was back before the form was saved: still nothing double, and the form's code is on both", [e8, b8]);
+await form([row("bib", 14.5, { bib: "55", type: "Seen", anyway: true })]);
+check((await all("participant_status_updates", ' && bib_number="55"')).length === 2, "unless net control says it is another one");
+
 console.log("--- may be the same");
 const F = { station_name: "Freeman", type: "Medical" };
 const nco = (await call("POST", R("resource_requests"), A.t, { event_id: A.id, ...F, item: "Blister kit" })).j;
