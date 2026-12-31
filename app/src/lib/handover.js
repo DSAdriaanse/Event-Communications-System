@@ -15,7 +15,7 @@ export const messagesOf = (eventId) => load().filter((m) => m.eventId === eventI
 export function makeMessage({ eventId, tz, station, by, entries }) {
   const chosen = entries.slice(0, MAX_ENTRIES), sheet = sheetCode(eventId, station), ids = chosen.map((e) => e.clientId);
   keep([...load().filter((m) => !m.form), { sheet, eventId, tz, station: station.name, by, at: new Date().toISOString(), lines: linesOf(chosen, tz) }]);
-  putOnSheet(ids, sheet); markHanded(ids);
+  putOnSheet(ids, sheet, station); markHanded(ids);
   return sheet;
 }
 const idsOf = (m) => m.lines.flatMap((l) => l.ids);

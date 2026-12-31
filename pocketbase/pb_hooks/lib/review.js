@@ -85,14 +85,17 @@ function leftOver(tx, eventId, sheet) {
     const near = phone.map((p) => ({ p, d: json(p, "data") })).filter((x) => x.d.type === was.type && Math.abs(ms(x.d.at) - ms(was.at)) <= 3 * MIN)
       .sort((a, b) => Math.abs(ms(a.d.at) - ms(was.at)) - Math.abs(ms(b.d.at) - ms(was.at)))[0];
     if (near) phone.splice(phone.indexOf(near.p), 1);
-    hold(tx, eventId, { kind: "bib", reason: "unheard", line, recordId: u.id, mine: bibNow(tx, u), theirs: near ? near.d : { station_name: was.station_name }, sheet, form: line.getString("form"), arrivalId: line.id });
+    hold(tx, eventId, { kind: "bib", reason: "unheard", line, recordId: u.id, mine: bibNow(tx, u), theirs: near ? { ...near.d, record: near.p.getString("record_id") } : { station_name: was.station_name }, sheet, form: line.getString("form"), arrivalId: line.id });
     join(tx, line, "review");
     n++;
   });
   return n;
 }
 
-/** POST /api/ecs/review { id, decision: "mine" | "theirs" | "both" } */
+/**
+ * POST /api/ecs/review { id, decision: "mine" | "theirs" | "both" }: keep net control's record, the one of the station's device, or both.
+ * "unheard" is about two records that are both saved, when the device has one at about the same time (theirs.bib): then the other one is deleted.
+ */
 function decide(e) {
   const b = e.requestInfo().body || {}, first = find($app, "reviews", String(b.id || "")), decision = String(b.decision || "");
   if (!first) throw new NotFoundError("This is gone.");
@@ -100,7 +103,7 @@ function decide(e) {
   const tracking = require(`${__hooks}/lib/tracking.js`), entries = require(`${__hooks}/lib/entries.js`), changes = require(`${__hooks}/lib/changes.js`);
   tracking.access(e, eventId);
   const reason = first.getString("reason"), kind = first.getString("kind");
-  if (ANSWERS.indexOf(decision) < 0 || (decision === "both" && (reason === "deleted" || reason === "unheard"))) throw new BadRequestError("Unknown answer.");
+  if (ANSWERS.indexOf(decision) < 0 || (decision === "both" && (reason === "deleted" || (reason === "unheard" && !json(first, "theirs").bib)))) throw new BadRequestError("Unknown answer.");
   const by = changes.callsign(e) || label;
   let already = "";
   $app.runInTransaction((tx) => {
@@ -116,10 +119,11 @@ function decide(e) {
       if (arrival) { arrival.set("record_id", id); tx.save(arrival); }
     };
     if (reason === "unheard") {
-      if (decision === "theirs" && rec) {
-        const p = find(tx, "participants", rec.getString("participant_id"));
-        changes.write(ctx, rec, "delete", changes.plain(rec), null);
-        tx.delete(rec);
+      const gone = decision === "theirs" ? rec : decision === "mine" && theirs.record ? find(tx, COLLECTION.bib, theirs.record) : null;
+      if (gone) {
+        const p = find(tx, "participants", gone.getString("participant_id"));
+        changes.write(ctx, gone, "delete", changes.plain(gone), null);
+        tx.delete(gone);
         // the bib was only there because it was heard wrong
         if (p && p.getString("runner_name") === "Unknown" && !p.getString("notes") && !tx.findRecordsByFilter("participant_status_updates", "participant_id = {:p}", "", 1, 0, { p: p.id }).length) tx.delete(tx.findRecordById("participants", p.id));
       }
@@ -136,10 +140,10 @@ function decide(e) {
     tx.save(r);
     const mine = json(r, "mine"), about = kind === "bib" ? `Bib ${theirs.bib || mine.bib}` : `Request "${theirs.item}"`;
     const what = {
-      deleted: { mine: "stays deleted", theirs: "brought back" },
-      unheard: { mine: "kept, although it was not on the phone", theirs: "deleted, it was heard wrong" },
-      changed: { mine: "net control's version kept", theirs: "the station's version used", both: "both kept" },
-      time: { mine: "net control's time kept", theirs: "the phone's time used", both: "both kept" },
+      deleted: { mine: "stays deleted", theirs: "device record restored" },
+      unheard: theirs.bib ? { mine: "NCO record kept, device record deleted", theirs: "device record kept, NCO record deleted", both: "both records kept" } : { mine: "NCO record kept, although the device does not have it", theirs: "NCO record deleted, it was heard wrong" },
+      changed: { mine: "NCO record kept", theirs: "device record used", both: "both records kept" },
+      time: { mine: "NCO record kept", theirs: "device record used", both: "both records kept" },
     }[reason][decision];
     entries.log(tx, eventId, label, { from_station: r.getString("station_name"), from_callsign: by, content: `[Review] ${reason === "unheard" ? `Bib ${mine.bib}` : about}: ${what}.` });
   });

@@ -27,6 +27,12 @@ const byBib = (a, b) => a.localeCompare(b, undefined, { numeric: true });
 const minute = (ms) => Math.round(ms / MIN) * MIN;
 const chunks = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
 
+/** [what, when] of a request, as in an update. */
+export function requestParts(r, tz) {
+  const at = r.made_at || r.created_date;
+  return [plain(`${r.type}: ${r.quantity ? `${r.quantity} ${r.unit || ""} ` : ""}${r.item}`.slice(0, 80)), isNaN(Date.parse(at)) ? "" : `${day(at, tz)} ${clock(at, tz)}`];
+}
+
 /**
  * All that a station should know now: { due: { bib: ms, 0 without a time, or -ms for MAYBE }, pos: { bib: "code WORD ms" } or null, MSG, GOT, REQ, CUT, ASG, FRQ: [text] }.
  * rows: from watchAll (lib/watch.js). everyone: with the last known position of every runner.
@@ -59,7 +65,7 @@ export function stateFor({ station, stations, rows, participants, races, stops, 
     MSG: logs.filter((m) => m.type === "communication" && (m.to_station === "ALL NET" || m.to_station === station.name) && m.from_station !== station.name && t - Date.parse(m.created_date) < MESSAGE_HOURS * 60 * MIN)
       .sort((a, b) => old(a.created_date, b.created_date)).map((m) => line(`${time(m.created_date)} ${(m.priority || "Routine").toUpperCase()}`, m.from_station || m.from_callsign || "Net Control", m.content)),
     GOT: Object.values(newest).filter((f) => !f.missing).slice(-100).map((f) => `${plain(f.sheet)} ${plain(f.code)}`),
-    REQ: requests.filter((r) => r.station_name === station.name).sort((a, b) => old(a.made_at || a.created_date, b.made_at || b.created_date)).map((r) => line(r.status, `${r.type}: ${r.quantity ? `${r.quantity} ${r.unit || ""} ` : ""}${r.item}`.slice(0, 80), time(r.made_at || r.created_date))),
+    REQ: requests.filter((r) => r.station_name === station.name).sort((a, b) => old(a.made_at || a.created_date, b.made_at || b.created_date)).map((r) => line(r.status, ...requestParts(r, tz), r.priority && r.priority !== "Routine" ? r.priority : "")),
     CUT: stops.filter((s) => s.station_id === station.id && Date.parse(s.cutoff)).sort((a, b) => Date.parse(a.cutoff) - Date.parse(b.cutoff)).map((s) => line(time(s.cutoff), races.find((r) => r.id === s.race_id)?.name, `mile ${s.mile}`)),
     ASG: assignments.filter((a) => here(a) && !["Cancelled", "Completed"].includes(a.status)).map((a) => line(a.operator_callsign, a.role, [time(a.start_time), time(a.end_time)].filter(Boolean).join(" to "))).sort(),
     FRQ: frequencies.map((f) => line(Number(f.frequency_mhz) ? Number(f.frequency_mhz).toFixed(4) : f.frequency_mhz, f.use, f.name, f.repeater_offset && `offset ${f.repeater_offset}`, f.tone && `tone ${f.tone}`, f.mode)),

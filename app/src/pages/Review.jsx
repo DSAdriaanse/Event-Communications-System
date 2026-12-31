@@ -7,17 +7,20 @@ import { FLAG_TEXT, typeLabel } from "@/lib/sightings";
 import { steady } from "@/lib/steady";
 
 const REASON = {
-  deleted: "Deleted by net control, then the station's copy arrived",
-  changed: "Corrected by net control, then the station's copy arrived",
+  deleted: "Deleted by net control, then the device's copy arrived",
+  changed: "Corrected by net control, then the device's copy arrived",
   time: "The two times are more than 5 minutes apart",
-  unheard: "On the form, but not on the phone's sheet. Heard wrong?",
+  unheard: "Net control has it, but it was not on the device's sheet. Heard wrong?",
 };
-const ANSWERS = {
-  deleted: [["mine", "Leave it deleted"], ["theirs", "Bring it back"]],
-  changed: [["mine", "Keep mine"], ["theirs", "Use theirs"], ["both", "Keep both"]],
-  time: [["mine", "Keep mine"], ["theirs", "Use theirs"], ["both", "Keep both"]],
-  unheard: [["mine", "Keep it"], ["theirs", "Delete it"]],
-};
+const NCO = "NCO record", DEVICE = "Device record";          // the same words on the two versions and on the buttons
+/** [[decision, label, what it does]], the first one is the most likely. */
+function answersOf(r) {
+  if (r.reason === "deleted") return [["mine", "Leave it deleted", ""], ["theirs", "Restore device record", ""]];
+  if (r.reason !== "unheard") return [["mine", "Keep NCO record", ""], ["theirs", "Keep device record", "The NCO record is changed to what the device has"], ["both", "Keep both records", ""]];
+  if (!r.theirs.bib) return [["mine", "Keep NCO record", ""], ["theirs", "Delete NCO record", ""]];
+  // both are saved, so keeping one deletes the other. Reviews from before this was stored do not know which one the device's is.
+  return [["theirs", "Keep device record", "Deletes the NCO record"], ...(r.theirs.record ? [["mine", "Keep NCO record", "Deletes the device record"]] : []), ["both", "Keep both records", ""]];
+}
 const card = "bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3";
 
 /** What a station sent that does not agree with net control's record. Net control's version stays until somebody decides here. */
@@ -68,7 +71,7 @@ function List({ event }) {
       </div>
     );
   };
-  const nothing = <div className="flex-1 min-w-[14rem] rounded-lg border border-dashed border-gray-700 px-3 py-2 text-sm text-gray-500">Nothing like it on the phone</div>;
+  const nothing = <div className="flex-1 min-w-[14rem] rounded-lg border border-dashed border-gray-700 px-3 py-2 text-sm text-gray-500">Nothing like it on the device</div>;
 
   const conflict = (r) => {
     const near = r.reason === "unheard" && !r.theirs.bib ? null : r.theirs;
@@ -76,8 +79,8 @@ function List({ event }) {
       <li key={r.id} data-review={r.reason} className={card}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><p className="text-sm font-semibold text-amber-400">{REASON[r.reason]}</p>
           <p className="text-xs text-gray-500">{[r.station_name, r.sheet && `sheet ${r.sheet}`, r.form && `form ${r.form}`, `received ${time(r.at)}`].filter(Boolean).join(" · ")}</p></div>
-        <div className="flex flex-wrap gap-3">{version("Net control has", r.mine, near, r.kind)}{near ? version(r.reason === "unheard" ? "The phone has, at that time (saved already)" : "The station has", near, r.mine, r.kind) : nothing}</div>
-        <div className="flex flex-wrap gap-2">{ANSWERS[r.reason].map(([answer, label], i) => button(r.id, label, () => decideReview(r.id, answer), i === 0))}</div>
+        <div className="flex flex-wrap gap-3">{version(NCO, r.mine, near, r.kind)}{near ? version(r.reason === "unheard" ? `${DEVICE}, also saved` : DEVICE, near, r.mine, r.kind) : nothing}</div>
+        <div className="flex flex-wrap gap-2">{answersOf(r).map(([answer, label, does], i) => <span key={answer} className="flex flex-col items-start">{button(r.id, label, () => decideReview(r.id, answer), i === 0)}{does && <span className="mt-1 text-xs text-gray-500">{does}</span>}</span>)}</div>
       </li>
     );
   };
@@ -87,7 +90,7 @@ function List({ event }) {
       <p className="text-sm font-semibold text-amber-400">{FLAG_TEXT[r.flag] || "This entry does not fit."}</p>
       <div className="flex flex-wrap gap-3">{version(r.name && r.name !== "Unknown" ? r.name : "Entry", r, null, "bib")}</div>
       {r.flag === "off_course" && <p className="text-xs text-gray-500">If the entry is right, change the bib&apos;s race in the Bib Tracker.</p>}
-      <div className="flex flex-wrap gap-2">{r.flag !== "off_course" && button(r.id, "Entry is right", () => acceptSighting(event.id, r.id), true)}{button(r.id, "Delete it", () => removeOdd(r))}</div>
+      <div className="flex flex-wrap gap-2">{r.flag !== "off_course" && button(r.id, "Entry is right", () => acceptSighting(event.id, r.id), true)}{button(r.id, "Delete entry", () => removeOdd(r))}</div>
     </li>
   );
   const double = (r) => (
@@ -103,7 +106,7 @@ function List({ event }) {
   return (
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-4xl mx-auto space-y-6">
-        <div><h1 className="text-2xl font-bold text-white">Review</h1><p className="text-gray-500 text-sm mt-1">Entries that do not agree. Net control&apos;s version stays until you decide, so this can wait for a quiet moment.</p></div>
+        <div><h1 className="text-2xl font-bold text-white">Review</h1><p className="text-gray-500 text-sm mt-1">Entries that do not agree. The NCO record stays until you decide, so this can wait for a quiet moment.</p></div>
         {error && <p role="alert" className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3">{error}</p>}
         {!data && !error && <p className="text-sm text-gray-500">Loading...</p>}
         {data && !left && <p data-empty className="flex items-center gap-2 text-sm text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-3"><Check className="w-4 h-4" /> Nothing to review.</p>}
@@ -115,7 +118,7 @@ function List({ event }) {
             <details data-section="Decided" className="bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-sm text-gray-300">
               <summary className="cursor-pointer font-semibold text-white">Decided{data.done.length === 50 ? " (latest 50)" : ` (${data.done.length})`}</summary>
               <ul className="mt-2 divide-y divide-gray-800">{data.done.map((r) => <li key={r.id} className="py-2">
-                <b className="text-white">{r.kind === "bib" ? `Bib ${(r.reason === "unheard" ? r.mine : r.theirs).bib}` : r.theirs.item}</b> {r.station_name}: {(ANSWERS[r.reason].find(([a]) => a === r.decision) || [])[1]}
+                <b className="text-white">{r.kind === "bib" ? `Bib ${(r.reason === "unheard" ? r.mine : r.theirs).bib}` : r.theirs.item}</b> {r.station_name}: {(answersOf(r).find(([a]) => a === r.decision) || [])[1]}
                 <span className="block text-xs text-gray-500">{REASON[r.reason]} · {r.decided_by}, {time(r.decided_at)}</span></li>)}</ul>
             </details>)}
         </>}

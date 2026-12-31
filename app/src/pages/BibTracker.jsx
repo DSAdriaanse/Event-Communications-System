@@ -1,3 +1,4 @@
+import NetNote from "@/components/NetNote";
 import { steady } from "@/lib/steady";
 import { useEffect, useState, useRef } from "react";
 import { db, mergeBib } from "@/api/ecs";
@@ -28,11 +29,13 @@ export default function BibTracker() {
   const load = async (silent = false) => {
     if (!activeEventId) { setLoading(false); return; }
     if (!silent) setLoading(true);
-    const [ps, sts, sps] = await Promise.all([
+    let got;
+    try { got = await Promise.all([
       db.participants.filter({ event_id: activeEventId }),
       db.aideStations.filter({ event_id: activeEventId }),
       db.raceStops.filter({ event_id: activeEventId }, "position"),
-    ]);
+    ]); } catch { setLoading(false); return; }       // no connection: keep what is there
+    const [ps, sts, sps] = got;
     setParticipants(ps.sort((a, b) => {
       const an = parseInt(a.bib_number) || 0;
       const bn = parseInt(b.bib_number) || 0;
@@ -165,6 +168,7 @@ export default function BibTracker() {
           </div>
         )}
 
+        <NetNote col="participants" event={activeEvent} />
         {/* Main content: list */}
         <div className="space-y-3">
           <div className="flex gap-2 flex-wrap">

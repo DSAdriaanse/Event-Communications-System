@@ -1,3 +1,5 @@
+import { isNetRow } from "@/lib/netRows";
+import NetNote, { FromNet } from "@/components/NetNote";
 import { steady } from "@/lib/steady";
 import { useAuth } from "@/components/PinGate";
 import Outbox from "@/components/bibtracker/Outbox";
@@ -10,7 +12,7 @@ import { useState, useEffect } from "react";
 import { db, reconcileRequest } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { Plus, Loader2, X, ListChecks } from "lucide-react";
-import { useWho, useWhoChange, who } from "@/lib/who";
+import { knownOperators, knownStations, useWho, useWhoChange, who } from "@/lib/who";
 import { formatEventDateTime, formatEventTime } from "@/lib/eventTime";
 
 // small dark check mark drawn inside the selected checkbox
@@ -91,6 +93,7 @@ function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz, b
             <span>{formatEventDateTime(req.made_at || req.created_date, tz)}{req.made_at && Date.parse(req.created_date) - Date.parse(req.made_at) > 120000 ? <span className="text-amber-400"> received {formatEventTime(req.created_date, tz, false)}</span> : null}</span>
             {req.form_code && <span>Form {req.form_code}</span>}{req.relay_code && <span>Sheet {req.relay_code}</span>}
             {req.acknowledged_by && <span>ACK {req.acknowledged_by}</span>}
+            <FromNet row={req} tz={tz} />
           </div>
           {req.notes && <p className="text-xs text-gray-500 mt-1 italic whitespace-pre-line">{req.notes}</p>}
           {twin && !bulk && (
@@ -102,7 +105,7 @@ function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz, b
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
         <span className={`text-xs font-semibold ${STATUS_COLORS[req.status]}`}>{STATUS_ICONS[req.status]} {req.status}</span>
-        {!bulk && <>
+        {!bulk && !isNetRow(req.id) && <>
         {!req.acknowledged && <button onClick={() => onAck([req])} className="text-xs font-semibold text-red-400 hover:text-white border border-red-500/50 hover:bg-red-500/20 px-2 py-1 rounded">ACK</button>}
         <select value={req.status} onChange={e => updateStatus(req, e.target.value)}
           className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-xs text-gray-300 focus:outline-none focus:border-cyan-500/50">
@@ -152,7 +155,7 @@ export default function ResourceRequests() {
       db.resourceRequests.filter({ event_id: activeEventId }, "-created_date"),
       db.aideStations.filter({ event_id: activeEventId }),
       db.operators.filter({ event_id: activeEventId }),
-    ]); } catch { setLoading(false); return; }       // no connection: keep what is there
+    ]); } catch { setStations((x) => (x.length ? x : knownStations(activeEventId))); setOperators((x) => (x.length ? x : knownOperators(activeEventId))); setLoading(false); return; }       // no connection: keep what is there
     const [reqs, sts, ops] = got;
     setRequests(reqs);
     setStations(sts);
@@ -365,6 +368,7 @@ export default function ResourceRequests() {
           </div>
         )}
 
+        <NetNote col="resource_requests" event={activeEvent} />
         {/* Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
