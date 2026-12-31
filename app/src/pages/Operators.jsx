@@ -1,3 +1,4 @@
+import { onResync } from "@/api/live";
 import { useList } from "@/lib/site";
 import ListSelect from "@/components/ListSelect";
 import { useEffect, useState } from "react";
@@ -46,7 +47,7 @@ export default function Operators() {
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, [activeEventId]);
+  useEffect(() => { load(); return onResync(load); }, [activeEventId]);
 
   const openNew = () => { setForm({ ...empty, license_class: licenses[0], status: statuses[0] }); setEditing(null); setShowForm(true); setCertInput(""); };
   const openEdit = (op) => { setForm({ ...op, certifications: op.certifications || [] }); setEditing(op.id); setShowForm(true); setCertInput(""); };

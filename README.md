@@ -173,12 +173,15 @@ Net control's version stays until somebody decides. A request with a higher prio
 
 ### Opening ECS without a connection
 
-Needs **https**. After a visit the browser keeps the program on the device, so ECS opens again without a connection. Signing in on a phone also takes along
-one event: its stations, callsigns, bibs and races (not the messages or anything else), and which station the person is at. An event's sign-in is kept until
-they press **Leave**, sign out, or the PIN changes. The PIN itself and an admin's sign-in are not kept: an admin can enter things offline and signs in again to send them.
+Needs **https**. While somebody is signed in, the browser keeps the program and a copy of the active event on the device, renewed every 5 minutes. So ECS
+opens again without a connection: a laptop goes straight to the event, a phone offers the volunteer page of its station or full ECS.
 
-- Before leaving coverage: open the volunteer page and look for **Opens offline** under the event's name.
-- Opened without a connection, ECS offers **Continue** at that station. The rest of ECS needs a connection.
+- The red bar says from when the copy is ("As of 21:40"). New entries wait and are sent later; changes to what others also use are refused.
+- **Race Timing is closed while offline**, also when it was open: without the other stations its times would be wrong. Bulk Entry, Review, Event Report, Events, API Interface and ECS Configuration need a connection too, but one that is open already stays open, so nothing typed is lost.
+- Not in the copy: other events, the history of each bib, the map background, and all but the latest 2000 log entries.
+- The copy has the operators' contact details. It is removed on **Sign Out** or **Leave**, when the PIN changes, and after a week without a connection. The PIN itself is never in it.
+- An event's sign-in is kept with it, so entries go out by themselves when the connection is back. An admin's is not: opened offline, ECS shows the event as an operator sees it, and asks to sign in again afterwards.
+- Before leaving coverage, look for **Opens offline** in the sidebar, or under the event's name on the volunteer page. Somebody who only used the volunteer page has only that page offline.
 - On an iPhone, add ECS to the Home Screen and sign in from there. Safari may clear what it stored for a site that was not used for 7 days.
 
 ### Paper Forms

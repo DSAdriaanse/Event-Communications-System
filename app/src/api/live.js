@@ -17,6 +17,7 @@ const ASLEEP_MS = 30 * 1000;
 
 const resyncers = new Set();
 const watchers = new Set();
+const downs = new Set();
 let started = false;
 let live = navigator.onLine !== false;                     // false while the live connection is down or the server does not answer
 let feed = true, answers = navigator.onLine !== false;     // the two halves of it
@@ -45,8 +46,15 @@ async function beat() {
   answers = ok;
   const was = live;
   update();
+  if (!ok) fell();
   if (!was && live) { resync(); checkSession(); }
 }
+
+const fell = () => { [...downs].forEach((f) => f()); downs.clear(); };
+/** The server does not answer at all. (Live updates alone can be down while it does.) */
+export const serverDown = () => !answers;
+/** Call fn once, when the server stops answering. Returns a function that takes it back. */
+export function onDown(fn) { downs.add(fn); return () => { downs.delete(fn); }; }
 
 function onConnect() {
   const missed = !live;
@@ -104,7 +112,8 @@ function start() {
   });
   setInterval(checkSession, CHECK_MS);
   setInterval(beat, BEAT_MS);
-  window.addEventListener('offline', () => { answers = false; update(); });
+  beat();                                          // a link can be dead from the start
+  window.addEventListener('offline', () => { answers = false; update(); fell(); });
   window.addEventListener('online', beat);
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {

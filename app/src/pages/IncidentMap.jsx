@@ -206,9 +206,9 @@ export default function IncidentMap() {
   // APRS.fi heartbeat — fires while this page is open; backend enforces 5-min cooldown
   // so only the first caller per window actually hits the APRS.fi API.
   useEffect(() => {
-    callFunction('aprsFiTracker', {});
+    callFunction('aprsFiTracker', {}).catch(() => {});
     const interval = setInterval(() => {
-      callFunction('aprsFiTracker', {});
+      callFunction('aprsFiTracker', {}).catch(() => {});
     }, 60000); // ping every minute; backend skips if < 5 min since last real call
     return () => clearInterval(interval);
   }, []);

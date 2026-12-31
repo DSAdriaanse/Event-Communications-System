@@ -1,3 +1,4 @@
+import { useOffline } from "@/api/live";
 import RaceTag from "@/components/RaceTag";
 import { useState } from "react";
 import { db } from "@/api/ecs";
@@ -26,6 +27,7 @@ const UPDATE_ICON = {
 };
 
 export default function BibParticipantDetail({ participant, event, updates, stations = [], stops = [], races = [], onClose, onRefresh, onDelete, tz = "America/Phoenix" }) {
+  const offline = useOffline();
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ bib_number: participant.bib_number, runner_name: participant.runner_name, notes: participant.notes || "", race_id: participant.race_id || "" });
   const [editingUpdate, setEditingUpdate] = useState(null);
@@ -177,10 +179,10 @@ export default function BibParticipantDetail({ participant, event, updates, stat
 
           {/* History */}
           <div className="px-6 py-4">
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">History ({updates.length})</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">History{offline && !updates.length ? "" : ` (${updates.length})`}</p>
             {error && <p role="alert" className="text-sm text-red-400 mb-3">{error}</p>}
             {sorted.length === 0 ? (
-              <p className="text-sm text-gray-600 italic">No updates recorded.</p>
+              <p className="text-sm text-gray-600 italic">{offline ? "The history needs a connection." : "No updates recorded."}</p>
             ) : (
               <div className="space-y-2">
                 {sorted.map(upd => (

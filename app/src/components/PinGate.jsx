@@ -2,13 +2,15 @@ import Logo from "@/components/Logo";
 import { useSite } from "@/lib/site";
 import Copyright from "@/components/Copyright";
 import { useState, useEffect, createContext, useContext } from "react";
-import { db } from "@/api/ecs";
+import { db, fetchRows } from "@/api/ecs";
 import { pb, ecsLogin, fetchPublicEvents } from "@/api/pb";
 import { Radio, Lock, Eye, EyeOff, Smartphone } from "lucide-react";
 import { useEvent } from "@/components/EventContext";
 import { useLive, useOffline } from "@/api/live";
+import { copyInfo, openedFromCopy, setOpenedFromCopy, takeCopy } from "@/api/copy";
 import OfflineStart, { who } from "@/components/OfflineStart";
-import { fetchPhoneData, keepPhoneData, loadPhone, savePhone } from "@/lib/phone";
+import { reachable } from "@/lib/outbox";
+import { keepPhoneData, loadPhone, phoneData, resumeToken, savePhone } from "@/lib/phone";
 
 function isMobileOrTablet() {
   return /Mobi|Android|iPad|Tablet|Touch/i.test(navigator.userAgent) ||
@@ -268,14 +270,14 @@ function LoginScreen({ events, onAuth, notice }) {
 
 // ─── PROVIDER ─────────────────────────────────────────────────────────────────
 export function PinGateProvider({ children }) {
-  const { selectEvent, activeEvent } = useEvent();
+  const { selectEvent, activeEvent, loadEvents, loading: loadingEvents } = useEvent();
   const live = useLive(), offline = useOffline();
-  const [auth, setAuth] = useState(() => (pb.authStore.isValid ? loadSession() : null));
+  const [auth, setAuth] = useState(() => (pb.authStore.isValid || openedFromCopy() ? loadSession() : null));
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!pb.authStore.isValid) clearSession();
+    if (!pb.authStore.isValid && !openedFromCopy()) clearSession();
     fetchPublicEvents()
       .then((evs) => setEvents(evs.filter((e) => e.status !== "Archived")))
       .catch(() => setEvents([]))
@@ -294,26 +296,63 @@ export function PinGateProvider({ children }) {
   }), []);
 
   const handleAuth = (session, eventId) => {
+    setOpenedFromCopy(false);
     saveSession(session);
     setNotice("");
     setAuth(session);
     if (eventId) selectEvent(eventId);
   };
 
-  // Take this event along, so that a station can go on when ECS is opened again without a connection. For an admin on phones only.
+  // Opened without a connection: the event as this device last saw it, as an operator. The sign-in of an event is kept (lib/phone.js), an
+  // admin's is not.
+  const openCopy = () => {
+    const info = copyInfo(), p = loadPhone();
+    if (!info) return;
+    const session = { role: "user", eventId: info.eventId };
+    setOpenedFromCopy(true);
+    if (p?.eventId === info.eventId) resumeToken(p);
+    saveSession(session);
+    setNotice("");
+    selectEvent(info.eventId);
+    setAuth(session);
+    loadEvents();
+  };
+  const nobody = offline && !loading && (!auth || (!activeEvent && !loadingEvents));
+  const laptop = !isMobileOrTablet();
+  useEffect(() => { if (nobody && !auth && laptop && copyInfo()) openCopy(); }, [nobody]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Back online. With a sign-in it goes on, and the server checks it (api/live.js). Without one, somebody has to sign in now.
+  useEffect(() => {
+    if (!live || !auth || !openedFromCopy()) return;
+    let gone = false;
+    reachable().then((ok) => {
+      if (!ok || gone) return;
+      setOpenedFromCopy(false);
+      if (pb.authStore.isValid) return;
+      clearSession();
+      setNotice("You are back online. Sign in to go on, and to send what is waiting.");
+      setAuth(null);
+    });
+    return () => { gone = true; };
+  }, [live, auth]);
+
+  // Take this event along: all of it for ECS, and the few lists of the volunteer page.
   const eventId = activeEvent?.id;
   useEffect(() => {
-    if (!auth || !eventId || (auth.role === "admin" && !isMobileOrTablet())) return;
+    if (!auth || !eventId) return;
     let gone = false;
     const take = async () => {
       try {
-        const d = await fetchPhoneData(eventId), old = loadPhone();
+        if (!pb.authStore.isValid) return;
+        const tables = await takeCopy(eventId, fetchRows), old = loadPhone();
+        if (!tables) return;
+        const d = phoneData(tables);
         if (gone || !pb.authStore.isValid || (auth.role === "admin" && old?.token)) return;      // a station's sign-in stays
         const st = d.stations.find((s) => s.id === localStorage.getItem("ecs_bib_station"));
         if (await keepPhoneData(eventId, d) && !gone) savePhone({ eventId, eventName: d.event.name, stationId: st?.id || null, stationName: st?.name || null, callsign: localStorage.getItem("ecs_callsign") || null }, auth.role === "admin" ? "" : pb.authStore.token);
       } catch { /* next time */ }
     };
-    const t = setTimeout(take, 3000), i = setInterval(take, 10 * 60 * 1000);
+    const t = setTimeout(take, 3000), i = setInterval(take, 5 * 60 * 1000);
     return () => { gone = true; clearTimeout(t); clearInterval(i); };
   }, [auth, eventId]);
 
@@ -331,8 +370,7 @@ export function PinGateProvider({ children }) {
     );
   }
 
-  // opened without a connection: nothing of the event is here, except for what a station needs
-  if (offline && (!auth || !activeEvent)) return <OfflineStart />;
+  if (nobody && !(laptop && !auth && copyInfo())) return <OfflineStart onOpen={openCopy} />;
 
   if (!auth) {
     return <LoginScreen events={events} onAuth={handleAuth} notice={notice} />;

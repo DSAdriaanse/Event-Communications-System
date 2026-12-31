@@ -1,3 +1,4 @@
+import { onResync } from "@/api/live";
 import ListSelect from "@/components/ListSelect";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
@@ -83,7 +84,7 @@ export default function AideStations() {
     setFrequencies(activeEventId ? allFreqs.filter(f => f.event_id === activeEventId) : allFreqs);
     setLoading(false);
   };
-  useEffect(() => { load(); }, [activeEventId]);
+  useEffect(() => { load(); return onResync(load); }, [activeEventId]);
 
   const onDragEnd = async (result) => {
     if (!result.destination) return;
