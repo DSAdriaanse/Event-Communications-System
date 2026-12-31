@@ -268,7 +268,7 @@ export default function OverlayPanel({ eventId, overlays, hidden, toggleHidden, 
         <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Overlays</h2>
         <button onClick={() => input.current?.click()} disabled={busy || !eventId}
           title={eventId ? "Upload a GPX, KML or KMZ file" : "Select an event first"}
-          className="flex items-center gap-1.5 px-2 py-1 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded text-[11px] text-gray-300 disabled:opacity-40">
+          className="edit-only flex items-center gap-1.5 px-2 py-1 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded text-[11px] text-gray-300 disabled:opacity-40">
           <Upload className="w-3 h-3" /> {busy ? "Working…" : "Upload"}
         </button>
         <input ref={input} type="file" accept=".gpx,.kml,.kmz" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
@@ -283,12 +283,12 @@ export default function OverlayPanel({ eventId, overlays, hidden, toggleHidden, 
               <div className="flex items-center gap-2">
                 <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: overlayStyle(o).track }} />
                 <span className={`text-xs font-medium truncate flex-1 ${off ? "text-gray-500" : "text-white"}`} title={o.source_file}>{o.name}</span>
-                <button onClick={() => setStyling(styling === o.id ? null : o.id)} title="Colors and symbols" className={`cursor-pointer ${styling === o.id ? "text-cyan-400" : "text-gray-500 hover:text-white"}`}><Palette className="w-3.5 h-3.5" /></button>
+                <button onClick={() => setStyling(styling === o.id ? null : o.id)} title="Colors and symbols" className={`edit-only cursor-pointer ${styling === o.id ? "text-cyan-400" : "text-gray-500 hover:text-white"}`}><Palette className="w-3.5 h-3.5" /></button>
                 <button onClick={() => toggleHidden(o.id)} title={off ? "Show on my map" : "Hide on my map"} className="text-gray-500 hover:text-white cursor-pointer">{off ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}</button>
                 <button onClick={() => onFocus(o.id)} title="Zoom to overlay" className="text-gray-500 hover:text-white cursor-pointer"><Maximize2 className="w-3.5 h-3.5" /></button>
-                <button onClick={() => remove(o)} title="Delete overlay" className="text-gray-500 hover:text-red-400 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
+                <button onClick={() => remove(o)} title="Delete overlay" className="edit-only text-gray-500 hover:text-red-400 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
               </div>
-              {styling === o.id && <StyleEditor overlay={o} save={(patch) => restyle(o.id, patch)} />}
+              {styling === o.id && <div className="edit-only"><StyleEditor overlay={o} save={(patch) => restyle(o.id, patch)} /></div>}
               <p className="text-[11px] text-gray-500 mt-1">{s.waypoints} waypoint{s.waypoints === 1 ? "" : "s"} · {s.lines} route/track{s.lines === 1 ? "" : "s"} · {s.areas} area{s.areas === 1 ? "" : "s"}</p>
             </div>
           );

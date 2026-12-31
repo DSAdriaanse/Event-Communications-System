@@ -92,7 +92,7 @@ export default function BibParticipantDetail({ participant, event, updates, stat
             {!confirmDelete ? (
               <button
                 onClick={() => setConfirmDelete(true)}
-                className="flex items-center gap-1.5 whitespace-nowrap px-2 sm:px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 rounded-lg transition-all"
+                className="edit-only flex items-center gap-1.5 whitespace-nowrap px-2 sm:px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 rounded-lg transition-all"
               >
                 <Trash2 className="w-3.5 h-3.5" /> Delete Bib
               </button>
@@ -169,7 +169,7 @@ export default function BibParticipantDetail({ participant, event, updates, stat
                 </div>
                 <button
                   onClick={() => { setEditing(true); setForm({ bib_number: participant.bib_number, runner_name: participant.runner_name, notes: participant.notes || "", race_id: participant.race_id || "" }); }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-gray-400 hover:text-cyan-400 hover:bg-gray-800 rounded-lg transition-all flex-shrink-0"
+                  className="edit-only flex items-center gap-1.5 px-3 py-1.5 text-xs text-gray-400 hover:text-cyan-400 hover:bg-gray-800 rounded-lg transition-all flex-shrink-0"
                 >
                   <Edit2 className="w-3.5 h-3.5" /> Edit
                 </button>
@@ -231,8 +231,8 @@ export default function BibParticipantDetail({ participant, event, updates, stat
                           </div>
                         </div>
                         <div className="flex gap-1.5 flex-shrink-0">
-                          {upd.update_type !== "Check" && <button onClick={() => startEditUpdate(upd)} className="p-1 text-gray-600 hover:text-cyan-400 transition-colors"><Edit2 className="w-3.5 h-3.5" /></button>}
-                          <button onClick={() => deleteUpdate(upd)} className="p-1 text-gray-600 hover:text-red-400 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
+                          {upd.update_type !== "Check" && <button onClick={() => startEditUpdate(upd)} className="edit-only p-1 text-gray-600 hover:text-cyan-400 transition-colors"><Edit2 className="w-3.5 h-3.5" /></button>}
+                          <button onClick={() => deleteUpdate(upd)} className="edit-only p-1 text-gray-600 hover:text-red-400 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
                       </div>
                     )}

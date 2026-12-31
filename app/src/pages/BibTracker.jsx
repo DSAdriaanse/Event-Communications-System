@@ -137,11 +137,11 @@ export default function BibTracker() {
           </div>
           <div className="flex gap-2">
             <button onClick={() => setShowImport(true)}
-              className="flex items-center gap-2 whitespace-nowrap px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-300 transition-all">
+              className="edit-only flex items-center gap-2 whitespace-nowrap px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-300 transition-all">
               <Upload className="w-3.5 h-3.5" /> Import CSV
             </button>
             <button onClick={() => setShowAdd(true)}
-              className="flex items-center gap-2 whitespace-nowrap px-3 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-xs transition-all">
+              className="edit-only flex items-center gap-2 whitespace-nowrap px-3 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-xs transition-all">
               <Plus className="w-3.5 h-3.5" /> Add Participant
             </button>
           </div>
@@ -164,12 +164,12 @@ export default function BibTracker() {
         </div>
 
         {/* Quick Entry */}
-        <BibQuickEntry key={activeEventId} event={activeEvent || { id: activeEventId }} stations={stations} participants={participants} onSaved={() => load(true)} />
+        <div className="edit-only"><BibQuickEntry key={activeEventId} event={activeEvent || { id: activeEventId }} stations={stations} participants={participants} onSaved={() => load(true)} /></div>
 
         {doubles.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3 text-sm text-amber-400">
             <span>Listed more than once:</span>
-            {doubles.map(b => <button key={b} onClick={() => merge(b)} className="px-2 py-1 rounded-lg border border-amber-500/40 text-xs font-semibold hover:bg-amber-500/20">Merge bib {b}</button>)}
+            {doubles.map(b => <button key={b} onClick={() => merge(b)} className="edit-only px-2 py-1 rounded-lg border border-amber-500/40 text-xs font-semibold hover:bg-amber-500/20">Merge bib {b}</button>)}
           </div>
         )}
 

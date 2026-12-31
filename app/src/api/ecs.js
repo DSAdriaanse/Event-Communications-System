@@ -70,11 +70,22 @@ function buildFilter(query) {
   return pb.filter(parts.join(' && '), params);
 }
 
+// The page that is open is only to read in this mode (Layout.jsx). Its buttons are hidden, and this is for the one that was forgotten.
+// What people enter (lib/outbox.js) never comes through here: it is always taken.
+let reading = false;
+export const setReading = (on) => { reading = on; };
+function mayEdit(quiet) {
+  if (!reading) return;
+  if (!quiet) window.dispatchEvent(new CustomEvent('ecs-not-saved', { detail: 'read' }));
+  throw Object.assign(new Error('This page is read only in your mode. Switch the mode in the sidebar to change it.'), { status: 0 });
+}
+
 /**
  * A change to what others also change does not wait for a connection: it is refused, and said so on every page (LiveStatus.jsx).
  * quiet: the caller says so itself. A dead link can hang for minutes, so give up after a while.
  */
-async function online(send, quiet, id) {
+async function online(send, quiet, id, col) {
+  if (!['events', 'nco_tasks'].includes(col)) mayEdit(quiet);          // a text that is still being saved, and task alerts, go on on every page
   // heard by radio, or still waiting on this device: not a record of the server, so there is nothing to change yet
   if (isNetRow(id)) { if (!quiet) window.dispatchEvent(new CustomEvent('ecs-not-saved')); throw Object.assign(new Error('This is not on the server yet. Go online to change it.'), { status: 0 }); }
   try { return await send({ signal: AbortSignal.timeout(20000) }); }
@@ -117,9 +128,9 @@ function entity(name) {
     /** Number of matching records, without downloading them. */
     count: (query) => readOr(async () => (await c().getList(1, 1, { filter: buildFilter(query), fields: 'id' })).totalItems, () => countCopy(col, query)),
     get: (id) => readOr(async () => norm(await c().getOne(id)), async () => (await fromCopy(col, { id }))?.[0]),
-    create: async (data) => norm(await online((o) => c().create(cleanBody(data, true, col), o))),
-    update: async (id, data, { quiet } = {}) => norm(await online((o) => c().update(id, cleanBody(data, false, col), o), quiet, id)),
-    delete: async (id) => { await online((o) => c().delete(id, o), false, id); return { success: true }; },
+    create: async (data) => norm(await online((o) => c().create(cleanBody(data, true, col), o), false, '', col)),
+    update: async (id, data, { quiet } = {}) => norm(await online((o) => c().update(id, cleanBody(data, false, col), o), quiet, id, col)),
+    delete: async (id) => { await online((o) => c().delete(id, o), false, id, col); return { success: true }; },
     bulkCreate: async (rows) => Promise.all((rows || []).map((r) => c().create(cleanBody(r, true, col)).then(norm))),
     /**
      * Realtime: returns an unsubscribe function synchronously. callback({type, id, data}).
@@ -185,8 +196,9 @@ export async function callFunction(fn, params) {
   return { data, status: res.status };
 }
 
-/** Replace a race's whole course (admins). Resolves to the saved stops; rejects with a readable message. */
+/** Replace a race's whole course. Resolves to the saved stops; rejects with a readable message. */
 export async function saveCourse(raceId, stops) {
+  mayEdit(true);
   const res = await fetch('/api/ecs/course', {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: pb.authStore.token },
@@ -227,10 +239,10 @@ export const recordCheck = (entry) => post('/api/ecs/check', entry, 'Could not s
 export const recordEntry = (entry) => post('/api/ecs/entry', entry, 'Could not save the entry');
 
 /** One list that was read over the radio, saved as a whole. Resolves to { code, summary } or { received }: that sheet was entered before. */
-export const saveRelayForm = (form) => post('/api/ecs/relay-form', form, 'Could not save the form');
+export const saveRelayForm = async (form) => { mayEdit(true); return post('/api/ecs/relay-form', form, 'Could not save the form'); };
 
 /** Whether a request marked as a possible double is the same as the other one. */
-export const reconcileRequest = (id, same) => post('/api/ecs/reconcile', { id, same }, 'Could not save it');
+export const reconcileRequest = async (id, same) => { mayEdit(true); return post('/api/ecs/reconcile', { id, same }, 'Could not save it'); };
 
 const getReviews = async (eventId, more = '') => {
   const res = await fetch(`/api/ecs/reviews?eventId=${encodeURIComponent(eventId)}${more}`, { headers: { authorization: pb.authStore.token }, signal: AbortSignal.timeout(15000) }).catch(() => null);
@@ -242,10 +254,10 @@ const getReviews = async (eventId, more = '') => {
 export const loadReviews = (eventId) => getReviews(eventId);
 export const countReviews = async (eventId) => (await getReviews(eventId, '&count=1')).count;
 /** decision: "mine" (net control's version) | "theirs" | "both". Resolves to { already } when somebody was first. */
-export const decideReview = (id, decision) => post('/api/ecs/review', { id, decision }, 'Could not save it');
+export const decideReview = async (id, decision) => { mayEdit(true); return post('/api/ecs/review', { id, decision }, 'Could not save it'); };
 
 /** An update for a station without internet: { eventId, stationId, base, state, lines, callsign }. Resolves to { number, at }. */
-export const makeStationUpdate = (update) => post('/api/ecs/station-update', update, 'Could not make the update');
+export const makeStationUpdate = async (update) => { mayEdit(true); return post('/api/ecs/station-update', update, 'Could not make the update'); };
 
 /** { prefix } for the sheet codes of this device at a station: { eventId, stationId, device }. */
 export const fetchPrefix = (who) => post('/api/ecs/relay-prefix', who, 'Could not get a code');
@@ -267,10 +279,10 @@ export async function stationReports(eventId) {
 }
 
 /** A questioned entry is right after all. Resolves to the entry with its visit. */
-export const acceptSighting = (eventId, id) => post('/api/ecs/accept-sighting', { eventId, id }, 'Could not accept the entry');
+export const acceptSighting = async (eventId, id) => { mayEdit(true); return post('/api/ecs/accept-sighting', { eventId, id }, 'Could not accept the entry'); };
 
 /** One record out of several with the same bib, keeping all their sightings. */
-export const mergeBib = (eventId, bib) => post('/api/ecs/merge-bib', { eventId, bib }, 'Could not merge the bib');
+export const mergeBib = async (eventId, bib) => { mayEdit(true); return post('/api/ecs/merge-bib', { eventId, bib }, 'Could not merge the bib'); };
 
 /** The key that makes an event's report links work without a login. */
 export async function fetchReportKey(eventId) {

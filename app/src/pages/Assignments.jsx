@@ -171,7 +171,7 @@ export default function Assignments() {
             <h1 className="text-2xl font-bold text-white">Personnel Assignments</h1>
             <p className="text-gray-500 text-sm mt-1">{assignments.length} total assignments{activeEvent ? ` · ${activeEvent.name}` : ""}</p>
           </div>
-          <button onClick={openNew} className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm">
+          <button onClick={openNew} className="edit-only flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm">
             <Plus className="w-4 h-4" /> New Assignment
           </button>
         </div>
@@ -225,7 +225,7 @@ export default function Assignments() {
                   {isOpen && (
                     <div className="border-t border-gray-800">
                       <div className="hidden md:grid grid-cols-5 gap-3 px-6 py-2 text-xs text-gray-600 font-medium uppercase tracking-wider bg-gray-950/40">
-                        <span>Operator</span><span>Role</span><span>Status</span><span>Time</span><span className="text-right">Actions</span>
+                        <span>Operator</span><span>Role</span><span>Status</span><span>Time</span><span className="edit-grip text-right">Actions</span>
                       </div>
                       {stationAssignments.map(a => (
                         <div key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-5 gap-3 px-4 md:px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
@@ -240,8 +240,8 @@ export default function Assignments() {
                           </span>
                           </div>
                           <div className="flex items-center justify-end gap-2">
-                            <button onClick={() => openEdit(a)} className="p-1.5 text-gray-500 hover:text-cyan-400"><Edit2 className="w-4 h-4" /></button>
-                            <button onClick={() => del(a.id)} className="p-1.5 text-gray-500 hover:text-red-400"><Trash2 className="w-4 h-4" /></button>
+                            <button onClick={() => openEdit(a)} className="edit-only p-1.5 text-gray-500 hover:text-cyan-400"><Edit2 className="w-4 h-4" /></button>
+                            <button onClick={() => del(a.id)} className="edit-only p-1.5 text-gray-500 hover:text-red-400"><Trash2 className="w-4 h-4" /></button>
                           </div>
                         </div>
                       ))}
@@ -261,7 +261,7 @@ export default function Assignments() {
                 {!collapsed["__unmatched__"] && (
                   <div className="border-t border-gray-800">
                     <div className="hidden md:grid grid-cols-5 gap-3 px-6 py-2 text-xs text-gray-600 font-medium uppercase tracking-wider bg-gray-950/40">
-                      <span>Operator</span><span>Station</span><span>Role</span><span>Status</span><span className="text-right">Actions</span>
+                      <span>Operator</span><span>Station</span><span>Role</span><span>Status</span><span className="edit-grip text-right">Actions</span>
                     </div>
                     {noStation.map(a => (
                       <div key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-5 gap-3 px-4 md:px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
@@ -273,8 +273,8 @@ export default function Assignments() {
                         <span><span className={`inline-block px-2 py-0.5 rounded-full text-xs border ${STATUS_COLORS[a.status]}`}>{a.status}</span></span>
                         </div>
                         <div className="flex items-center justify-end gap-2">
-                          <button onClick={() => openEdit(a)} className="p-1.5 text-gray-500 hover:text-cyan-400"><Edit2 className="w-4 h-4" /></button>
-                          <button onClick={() => del(a.id)} className="p-1.5 text-gray-500 hover:text-red-400"><Trash2 className="w-4 h-4" /></button>
+                          <button onClick={() => openEdit(a)} className="edit-only p-1.5 text-gray-500 hover:text-cyan-400"><Edit2 className="w-4 h-4" /></button>
+                          <button onClick={() => del(a.id)} className="edit-only p-1.5 text-gray-500 hover:text-red-400"><Trash2 className="w-4 h-4" /></button>
                         </div>
                       </div>
                     ))}
@@ -303,7 +303,7 @@ export default function Assignments() {
                   {isOpen && (
                     <div className="border-t border-gray-800">
                       <div className="hidden md:grid grid-cols-5 gap-3 px-6 py-2 text-xs text-gray-600 font-medium uppercase tracking-wider bg-gray-950/40">
-                        <span>Station</span><span>Role</span><span>Status</span><span>Time</span><span className="text-right">Actions</span>
+                        <span>Station</span><span>Role</span><span>Status</span><span>Time</span><span className="edit-grip text-right">Actions</span>
                       </div>
                       {opAssignments.map(a => (
                         <div key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-5 gap-3 px-4 md:px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
@@ -318,8 +318,8 @@ export default function Assignments() {
                           </span>
                           </div>
                           <div className="flex items-center justify-end gap-2">
-                            <button onClick={() => openEdit(a)} className="p-1.5 text-gray-500 hover:text-cyan-400"><Edit2 className="w-4 h-4" /></button>
-                            <button onClick={() => del(a.id)} className="p-1.5 text-gray-500 hover:text-red-400"><Trash2 className="w-4 h-4" /></button>
+                            <button onClick={() => openEdit(a)} className="edit-only p-1.5 text-gray-500 hover:text-cyan-400"><Edit2 className="w-4 h-4" /></button>
+                            <button onClick={() => del(a.id)} className="edit-only p-1.5 text-gray-500 hover:text-red-400"><Trash2 className="w-4 h-4" /></button>
                           </div>
                         </div>
                       ))}

@@ -4,11 +4,11 @@ const MAX_STOPS = 500;
 
 /** POST /api/ecs/course { raceId, stops: [{ id?, station_id, mile, cutoff }] } : replaces a race's course, all or nothing. */
 function saveCourse(e) {
-  if (!e.auth || e.auth.getString("role") !== "admin") throw new ForbiddenError("Only an admin can change a course.");
   const body = e.requestInfo().body || {};
   let race;
   try { race = $app.findRecordById("races", String(body.raceId || "")); } catch (_) { throw new NotFoundError("Race not found."); }
   const eventId = race.getString("event_id");
+  require(`${__hooks}/lib/tracking.js`).access(e, eventId);
   const stops = body.stops;
   if (!Array.isArray(stops)) throw new BadRequestError("stops must be a list.");
   if (stops.length > MAX_STOPS) throw new BadRequestError(`A course can have at most ${MAX_STOPS} stops.`);

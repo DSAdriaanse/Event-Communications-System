@@ -1,3 +1,4 @@
+import { useAccess } from "@/lib/mode";
 import { steady } from "@/lib/steady";
 import Outbox from "@/components/bibtracker/Outbox";
 import { isModuleEnabled } from "@/lib/modules";
@@ -66,7 +67,7 @@ function TaskForm({ task, tz, onSave, onCancel }) {
 
 export default function NetControl() {
   const { activeEvent, activeEventId } = useEvent();
-  const { canEdit, isAdmin } = useAuth();
+  const { isAdmin } = useAuth(), { canEdit, mode: as } = useAccess();
   const tz = activeEvent?.timezone || "America/Phoenix";
   const { tasks, assignments, operators, t } = useNcoTasks(activeEvent);
   const { mode, sound } = useAlertPrefs();
@@ -111,7 +112,7 @@ export default function NetControl() {
   const blocked = mode === "off" ? "No alerts: they are switched off on this device."
     : activeEvent.status !== "Active" ? `No alerts: this event is "${activeEvent.status || "Planning"}". Set it to Active on the Events page.`
     : !isModuleEnabled(activeEvent, "NetControl") ? "No alerts: the NCO Task Assistant is switched off for this event."
-    : mode === "auto" && !isAdmin && !isNetControl(callsign, activeEvent, assignments, t, operators) ? `No alerts: ${callsign.trim() ? `${callsign.trim()} is not net control right now` : "enter your callsign"}. Net control is the event's NCS callsign, or the role Net Control Operator, on the operator or on an assignment during its times. Or choose Always.`
+    : mode === "auto" && as !== "nco" && !isAdmin && !isNetControl(callsign, activeEvent, assignments, t, operators) ? `No alerts: ${callsign.trim() ? `${callsign.trim()} is not net control right now` : "you are not net control"}. Set the mode in the sidebar to Net Control. Without that, net control is the event's NCS callsign, or the role Net Control Operator, on the operator or on an assignment during its times.`
     : !tasks?.length ? "No alerts: this event has no tasks yet." : "";
 
   return (
@@ -164,10 +165,10 @@ export default function NetControl() {
                   {x.done_at && <p className="text-gray-500">Done {time(Date.parse(x.done_at))}{x.done_by ? ` by ${x.done_by}` : ""}</p>}
                 </div>
                 <div className="flex items-center gap-1 justify-self-end">
-                  {x.done_at && <button onClick={() => act(() => undoDone(x, activeEvent))} title="Not done after all" className="p-2 text-gray-600 hover:text-gray-300"><Undo2 className="w-3.5 h-3.5" /></button>}
+                  {x.done_at && <button onClick={() => act(() => undoDone(x, activeEvent))} title="Not done after all" className="edit-only p-2 text-gray-600 hover:text-gray-300"><Undo2 className="w-3.5 h-3.5" /></button>}
                   {canEdit && <button onClick={() => setEditing(x.id)} title="Edit task" className="p-2 text-gray-600 hover:text-gray-300"><Pencil className="w-3.5 h-3.5" /></button>}
                   {canEdit && <button onClick={() => remove(x)} title="Delete task" className="p-2 text-gray-600 hover:text-red-400"><Trash2 className="w-3.5 h-3.5" /></button>}
-                  <button onClick={() => { setNote(""); setError(""); setDoing(x); }} className={`ml-1 px-3 py-2 rounded-lg text-xs font-semibold ${level === "ok" ? "bg-gray-800 hover:bg-gray-700 text-gray-300" : "bg-cyan-500 hover:bg-cyan-400 text-gray-950"}`}>Done</button>
+                  <button onClick={() => { setNote(""); setError(""); setDoing(x); }} className={`edit-only ml-1 px-3 py-2 rounded-lg text-xs font-semibold ${level === "ok" ? "bg-gray-800 hover:bg-gray-700 text-gray-300" : "bg-cyan-500 hover:bg-cyan-400 text-gray-950"}`}>Done</button>
                 </div>
               </div>
             );

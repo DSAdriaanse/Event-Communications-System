@@ -1,5 +1,5 @@
 import { useEvent } from "@/components/EventContext";
-import { useAuth } from "@/components/PinGate";
+import { useAccess } from "@/lib/mode";
 import { MessageSquareText } from "lucide-react";
 import RichText, { RichView } from "@/components/RichText";
 import { SaveButton, SharedTextNotice } from "@/components/SharedTextStatus";
@@ -7,7 +7,7 @@ import { useSharedText } from "@/lib/useSharedText";
 
 export default function Discussion() {
   const { activeEvent, activeEventId } = useEvent();
-  const { canEdit } = useAuth();
+  const { canEdit } = useAccess();
   const text = useSharedText("discussion");
 
   if (!activeEventId) {

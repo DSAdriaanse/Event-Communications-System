@@ -1,3 +1,4 @@
+import { useAccess } from "@/lib/mode";
 import { onResync } from "@/api/live";
 import { useList } from "@/lib/site";
 import { useEffect, useState, useRef, useCallback } from "react";
@@ -48,6 +49,7 @@ function snap15(ms) { return Math.round(ms / SNAP_MS) * SNAP_MS; }
 export default function EventSchedule() {
   const roles = useList("role");
    const { activeEventId } = useEvent();
+  const { canEdit } = useAccess();
    const [event, setEvent] = useState(null);
    const [stations, setStations] = useState([]);
    const [assignments, setAssignments] = useState([]);
@@ -116,6 +118,7 @@ export default function EventSchedule() {
   // --- Drag logic (shared for assignments and stations) ---
   // type: "assignment" | "station"
   const startDrag = useCallback((e, item, edge, type) => {
+    if (!canEdit) return;
     e.preventDefault();
     const origStart = type === "station" ? toMs(item.start_datetime) : toMs(item.start_time);
     const origEnd   = type === "station" ? toMs(item.end_datetime)   : toMs(item.end_time);
@@ -186,6 +189,7 @@ export default function EventSchedule() {
 
   // Click on timeline row to place an unscheduled assignment
   const placeAssignment = useCallback(async (e, assignment) => {
+    if (!canEdit) return;
     const rect = timelineRef.current?.getBoundingClientRect();
     if (!rect) return;
     const clickPct = (e.clientX - rect.left) / rect.width;

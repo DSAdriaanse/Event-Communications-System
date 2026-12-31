@@ -1,3 +1,6 @@
+import { useAuth } from "@/components/PinGate";
+import { setMode, useMode } from "@/lib/mode";
+import { MODES } from "@/lib/modules";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Pencil } from "lucide-react";
@@ -10,11 +13,12 @@ import { keepStations, setWho, stationIn, useWho } from "@/lib/who";
 const OTHER = "*";
 const field = "w-full bg-gray-800 border border-cyan-500/40 rounded-md px-2 py-1 text-xs text-white focus:outline-none focus:border-cyan-500";
 
-/** "Operator: K6DSA (edit)" and "Station: Casa Blanca (edit)" in the sidebar. */
+/** "Operator: TEST100 (edit)", "Station: Casa Blanca (edit)" and the mode in the sidebar. */
 export default function WhoAndWhere({ eventId, className = "px-3" }) {
   const me = useWho();
   const [lists, setLists] = useState({ stations: [], operators: [] });
   const [edit, setEdit] = useState("");
+  const { isAdmin } = useAuth(), mode = useMode();
   useEffect(() => {
     let gone = false;
     const load = () => Promise.all([db.aideStations.filter({ event_id: eventId }), db.operators.filter({ event_id: eventId })]).then(([stations, operators]) => { if (!gone) { setLists({ stations, operators }); keepStations(eventId, stations, operators); } }).catch(() => {});
@@ -26,6 +30,8 @@ export default function WhoAndWhere({ eventId, className = "px-3" }) {
   const station = stationIn(lists.stations, me), typing = edit === "typing" || (edit === "operator" && !lists.operators.length);
   const change = (v) => {
     setWho(v);
+    const own = v.callsign && lists.operators.find((o) => o.callsign.trim().toUpperCase() === v.callsign.trim().toUpperCase())?.default_mode;
+    if (own && !isAdmin) setMode(own);
     // the volunteer page, when it is opened without a connection, goes by what is kept for it
     const p = loadPhone();
     if (p?.eventId === eventId) savePhone({ ...p, token: undefined, ...(v.station !== undefined ? { stationId: v.station?.id || null, stationName: v.station?.name || null } : { callsign: v.callsign || null }) }, p.token);
@@ -56,6 +62,10 @@ export default function WhoAndWhere({ eventId, className = "px-3" }) {
     <div className={`${className} py-1.5 border-b border-gray-800`}>
       {row("operator", "Operator", me.callsign, call, stranger && !typing && edit !== "operator" && <p data-stranger className="pb-1 text-[11px] text-amber-400">Not on this event's <Link to="/Operators" className="underline">Personnel</Link> list</p>)}
       {row("station", "Station", station?.name, place)}
+      <label data-who="mode" className="flex items-center gap-1.5 py-1 text-xs"><span className="text-gray-500">Mode:</span>
+        <select aria-label="Mode" value={mode} onChange={(e) => setMode(e.target.value, isAdmin)} className={`${field} flex-1 min-w-0 font-semibold`}>
+          {isAdmin && <option value="">Admin</option>}{MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+        </select></label>
     </div>
   );
 }
