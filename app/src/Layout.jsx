@@ -1,6 +1,8 @@
 import { steady } from "@/lib/steady";
 import Logo from "@/components/Logo";
-import { ADMIN_PAGES, DEFAULT_SECTIONS, withPages } from "@/lib/nav";
+import { ADMIN_PAGES, DEFAULT_SECTIONS, ONLINE_PAGES, TIMING_PAGE, withPages } from "@/lib/nav";
+import OfflineReady from "@/components/OfflineReady";
+import { useOffline } from "@/api/live";
 import { arrange } from "@/lib/sidebar";
 import { useSite } from "@/lib/site";
 import TaskAlerts from "@/components/nco/TaskAlerts";
@@ -8,9 +10,9 @@ import EventClock from "@/components/EventClock";
 import Copyright from "@/components/Copyright";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
-  Menu, X, ChevronDown, Maximize, Minimize, LogOut, GripVertical, Settings2, Sun, Moon
+  WifiOff, Menu, X, ChevronDown, Maximize, Minimize, LogOut, GripVertical, Settings2, Sun, Moon
 } from "lucide-react";
 import { useTheme } from "@/lib/useTheme";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
@@ -38,7 +40,7 @@ const saveNavGroups = (groups, system) => localStorage.setItem(NAV_ORDER_KEY, JS
 // Pages that are accessible without an active event
 const ALWAYS_UNLOCKED = ["Events", "Landing", "APIInterface", "Configuration"];
 
-function NavItems({ activeEventId, currentPageName, onNavigate, dots, editMode, navGroups, offPages, onDragEnd }) {
+function NavItems({ activeEventId, currentPageName, onNavigate, dots, editMode, navGroups, offPages, onDragEnd, offline }) {
   if (editMode) {
     return (
       <DragDropContext onDragEnd={onDragEnd}>
@@ -86,12 +88,13 @@ function NavItems({ activeEventId, currentPageName, onNavigate, dots, editMode, 
           </div>
           {group.items.map(({ label, page, icon: Icon }) => {
             const active = currentPageName === page;
-            const locked = !activeEventId && !ALWAYS_UNLOCKED.includes(page);
+            const noNet = offline && ONLINE_PAGES.includes(page), locked = noNet || (!activeEventId && !ALWAYS_UNLOCKED.includes(page));
             if (locked) {
               return (
-                <div key={page} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 cursor-not-allowed select-none">
+                <div key={page} data-needs-net={noNet ? page : undefined} title={noNet ? "Needs a connection" : undefined} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 cursor-not-allowed select-none">
                   <Icon className="w-4 h-4 flex-shrink-0" />
                   {label}
+                  {noNet && <WifiOff className="ml-auto w-3.5 h-3.5" />}
                 </div>
               );
             }
@@ -161,6 +164,11 @@ function LayoutInner({ children, currentPageName }) {
   const off = new Set([...MODULE_PAGES, "Review"].filter(p => !isModuleEnabled(activeEvent, p)));
   if (!isAdmin && races.length === 0) { off.add("Races"); off.add("BibWatch"); }     // nothing for operators to see until an admin adds one
   const visibleGroups = navGroups.map(g => ({ ...g, items: isAdmin ? g.items : g.items.filter(i => !off.has(i.page) && !ADMIN_PAGES.includes(i.page)) })).filter(g => g.items.length > 0);
+  const offline = useOffline(), wasOffline = useRef({});
+  // whether this page was opened without a connection
+  if (wasOffline.current.page !== currentPageName) wasOffline.current = { page: currentPageName, offline };
+  const closed = offline && ONLINE_PAGES.includes(currentPageName) && (currentPageName === TIMING_PAGE || wasOffline.current.offline);
+  if (!offline) wasOffline.current.offline = false;
   const pageDisabled = !isAdmin && !!activeEvent && off.has(currentPageName);
 
   const handleDragEnd = (result) => {
@@ -268,9 +276,9 @@ function LayoutInner({ children, currentPageName }) {
           {sidebarCollapsed ? (
             visibleGroups.flatMap(g => g.items).map(({ page, icon: Icon, label }) => {
               const active = currentPageName === page;
-              const locked = !activeEventId && !ALWAYS_UNLOCKED.includes(page);
+              const noNet = offline && ONLINE_PAGES.includes(page), locked = noNet || (!activeEventId && !ALWAYS_UNLOCKED.includes(page));
               if (locked) return (
-                <div key={page} title={label} className="flex items-center justify-center px-1 py-2.5 rounded-lg text-gray-700 cursor-not-allowed">
+                <div key={page} title={noNet ? `${label}: needs a connection` : label} className="flex items-center justify-center px-1 py-2.5 rounded-lg text-gray-700 cursor-not-allowed">
                   <Icon className="w-4 h-4 flex-shrink-0" />
                 </div>
               );
@@ -285,7 +293,7 @@ function LayoutInner({ children, currentPageName }) {
               );
             })
           ) : (
-            <NavItems activeEventId={activeEventId} currentPageName={currentPageName} dots={dots} editMode={editMode} navGroups={editMode ? navGroups : visibleGroups} offPages={isAdmin ? off : null} onDragEnd={handleDragEnd} />
+            <NavItems activeEventId={activeEventId} currentPageName={currentPageName} dots={dots} editMode={editMode} navGroups={editMode ? navGroups : visibleGroups} offPages={isAdmin ? off : null} onDragEnd={handleDragEnd} offline={offline} />
           )}
         </nav>
 
@@ -298,6 +306,7 @@ function LayoutInner({ children, currentPageName }) {
               </button>
             </div>
           )}
+          {!sidebarCollapsed && activeEventId && <OfflineReady all eventId={activeEventId} />}
           {!sidebarCollapsed && (
             <button
               onClick={() => setTheme(t => t === "dark" ? "hc" : "dark")}
@@ -366,9 +375,10 @@ function LayoutInner({ children, currentPageName }) {
               )}
             </div>
             <div className="px-3 py-2 space-y-0.5">
-              <NavItems activeEventId={activeEventId} currentPageName={currentPageName} onNavigate={() => setMobileOpen(false)} dots={dots} editMode={false} navGroups={visibleGroups} offPages={isAdmin ? off : null} onDragEnd={handleDragEnd} />
+              <NavItems activeEventId={activeEventId} currentPageName={currentPageName} onNavigate={() => setMobileOpen(false)} dots={dots} editMode={false} navGroups={visibleGroups} offPages={isAdmin ? off : null} onDragEnd={handleDragEnd} offline={offline} />
             </div>
             <div style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }} className="px-3 pt-3 mt-2 border-t border-gray-800">
+              {activeEventId && <div className="px-3 pb-2"><OfflineReady all eventId={activeEventId} /></div>}
               <button onClick={() => setTheme(t => t === "dark" ? "hc" : "dark")} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-400 hover:bg-gray-800">
                 {theme === "hc" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />} {theme === "hc" ? "Dark Theme" : "High Contrast"}
               </button>
@@ -390,7 +400,19 @@ function LayoutInner({ children, currentPageName }) {
                 <p className="text-sm text-gray-500">Ask your event administrator if you need it turned on.</p>
               </div>
             </div>
-          ) : children}
+          ) : <>
+            {closed && (
+              <div data-closed-offline className="min-h-[60vh] flex items-center justify-center p-6">
+                <div className="max-w-sm text-center space-y-2">
+                  <WifiOff className="w-7 h-7 mx-auto text-gray-600" />
+                  <p className="text-white font-semibold">This page needs a connection</p>
+                  <p className="text-sm text-gray-500">{currentPageName === TIMING_PAGE ? "Without one, ECS does not know who checked in at other stations, so the times here would be wrong. It comes back by itself." : "It comes back by itself when you are online again."}</p>
+                </div>
+              </div>
+            )}
+            {/* kept, not removed: a half-filled form is still there afterwards */}
+            <div className={closed ? "hidden" : "contents"}>{children}</div>
+          </>}
           {/* sits in the page's own bottom margin, so it adds no scrolling */}
           <Copyright className="relative -mt-7" />
         </div>

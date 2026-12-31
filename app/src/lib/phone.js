@@ -1,10 +1,11 @@
 // What a device takes along, so that somebody at a station can go on when ECS is opened again without a connection: who they are
-// (one event, one station) and the lists the volunteer page needs. Not the rest of ECS.
+// (one event, one station) and the lists the volunteer page needs. The rest of ECS: api/copy.js.
 //
 // The sign-in of an event is kept too, until they leave, sign out or the PIN changes. An admin's is not: an admin can enter things
 // offline, and signs in again to send them.
 import { pb } from "@/api/pb";
-import { db } from "@/api/ecs";
+import { copyInfo } from "@/api/copy";
+import { fetchRows } from "@/api/ecs";
 
 const KEY = "ecs_phone", CACHE = "ecs-data", FILE = "/phone-data";
 
@@ -48,9 +49,11 @@ const FIELDS = {
 /** The lists of one event, for the volunteer page: { event, stations, operators, participants, races }. */
 export async function fetchPhoneData(eventId) {
   const E = { event_id: eventId };
-  const [event, stations, operators, participants, races] = await Promise.all([db.events.get(eventId), db.aideStations.filter(E), db.operators.filter(E), db.participants.filter(E), db.races.filter(E, "sort_order")]);
+  const [[event], stations, operators, participants, races] = await Promise.all([fetchRows("events", { id: eventId }), fetchRows("aide_stations", E), fetchRows("operators", E), fetchRows("participants", E), fetchRows("races", E, "sort_order")]);
   return { event, stations, operators, participants, races };
 }
+/** The same out of a copy of the whole event (api/copy.js). */
+export const phoneData = (t) => ({ event: t.events[0], stations: t.aide_stations, operators: t.operators, participants: t.participants, races: t.races });
 /** Keep them on this device. Resolves to whether that worked. */
 export async function keepPhoneData(eventId, d) {
   if (typeof caches === "undefined" || !d.event) return false;       // needs https
@@ -63,11 +66,11 @@ export async function readPhoneData(eventId) {
   try { const d = await (await (await caches.open(CACHE)).match(FILE))?.json(); return d?.eventId === eventId ? d : null; } catch { return null; }
 }
 
-/** Can ECS be opened here without a connection? Program and lists are both stored. */
-export async function readyForOffline(eventId) {
+/** Can ECS be opened here without a connection? Program and lists are both stored. all: every page, not only the volunteer page. */
+export async function readyForOffline(eventId, all) {
   if (!("serviceWorker" in navigator) || !window.isSecureContext) return false;
   const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
-  return !!reg?.active && !!(await readPhoneData(eventId));
+  return !!reg?.active && (all ? copyInfo()?.eventId === eventId : !!(await readPhoneData(eventId)));
 }
 
 export function startOfflineCopy() {

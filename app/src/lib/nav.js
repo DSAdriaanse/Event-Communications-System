@@ -11,6 +11,10 @@ export const PAGES = {
   VolunteerMobile: ["Mobile Entry", Smartphone], APIInterface: ["API Interface", Terminal], Landing: ["About", Info],
 };
 export const ADMIN_PAGES = ["Configuration"];
+/** Nothing to do here without a connection. One that is open already stays as it is, so that nothing typed is lost. */
+export const ONLINE_PAGES = ["BibWatch", "BulkEntry", "Review", "EventReport", "Events", "Configuration", "APIInterface", "IssueBulletin"];
+/** This one goes even when it is open: with old times it would call runners late who checked in elsewhere long ago. */
+export const TIMING_PAGE = "BibWatch";
 
 const section = (label, ...items) => ({ key: label, label, items });
 export const DEFAULT_SECTIONS = [
