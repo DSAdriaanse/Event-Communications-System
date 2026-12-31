@@ -11,6 +11,7 @@ import { formatEventDate, formatEventDateTime, formatEventTime } from "@/lib/eve
 import { chime, setAlertPrefs, testAlert, useAlertPrefs } from "@/lib/ncoAlerts";
 import { isNetControl, LEAD_MS, nextSlot, scheduleText, STANDARD, STEPS } from "@/lib/ncoTasks";
 import { markDone, myCallsign, undoDone, useNcoTasks } from "@/lib/useNcoTasks";
+import { setWho, useWhoChange } from "@/lib/who";
 import { duration } from "@/lib/watch";
 
 const field = "bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50";
@@ -76,6 +77,7 @@ export default function NetControl() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [callsign, setCallsign] = useState(myCallsign);
+  useWhoChange((w) => setCallsign(w.callsign));
 
   useEffect(() => {
     if (!activeEventId) return;
@@ -136,7 +138,7 @@ export default function NetControl() {
 
         <Outbox event={activeEvent} />
         <div data-alert-settings className="bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-gray-400">
-          <label className="flex items-center gap-2">Your callsign <input aria-label="Your callsign" value={callsign} maxLength={40} onChange={(e) => { const v = e.target.value.toUpperCase(); setCallsign(v); localStorage.setItem("ecs_nco_callsign", v.trim()); }} className={`${field} w-28`} /></label>
+          <label className="flex items-center gap-2">Your callsign <input aria-label="Your callsign" value={callsign} maxLength={40} onChange={(e) => { const v = e.target.value.toUpperCase(); setCallsign(v); setWho({ callsign: v }); }} className={`${field} w-28`} /></label>
           <label className="flex items-center gap-2">Alerts on this device <select aria-label="Alerts on this device" value={mode} onChange={(e) => setAlertPrefs({ mode: e.target.value })} className={field}><option value="auto">Automatic</option><option value="on">Always</option><option value="off">Never</option></select></label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={sound} onChange={(e) => { setAlertPrefs({ sound: e.target.checked }); if (e.target.checked) chime(); }} className="accent-cyan-500" /> Sound</label>
           <button type="button" onClick={testAlert} className="px-3 py-2 rounded-lg text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200">Test alert</button>

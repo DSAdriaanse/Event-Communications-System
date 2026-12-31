@@ -26,6 +26,7 @@ const COLLECTIONS = {
   changes: 'changes',
   relayForms: 'relay_forms',
   reviews: 'reviews',
+  stationUpdates: 'station_updates',
 };
 
 // the order from the Positions and Frequencies pages, wherever a page does not ask for another one
@@ -239,6 +240,9 @@ export const loadReviews = (eventId) => getReviews(eventId);
 export const countReviews = async (eventId) => (await getReviews(eventId, '&count=1')).count;
 /** decision: "mine" (net control's version) | "theirs" | "both". Resolves to { already } when somebody was first. */
 export const decideReview = (id, decision) => post('/api/ecs/review', { id, decision }, 'Could not save it');
+
+/** An update for a station without internet: { eventId, stationId, base, state, lines, callsign }. Resolves to { number, at }. */
+export const makeStationUpdate = (update) => post('/api/ecs/station-update', update, 'Could not make the update');
 
 /** { prefix } for the sheet codes of this device at a station: { eventId, stationId, device }. */
 export const fetchPrefix = (who) => post('/api/ecs/relay-prefix', who, 'Could not get a code');

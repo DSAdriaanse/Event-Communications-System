@@ -1,3 +1,4 @@
+import { useWho, useWhoChange } from "@/lib/who";
 import { useList } from "@/lib/site";
 import { enterOther } from "@/lib/sightings";
 import Outbox from "@/components/bibtracker/Outbox";
@@ -47,6 +48,7 @@ export default function Communications() {
   const [loading, setLoading] = useState(true);
   const [editingEntry, setEditingEntry] = useState(null);
   const bottomRef = useRef(null);
+  const me = useWho();
   const { activeEventId, activeEvent } = useEvent();
   const tz = activeEvent?.timezone || "America/Phoenix";
 
@@ -74,7 +76,7 @@ export default function Communications() {
   }, [activeEventId]);
 
   useEffect(() => {
-    const savedFrom = localStorage.getItem("ecs_from");
+    const savedFrom = localStorage.getItem("ecs_from") || me.stationName || me.callsign;
     if (savedFrom && !form.from_callsign && !form.from_station) {
       const station = stations.find(s => s.name === savedFrom);
       const operator = operators.find(o => o.callsign === savedFrom);
@@ -82,6 +84,10 @@ export default function Communications() {
       else if (operator) setForm(f => ({ ...f, from_callsign: operator.callsign }));
     }
   }, [stations, operators]);
+  useWhoChange((w) => {
+    const station = stations.find(s => s.name === w.stationName), operator = operators.find(o => o.callsign.toUpperCase() === w.callsign);
+    setForm(f => ({ ...f, from_station: station?.name || "", from_callsign: station ? "" : operator?.callsign || "" }));
+  });
 
   useEffect(() => {
     const unsub = db.eventLogs.subscribe((event) => {
@@ -306,7 +312,7 @@ export default function Communications() {
       {/* Compose panel */}
       <div className="flex-none bg-gray-900 border-t border-gray-800 px-4 py-2.5 sm:px-6 sm:py-4">
         <div className="max-w-4xl mx-auto space-y-2 sm:space-y-3">
-          <Outbox event={activeEvent} sheet={!!localStorage.getItem("ecs_station_name")} stations={stations} />
+          <Outbox event={activeEvent} sheet={!!me.stationName} stations={stations} />
           {failed && <p role="alert" className="text-sm text-red-400">{failed}</p>}
           {/* Mode toggle */}
           <div className="flex items-center gap-2">

@@ -7,6 +7,7 @@
 //   4 MSG 31DEC 1420 ROUTINE | Road washed out at mile 47 *K1B
 //   END 02-A7
 //
+// The other way, from net control to a station: lib/update.js.
 // 02-A7 is the sheet code (lib/relay.js), K7QXP the event. Times are on the event's clock. Every line ends with a check code over the sheet
 // code, its own number and its text, so a line that was garbled, or belongs to another message, is not taken. Capitals, spaces and where the
 // text is broken off do not matter, because mail programs change those. Runners are only ever a bib number.
@@ -14,14 +15,14 @@ import { fromEventLocalInput, toEventLocalInput } from "./eventTime.js";
 import { priorityOf, relayList } from "./relay.js";
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-const WORD = { Seen: "SEEN", In: "IN", Out: "OUT", DNF: "DNF", DNS: "DNS", Completed: "FINISH", Withdrawn: "WITHDRAWN", Comment: "COMMENT" };
+export const WORD = { Seen: "SEEN", In: "IN", Out: "OUT", DNF: "DNF", DNS: "DNS", Completed: "FINISH", Withdrawn: "WITHDRAWN", Comment: "COMMENT" };
 const TYPE = Object.fromEntries(Object.entries(WORD).map(([k, v]) => [v, k]));
 const PRIORITIES = ["Routine", "Urgent", "Emergency", "Welfare", "Priority"];
 const DIGITS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";       // no I, L, O and U, which are misread
 const WIDTH = 70, BIBS = 7, DAY = 24 * 3600 * 1000;
 export const MAX_ENTRIES = 250;                           // on one sheet; the server takes 300 lines at once
 
-const flat = (s) => String(s || "").replace(/\s+/g, " ").trim();
+export const flat = (s) => String(s || "").replace(/\s+/g, " ").trim();
 
 /** Three characters that change when the text does: 1 garbled line in 30,000 gets past. */
 export function checkCode(text) {
@@ -29,22 +30,22 @@ export function checkCode(text) {
   for (const ch of flat(text).toUpperCase()) { c ^= ch.charCodeAt(0) << 8; for (let i = 0; i < 8; i++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff; }
   return DIGITS[(c >> 10) & 31] + DIGITS[(c >> 5) & 31] + DIGITS[c & 31];
 }
-const sameCode = (a, b) => a.toUpperCase().replace(/[IL]/g, "1").replace(/O/g, "0") === b;
+export const sameCode = (a, b) => a.toUpperCase().replace(/[IL]/g, "1").replace(/O/g, "0") === b;
 
 /** Only what every program passes on. "|" and "*" mean something here, and mail programs put ">" in front of lines. */
 export function plain(s) {
   return flat(String(s ?? "").normalize("NFKD").replace(/\p{M}/gu, "").replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010-\u2015]/g, "-").replace(/\u2026/g, "...")
     .replace(/\|/g, "/").replace(/\*/g, "x").replace(/>/g, " over ").replace(/</g, " under ").replace(/[^\x20-\x7e\s]/g, "?"));
 }
-const bibOut = (b) => String(b).trim().toUpperCase().replace(/[^A-Z0-9._-]/g, (c) => `%${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
-const bibIn = (b) => b.toUpperCase().replace(/%([0-9A-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+export const bibOut = (b) => String(b).trim().toUpperCase().replace(/[^A-Z0-9._-]/g, (c) => `%${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+export const bibIn = (b) => b.toUpperCase().replace(/%([0-9A-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
 
 /** Which event a message is for. */
 export const eventCode = (eventId) => String(eventId || "").slice(0, 5).toUpperCase();
 
-const day = (iso, tz) => { const d = toEventLocalInput(iso, tz); return `${d.slice(8, 10)}${MONTHS[Number(d.slice(5, 7)) - 1]}`; };
-const clock = (iso, tz) => toEventLocalInput(iso, tz).slice(11).replace(":", "");
-const wrap = (line) => { const out = []; let cur = ""; for (const w of line.split(" ")) { if (cur && cur.length + 1 + w.length > WIDTH) { out.push(cur); cur = `  ${w}`; } else cur = cur ? `${cur} ${w}` : w; } return [...out, cur].join("\n"); };
+export const day = (iso, tz) => { const d = toEventLocalInput(iso, tz); return `${d.slice(8, 10)}${MONTHS[Number(d.slice(5, 7)) - 1]}`; };
+export const clock = (iso, tz) => toEventLocalInput(iso, tz).slice(11).replace(":", "");
+export const wrap = (line) => { const out = []; let cur = ""; for (const w of line.split(" ")) { if (cur && cur.length + 1 + w.length > WIDTH) { out.push(cur); cur = `  ${w}`; } else cur = cur ? `${cur} ${w}` : w; } return [...out, cur].join("\n"); };
 
 /** The numbered lines of a sheet: [{ n, text, ids }]. entries: from lib/outbox.js. */
 export function linesOf(entries, tz) {
@@ -66,22 +67,22 @@ export function linesOf(entries, tz) {
   return out.map(({ n, text, ids }) => ({ n, text, ids }));
 }
 
-/** The message. lines: from linesOf. only: line numbers that net control asked for again; the others are left out. */
-export function writeMessage({ sheet, eventId, tz, station, by, lines, sentAt, only }) {
-  const head = `ECS1 ${sheet} ${eventCode(eventId)} ${day(sentAt, tz)} ${clock(sentAt, tz)} ${lines.length} LINES FROM ${plain(station).toUpperCase() || "-"} BY ${plain(by).replace(/\s/g, "").toUpperCase() || "-"}`;
+/** The message. lines: from linesOf. have: the number of the last update that this station has from net control (lib/update.js). only: line numbers that net control asked for again; the others are left out. */
+export function writeMessage({ sheet, eventId, tz, station, by, lines, sentAt, only, have }) {
+  const head = `ECS1 ${sheet} ${eventCode(eventId)} ${day(sentAt, tz)} ${clock(sentAt, tz)} ${lines.length} LINES FROM ${plain(station).toUpperCase() || "-"} BY ${plain(by).replace(/\s/g, "").toUpperCase() || "-"}${have ? ` HAVE ${have}` : ""}`;
   const chosen = only?.length ? lines.filter((l) => only.includes(l.n)) : lines;
   return [wrap(`${head} *${checkCode(head)}`), ...chosen.map((l) => wrap(`${l.n} ${l.text} *${checkCode(`${sheet} ${l.n} ${l.text}`)}`)), `END ${sheet}`].join("\n") + "\n";
 }
 
 /** "31DEC" and "1405" as ms: the year that is closest to now. null when that is not a time. */
-function when(date, hhmm, tz, now) {
+export function when(date, hhmm, tz, now) {
   const m = MONTHS.indexOf(date.slice(2).toUpperCase()) + 1, d = Number(date.slice(0, 2)), y = new Date(now).getUTCFullYear(), two = (n) => String(n).padStart(2, "0");
   if (!m || d < 1 || d > 31 || !/^([01]\d|2[0-3])[0-5]\d$/.test(hhmm)) return null;
   return [y - 1, y, y + 1].map((yy) => Date.parse(fromEventLocalInput(`${yy}-${two(m)}-${two(d)}T${hhmm.slice(0, 2)}:${hhmm.slice(2)}`, tz))).filter((t) => !isNaN(t)).sort((a, b) => Math.abs(a - now) - Math.abs(b - now))[0] ?? null;
 }
 
 const LINE = /(?<![^ ])(\d{1,3}) (REQ|MSG|SEEN|IN|OUT|DNF|DNS|FINISH|WITHDRAWN|COMMENT) (\d{2}[A-Z]{3}) (.*?) \*([0-9A-Z]{3})(?![^ ])/gi;
-const HEAD = /(ECS(\d+) (\S+) ([0-9A-Z]{5}) (\d{2}[A-Z]{3}) (\d{4}) (\d{1,3}) LINES FROM (.+) BY (\S+)) \*([0-9A-Z]{3})(?![^ ])/i;
+const HEAD = /(ECS(\d+) (\S+) ([0-9A-Z]{5}) (\d{2}[A-Z]{3}) (\d{4}) (\d{1,3}) LINES FROM (.+) BY (\S+?)(?: HAVE (\d{1,4}))?) \*([0-9A-Z]{3})(?![^ ])/i;
 
 /**
  * Read a message out of whatever was pasted; text around it is ignored.
@@ -90,11 +91,11 @@ const HEAD = /(ECS(\d+) (\S+) ([0-9A-Z]{5}) (\d{2}[A-Z]{3}) (\d{4}) (\d{1,3}) LI
  */
 export function readMessage(raw, { eventId, tz, now }) {
   const text = flat(String(raw || "").split(/\r?\n/).map((l) => l.replace(/^[>\s]+/, "")).join(" ")), starts = [...text.matchAll(/(?<![^ ])ECS\d+ /gi)].map((m) => m.index);
-  if (!starts.length) return { error: "There is no ECS message in this text." };
+  if (!starts.length) return { error: /(?<![^ ])ECSU\d+ /i.test(text) ? "This is an update from net control to a station. A station loads it on its Offline Station page." : "There is no ECS message in this text." };
   const codes = new Set(starts.map((i) => (text.slice(i).split(" ")[1] || "").toUpperCase()));
   if (starts.length > 1 && codes.size > 1) return { error: `There are ${codes.size} messages in this text. Load them one at a time.` };
   const end = text.slice(starts[0]).search(/ \*[0-9A-Z]{3}(?![^ ])/i), h = HEAD.exec(text.slice(starts[0], starts[0] + end + 5));
-  if (!h || !sameCode(h[10], checkCode(h[1]))) return { error: "The first line is damaged. Ask for the message, or for its first line, again." };
+  if (!h || !sameCode(h[11], checkCode(h[1]))) return { error: "The first line is damaged. Ask for the message, or for its first line, again." };
   if (h[2] !== "1") return { error: "This message comes from a newer version of ECS. Update this server first." };
   if (h[4].toUpperCase() !== eventCode(eventId)) return { error: `This message is for another event (${h[4].toUpperCase()}, not ${eventCode(eventId)}).` };
   const sheet = h[3].toUpperCase(), total = Number(h[7]), rows = [], got = new Set();
@@ -116,7 +117,7 @@ export function readMessage(raw, { eventId, tz, now }) {
     if (found.length) { got.add(n); rows.push(...found); }
   }
   rows.sort((a, b) => a.line - b.line);
-  return { sheet, station: h[8].toUpperCase(), by: h[9] === "-" ? "" : h[9].toUpperCase(), sentAt: when(h[5], h[6], tz, now), total, got: [...got].sort((a, b) => a - b), missing: Array.from({ length: total }, (_, i) => i + 1).filter((n) => !got.has(n)), rows };
+  return { sheet, station: h[8].toUpperCase(), by: h[9] === "-" ? "" : h[9].toUpperCase(), have: Number(h[10]) || 0, sentAt: when(h[5], h[6], tz, now), total, got: [...got].sort((a, b) => a - b), missing: Array.from({ length: total }, (_, i) => i + 1).filter((n) => !got.has(n)), rows };
 }
 
 /** The same line of the same message always gets the same id (15 characters), so loading a message twice saves nothing twice. */

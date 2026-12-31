@@ -298,7 +298,7 @@ function entry(e) {
 }
 
 /**
- * POST /api/ecs/relay-form { clientId, eventId, stationId, readBy, sheet?, again?, rows: [{ kind: "request" | "bib" | "message", id, at, ..., original? }], removed?: [{ kind, id, original }] }
+ * POST /api/ecs/relay-form { clientId, eventId, stationId, readBy, sheet?, again?, rows: [{ kind: "request" | "bib" | "message", id, at, ..., original? }], removed?: [{ kind, id, original }], missing?: [line numbers of a message that did not arrive], have?: the last update that the station has }
  * One list that was read over the radio, saved as a whole or not at all. Returns { code }, the confirmation code to read back, and review: how many lines a person has to look at.
  * original: the line as a station sent it as text, when net control changed it or took it out.
  * 400 { message, row }: that row cannot be saved. { received }: this sheet was entered before; send again: true to save it all the same.
@@ -358,8 +358,9 @@ function relayForm(e) {
       bad = "";
       held += review.leftOver(tx, eventId, sheet);
       const summary = [["request", "requests"], ["bib", "bibs"], ["message", "messages"]].filter(([k]) => count[k]).map(([k, many]) => `${count[k]} ${count[k] === 1 ? k : many}`).join(", ");
+      const missing = (Array.isArray(b.missing) ? b.missing : []).map(Number).filter((n) => n > 0 && n < 1000).slice(0, 400).join(",");
       const f = new Record(tx.findCollectionByNameOrId("relay_forms"));
-      const v = { event_id: eventId, code: form, sheet, client_id: clientId, station_name: name, read_by: readBy, entered_by: by || label, at: iso(now), summary };
+      const v = { event_id: eventId, code: form, sheet, client_id: clientId, station_name: name, read_by: readBy, entered_by: by || label, at: iso(now), summary, missing, have: Math.max(0, Math.floor(Number(b.have)) || 0) };
       Object.keys(v).forEach((k) => f.set(k, v[k]));
       tx.save(f);
       log(tx, eventId, label, { from_station: name, from_callsign: readBy, form_code: form, content: `[Relay form] ${name}${readBy ? `, read by ${readBy}` : ""}: ${summary}. Confirmation code ${form}${sheet ? `, sheet ${sheet}` : ""}.` });

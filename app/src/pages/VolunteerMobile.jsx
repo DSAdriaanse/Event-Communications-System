@@ -1,3 +1,4 @@
+import { setWho } from "@/lib/who";
 import { steady } from "@/lib/steady";
 import { useList } from "@/lib/site";
 import Logo, { BrandName } from "@/components/Logo";
@@ -600,9 +601,7 @@ function MobileLogin({ onSession, notice }) {
   const proceed = () => {
     const ev = events.find(e => e.id === selectedEventId);
     const st = stations.find(s => s.id === stationId);
-    if (stationId) localStorage.setItem("ecs_bib_station", stationId);
-    if (st) localStorage.setItem("ecs_station_name", st.name);
-    if (callsign) localStorage.setItem("ecs_callsign", callsign);
+    setWho({ ...(callsign ? { callsign } : {}), ...(st ? { station: st } : {}) });
     onSession({
       eventId: selectedEventId,
       eventName: ev.name,

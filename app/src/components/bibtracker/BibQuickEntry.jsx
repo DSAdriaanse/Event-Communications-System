@@ -4,12 +4,15 @@ import SightingResult from "@/components/bibtracker/SightingResult";
 import { fromEventLocalInput, getTzAbbr } from "@/lib/eventTime";
 import Outbox from "@/components/bibtracker/Outbox";
 import { useOutbox } from "@/lib/outbox";
+import { useWho, useWhoChange } from "@/lib/who";
 import { tracksInOut, usualType, useSightings, withWaiting } from "@/lib/sightings";
 
 /** Bib + Enter. Logs a sighting at the chosen station, now or at a typed time. */
 export default function BibQuickEntry({ event, stations, participants, onSaved }) {
   const [bibInput, setBibInput] = useState("");
   const [selectedStation, setSelectedStation] = useState(localStorage.getItem("ecs_bib_station") || "");
+  const me = useWho();
+  useWhoChange((w, old) => { if (w.stationId !== old.stationId) setSelectedStation(w.stationId); });
   const [comment, setComment] = useState("");
   const [time, setTime] = useState("");
   const bibRef = useRef(null);
@@ -113,7 +116,7 @@ export default function BibQuickEntry({ event, stations, participants, onSaved }
       </div>
 
       {inOut && !station && <p className="text-xs text-amber-400">Choose a station to log in and out times.</p>}
-      <Outbox tz={tz} event={event} stations={stations} sheet={!!localStorage.getItem("ecs_station_name")} />
+      <Outbox tz={tz} event={event} stations={stations} sheet={!!me.stationName} />
       <SightingResult entry={entry} tz={tz} onUndone={onSaved} />
     </div>
   );
