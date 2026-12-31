@@ -1,3 +1,4 @@
+import '@/api/workOffline'      // first: it decides whether anything may be asked of the server
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'

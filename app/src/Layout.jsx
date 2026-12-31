@@ -2,6 +2,7 @@ import { steady } from "@/lib/steady";
 import Logo from "@/components/Logo";
 import { ADMIN_PAGES, DEFAULT_SECTIONS, ONLINE_PAGES, TIMING_PAGE, withPages } from "@/lib/nav";
 import WhoAndWhere from "@/components/WhoAndWhere";
+import WorkOffline from "@/components/WorkOffline";
 import OfflineReady from "@/components/OfflineReady";
 import { useOffline } from "@/api/live";
 import { arrange } from "@/lib/sidebar";
@@ -310,6 +311,7 @@ function LayoutInner({ children, currentPageName }) {
             </div>
           )}
           {!sidebarCollapsed && activeEventId && <OfflineReady all eventId={activeEventId} />}
+          {activeEventId && <WorkOffline small={sidebarCollapsed} eventId={activeEventId} className="px-2 py-1.5 text-xs" />}
           {!sidebarCollapsed && (
             <button
               onClick={() => setTheme(t => t === "dark" ? "hc" : "dark")}
@@ -383,6 +385,7 @@ function LayoutInner({ children, currentPageName }) {
             </div>
             <div style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }} className="px-3 pt-3 mt-2 border-t border-gray-800">
               {activeEventId && <div className="px-3 pb-2"><OfflineReady all eventId={activeEventId} /></div>}
+              {activeEventId && <WorkOffline eventId={activeEventId} className="px-3 py-2.5 text-sm" />}
               <button onClick={() => setTheme(t => t === "dark" ? "hc" : "dark")} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-400 hover:bg-gray-800">
                 {theme === "hc" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />} {theme === "hc" ? "Dark Theme" : "High Contrast"}
               </button>

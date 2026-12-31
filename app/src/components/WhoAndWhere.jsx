@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Pencil } from "lucide-react";
 import { db, fetchPrefix } from "@/api/ecs";
 import { loadPhone, savePhone } from "@/lib/phone";
@@ -6,6 +7,7 @@ import { preparePrefix } from "@/lib/relay";
 import { steady } from "@/lib/steady";
 import { keepStations, setWho, stationIn, useWho } from "@/lib/who";
 
+const OTHER = "*";
 const field = "w-full bg-gray-800 border border-cyan-500/40 rounded-md px-2 py-1 text-xs text-white focus:outline-none focus:border-cyan-500";
 
 /** "Operator: K6DSA (edit)" and "Station: Casa Blanca (edit)" in the sidebar. */
@@ -21,7 +23,7 @@ export default function WhoAndWhere({ eventId, className = "px-3" }) {
     return () => { gone = true; refresh.stop(); offs.forEach((f) => f()); };
   }, [eventId]);
 
-  const station = stationIn(lists.stations, me);
+  const station = stationIn(lists.stations, me), typing = edit === "typing" || (edit === "operator" && !lists.operators.length);
   const change = (v) => {
     setWho(v);
     // the volunteer page, when it is opened without a connection, goes by what is kept for it
@@ -30,25 +32,30 @@ export default function WhoAndWhere({ eventId, className = "px-3" }) {
     if (v.station) preparePrefix(eventId, v.station, fetchPrefix);
     setEdit("");
   };
-  const row = (key, label, value, input) => (
+  const row = (key, label, value, input, warn) => (
     <div data-who={key} className="text-xs">
-      {edit === key ? <label className="block space-y-1"><span className="text-gray-500">{label}</span>{input}</label> : (
+      {edit === key || (key === "operator" && edit === "typing") ? <label className="block space-y-1"><span className="text-gray-500">{label}</span>{input}</label> : (
         <button type="button" onClick={() => setEdit(key)} aria-label={`Change ${label.toLowerCase()}`} className="group w-full flex items-center gap-1.5 py-1 text-left">
           <span className="text-gray-500">{label}:</span>
-          <span className={`truncate font-semibold ${value ? "text-cyan-300" : "text-gray-500"}`}>{value || "not set"}</span>
+          <span className={`truncate font-semibold ${warn ? "text-amber-400" : value ? "text-cyan-300" : "text-gray-500"}`}>{value || "not set"}</span>
           <Pencil className="ml-auto w-3 h-3 flex-shrink-0 text-gray-500 group-hover:text-white" />
         </button>)}
+      {warn}
     </div>
   );
-  const call = <input name="who-callsign" aria-label="Operator callsign" list="who-callsigns" autoFocus autoComplete="off" maxLength={40} defaultValue={me.callsign} placeholder="Callsign" className={field}
-    onBlur={(e) => change({ callsign: e.target.value.trim().toUpperCase() })} onKeyDown={(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { e.target.value = me.callsign; e.target.blur(); } }} />;
+  const known = lists.operators.find((o) => o.callsign.trim().toUpperCase() === me.callsign), stranger = !!me.callsign && lists.operators.length > 0 && !known;
+  // from the list, as at sign-in. Somebody who stands in at the last minute can still be typed, and is marked until they are on the list
+  const call = typing
+    ? <input aria-label="Operator callsign" autoFocus autoComplete="off" maxLength={40} defaultValue={known ? "" : me.callsign} placeholder="Callsign" className={field}
+      onBlur={(e) => { const v = e.target.value.trim().toUpperCase(); if (v) change({ callsign: v }); else setEdit(""); }} onKeyDown={(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { e.target.value = ""; e.target.blur(); } }} />
+    : <select aria-label="Operator callsign" autoFocus value={known?.callsign || me.callsign} className={field} onBlur={() => setEdit("")} onChange={(e) => { if (e.target.value === OTHER) setEdit("typing"); else change({ callsign: e.target.value }); }}>
+      <option value="">No operator</option>{lists.operators.map((o) => <option key={o.id} value={o.callsign}>{o.callsign}{o.full_name ? ` - ${o.full_name}` : ""}</option>)}{stranger && <option value={me.callsign}>{me.callsign} (not on the list)</option>}<option value={OTHER}>Someone else...</option></select>;
   const place = <select aria-label="Station of this device" autoFocus value={station?.id || ""} className={field} onBlur={() => setEdit("")} onChange={(e) => change({ station: lists.stations.find((s) => s.id === e.target.value) || null })}>
     <option value="">No station</option>{lists.stations.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>;
   return (
     <div className={`${className} py-1.5 border-b border-gray-800`}>
-      {row("operator", "Operator", me.callsign, call)}
+      {row("operator", "Operator", me.callsign, call, stranger && !typing && edit !== "operator" && <p data-stranger className="pb-1 text-[11px] text-amber-400">Not on this event's <Link to="/Operators" className="underline">Operators</Link> list</p>)}
       {row("station", "Station", station?.name, place)}
-      <datalist id="who-callsigns">{lists.operators.map((o) => <option key={o.id} value={o.callsign}>{o.full_name}</option>)}</datalist>
     </div>
   );
 }
