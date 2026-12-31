@@ -183,7 +183,7 @@ opens again without a connection: a laptop goes straight to the event, a phone o
 - The copy has the operators' contact details. It is removed on **Sign Out** or **Leave**, when the PIN changes, and after a week without a connection. The PIN itself is never in it.
 - An event's sign-in is kept with it, so entries go out by themselves when the connection is back. An admin's is not: opened offline, ECS shows the event as an operator sees it, and asks to sign in again afterwards.
 - Before leaving coverage, look for **Opens offline** in the sidebar, or under the event's name on the volunteer page. Somebody who only used the volunteer page has only that page offline.
-- On an iPhone, add ECS to the Home Screen and sign in from there. Safari may clear what it stored for a site that was not used for 7 days.
+- On an iPhone, add ECS to the Home Screen and sign in from there. The look of the bar with the clock is fixed at that moment: an icon from before January 2027 has to be deleted and added again to lose the blurred band. Make sure nothing is waiting to be sent first, deleting it can delete that too. Safari may clear what it stored for a site that was not used for 7 days.
 
 ### Paper Forms
 Blank forms to print before the event: the **Station Relay Form** (same parts and order as Bulk Entry), a **Bib Log**, **Resource Requests** and a **Radio Log**.

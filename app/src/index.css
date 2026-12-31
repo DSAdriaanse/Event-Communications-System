@@ -172,6 +172,22 @@ input[type="datetime-local"], input[type="date"], input[type="time"] { color-sch
   :root.offline .min-h-screen { min-height: calc(100vh - var(--bar)); }
 }
 
+/* On the Home Screen of an iPhone or iPad. Since iOS 26 the system draws a blurred band under the clock, unless something fixed, opaque, full
+   width and more than 10 px high is at the very top; then the area of the clock takes that color. This is that strip (App.jsx). It lies in the
+   space above each page's own header. The style of the status bar in index.html has to be "default" too. */
+.ios-top { display: none; }
+@supports (-webkit-touch-callout: none) {
+  html { background-color: #030712; }
+  [data-theme="hc"] { background-color: #ffffff; }
+  @media (display-mode: standalone) {
+    .ios-top { display: block; position: fixed; top: 0; left: 0; right: 0; height: max(12px, env(safe-area-inset-top, 0px)); z-index: 45; background-color: #030712; }
+    :root:has(.page-top) .ios-top { background-color: #111827; }
+    [data-theme="hc"] .ios-top { background-color: #ffffff !important; }
+    [data-theme="hc"]:has(.page-top) .ios-top { background-color: #f0f0f0 !important; }
+  }
+}
+@media print { .ios-top { display: none !important; } }
+
 /* Formatted text: the briefing, ConOps and bulletins, in the editor and to read (components/RichText.jsx). */
 .rich-text { color: #e5e7eb; font-size: 14px; line-height: 1.7; outline: none; overflow-wrap: anywhere; }
 .rich-text h1, .rich-text h2, .rich-text h3 { color: #f9fafb; font-weight: 600; line-height: 1.3; margin: 0.6em 0 0.3em; }
