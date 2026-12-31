@@ -37,6 +37,10 @@ Run it with no options and it asks what it needs, shows a plan, and waits for a 
 6. Proxy mode only: the address to listen on and which proxy addresses may connect.
 7. Git branch.
 
+In local mode setup compares the hostname with this server's public address before it asks for the certificate, and checks afterwards that
+https really answers. If not, the last thing on the screen is **HTTPS IS NOT WORKING YET**, with the reason and the command to run again. At a cloud
+provider, ports 80 and 443 must also be open in the provider's own firewall. (To find the public address it asks checkip.amazonaws.com or ipify.org.)
+
 Anything passed as an option is not asked again: `--domain --mode local|proxy --email --superuser-email --port --listen --proxy-ip --branch --name --repo --yes --dry-run`.
 `--dry-run` asks and prints the plan without changing anything. `--yes` (or no terminal) never asks; it uses the options and defaults and stops with a clear message if something required is missing.
 
