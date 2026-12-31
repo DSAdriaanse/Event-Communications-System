@@ -14,7 +14,7 @@ const KEY = "ecs_outbox";
 const RETRY_MS = 15000;
 const ASK_MS = 10 * 60 * 1000;       // a request that may not be needed anymore waits this long for an answer, then goes anyway
 
-// entries: { clientId, eventId, at, callsign, queued, sheet?, relayed?, form?, askedAt?, confirmed?, refused? } and
+// entries: { clientId, eventId, at, callsign, queued, sheet?, handed?, relayed?, form?, askedAt?, confirmed?, refused? } and
 //   a bib:       { bib, type, stationId, stationName, comment }
 //   the others:  { kind: "check" | "request" | "log" | "task", data }
 const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
@@ -117,6 +117,8 @@ export const discard = (clientId) => change((all) => all.filter((e) => e.clientI
 export const isWaiting = (clientId) => read().some((e) => e.clientId === clientId);
 /** These are on the sheet with this code. */
 export const putOnSheet = (ids, sheet) => patch(ids, { sheet });
+/** They are in a message for net control (lib/handover.js), which has not been confirmed yet. false: not after all. */
+export const markHanded = (ids, on = true) => patch(ids, { handed: on ? new Date().toISOString() : undefined });
 /** Net control has them by radio; form: the confirmation code. They are still sent, so that net control gets the original. */
 export const markRelayed = (ids, form = "") => patch(ids, { relayed: new Date().toISOString(), form });
 /** "Still needed": send it now. */

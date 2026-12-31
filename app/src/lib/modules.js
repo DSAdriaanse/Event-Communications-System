@@ -4,6 +4,7 @@ export const MODULES = [
   { page: "Dashboard", label: "Dashboard" },
   { page: "Communications", label: "Communications Log" },
   { page: "BulkEntry", label: "Bulk Entry" },
+  { page: "OfflineStation", label: "Offline Station" },
   { page: "IncidentMap", label: "Event Map" },
   { page: "AideStations", label: "Positions" },
   { page: "Frequencies", label: "Frequencies" },

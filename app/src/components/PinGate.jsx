@@ -2,7 +2,8 @@ import Logo from "@/components/Logo";
 import { useSite } from "@/lib/site";
 import Copyright from "@/components/Copyright";
 import { useState, useEffect, createContext, useContext } from "react";
-import { db, fetchRows } from "@/api/ecs";
+import { db, fetchPrefix, fetchRows } from "@/api/ecs";
+import { preparePrefix } from "@/lib/relay";
 import { pb, ecsLogin, fetchPublicEvents } from "@/api/pb";
 import { Radio, Lock, Eye, EyeOff, Smartphone } from "lucide-react";
 import { useEvent } from "@/components/EventContext";
@@ -349,6 +350,7 @@ export function PinGateProvider({ children }) {
         const d = phoneData(tables);
         if (gone || !pb.authStore.isValid || (auth.role === "admin" && old?.token)) return;      // a station's sign-in stays
         const st = d.stations.find((s) => s.id === localStorage.getItem("ecs_bib_station"));
+        if (st) preparePrefix(eventId, st, fetchPrefix);           // for the codes of its sheets, when it is offline
         if (await keepPhoneData(eventId, d) && !gone) savePhone({ eventId, eventName: d.event.name, stationId: st?.id || null, stationName: st?.name || null, callsign: localStorage.getItem("ecs_callsign") || null }, auth.role === "admin" ? "" : pb.authStore.token);
       } catch { /* next time */ }
     };

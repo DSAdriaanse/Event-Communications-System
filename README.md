@@ -150,6 +150,23 @@ form or enters it on the phone. Requests, bibs and messages keep the code, and t
 - The page always has the same parts as the paper form. If Resource Requests, Bib Tracker or the Communications Log is switched off for the event, a note says so; entries are still saved.
 - A bib that is here already is left out unless asked. A request that looks like another one is saved and marked, never dropped.
 
+### Offline Station: entries as text or a file
+
+For a station whose laptop has no internet, but has a radio program. **Offline Station** turns what is waiting on the device into a message, to copy as text or save as a file: Winlink, VARA, fldigi, a USB stick. ECS does not control the radio.
+
+```
+ECS1 02-A7 K7QXP 31DEC 1425 2 LINES FROM CASA BLANCA BY N0CALL *N10
+1 IN 31DEC 42/1405 117/1407 *71A
+2 REQ 31DEC 1415 URGENT | Water | 20 gallons *TPF
+END 02-A7
+```
+
+- At net control, **Bulk Entry > Load text or file** fills in the page. **Nothing is saved until net control has looked through it.** Lines can be corrected or removed; what the station sent stays visible, and is kept, so that the station's own copy does not undo the correction later (it goes to Review).
+- Every line ends with a check code. A damaged or missing line is not taken but named; the station sends "only lines 3" again. There is no confirmation code to read back before the message is complete.
+- A message for another event is refused. Loading the same one twice saves nothing twice, and the originals that go out over the internet later join it.
+- Runners are bib numbers only. The page warns when a comment or message has a runner's name in it. The text is not encrypted.
+- Emergencies: call them in by voice.
+
 ### Review
 
 What a station reads over the radio also arrives from the phone, once that has a connection again. Copies that agree are joined without asking. **Review** has the few that do not, with both versions next to each other:

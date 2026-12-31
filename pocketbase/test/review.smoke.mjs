@@ -99,6 +99,20 @@ o = await open();
 check(f3.review === 3 && o.map((r) => r.reason).join() === "deleted,changed,unheard" && o[2].mine.bib === "73" && (await seen("72")).length === 1 && !(await seen("70")).length && !(await seen("71")).length, "corrected before the form was saved: the same, and the form says how many", [f3, o]);
 for (const r of o) await answer(r, "mine");
 
+console.log("--- a message that net control corrected before saving");
+const lid = () => id().slice(0, 15), sent = (b, m) => ({ bib: b, type: "Seen", at: ago(m) });
+const fm = (await call("POST", "/api/ecs/relay-form", t, { clientId: id(), eventId: A.id, stationId: st.id, readBy: "TEST1", sheet: "CB-A9",
+  rows: [{ kind: "bib", id: lid(), at: ago(30), bib: "324", type: "Seen", original: sent("342", 30) }, { kind: "bib", id: lid(), at: ago(20), bib: "343", type: "Seen", original: sent("343", 29) }, { kind: "bib", id: lid(), at: ago(28), bib: "344", type: "Seen" }, { kind: "request", id: lid(), at: ago(27), type: "Food", item: "Rice", original: { type: "Water", item: "Ice", at: ago(27) } }],
+  removed: [{ kind: "bib", id: lid(), original: sent("345", 26) }, { kind: "message", id: lid(), original: { at: ago(26) } }] })).j;
+check(/^\d+$/.test(fm.code) && fm.summary === "1 request, 3 bibs" && !(await seen("342")).length && !(await seen("345")).length, "saved as corrected, without what was removed", fm);
+for (const [b, m] of [["342", 30], ["343", 29], ["344", 28], ["345", 26]]) await phone(b, m, { sheet: "CB-A9" });
+const ji = await ask("Ice", 27, "CB-A9", { last: true });
+o = await open();
+check(o.map((r) => `${r.reason} ${r.theirs.bib}`).join() === "changed 342,changed 343,deleted 345" && !(await seen("342")).length && !(await seen("345")).length && (await seen("344")).length === 1 && near((await seen("343"))[0].timestamp, 20), "the station's own copies: what was corrected or removed goes to Review", o.map((r) => [r.reason, r.theirs.bib, r.mine.bib]));
+check(ji.joined && (await all("resource_requests", ' && relay_code="CB-A9"')).length === 1, "the corrected request is recognized", ji);
+for (const r of o) await answer(r, "mine");
+check((await call("POST", "/api/ecs/relay-form", t, { clientId: id(), eventId: A.id, stationId: st.id, sheet: "CB-A9", again: true, rows: [{ kind: "bib", id: lid(), at: ago(3), bib: "1", type: "Seen", original: { at: "x" } }] })).s === 400, "a broken original is refused");
+
 console.log("--- requests");
 await form("CB-A4", req("Ice", 40), req("Cots", 39, { priority: "Routine" }));
 const [cots] = await all("resource_requests", ' && item="Cots"'), [ice2] = await all("resource_requests", ' && relay_code="CB-A4" && item="Ice"');
