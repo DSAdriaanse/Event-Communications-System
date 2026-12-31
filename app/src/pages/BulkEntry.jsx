@@ -1,6 +1,7 @@
 import { steady } from "@/lib/steady";
 import { useList } from "@/lib/site";
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Check, Loader2, X } from "lucide-react";
 import { db, saveRelayForm } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
@@ -129,7 +130,7 @@ function Sheet({ event }) {
       else setMessage(`Not saved. Sheet ${o.sheet} is here already: read back confirmation code ${o.code}.`);
       return;
     }
-    setSheet({ ...fresh(), last: { station: station.name, code: out.code, summary: out.summary, skipped: skipped.length } });
+    setSheet({ ...fresh(), last: { station: station.name, code: out.code, summary: out.summary, skipped: skipped.length, review: out.review || 0 } });
     box.current?.scrollTo?.(0, 0); window.scrollTo(0, 0);
   };
   const clear = () => {
@@ -173,7 +174,7 @@ function Sheet({ event }) {
         {last && (
           <div role="status" data-confirmation={last.code} className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-5 py-4">
             <div><p className="text-xs text-emerald-400">Read back: confirmation code</p><p className="font-mono text-4xl font-bold text-white tracking-widest">{last.code}</p></div>
-            <p className="flex-1 min-w-[12rem] text-sm text-gray-300"><Check className="inline w-4 h-4 text-emerald-400" /> <b className="text-white">{last.station}</b>: {last.summary} saved.{last.skipped ? ` ${last.skipped} left out, here already.` : ""}<span className="block text-xs text-gray-500">The station writes the code on its form, or enters it on the phone. Ready for the next form.</span></p>
+            <p className="flex-1 min-w-[12rem] text-sm text-gray-300"><Check className="inline w-4 h-4 text-emerald-400" /> <b className="text-white">{last.station}</b>: {last.summary} saved.{last.skipped ? ` ${last.skipped} left out, here already.` : ""}{last.review ? <> <Link to="/Review" className="font-semibold text-amber-400 underline">{last.review} to review</Link></> : null}<span className="block text-xs text-gray-500">The station writes the code on its form, or enters it on the phone. Ready for the next form.</span></p>
             <button type="button" onClick={() => setSheet((s) => ({ ...s, last: null }))} title="Hide" className="p-1.5 text-gray-500 hover:text-white"><X className="w-4 h-4" /></button>
           </div>
         )}

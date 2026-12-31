@@ -39,9 +39,11 @@ const session = () => {
 function again(ms = RETRY_MS) { clearTimeout(timer); timer = setTimeout(flush, ms); }
 
 function send(e, unconfirmed) {
-  if (!e.kind) { const { stationName, queued, relayed, ...entry } = e; return recordSighting({ ...entry, held: Math.max(0, Date.now() - (queued || Date.now())) }); }
+  // nothing else of this sheet is waiting: the server can compare it with what net control typed in
+  const last = !!e.sheet && !read().some((x) => x.sheet === e.sheet && x.clientId !== e.clientId);
+  if (!e.kind) { const { stationName, queued, relayed, ...entry } = e; return recordSighting({ ...entry, last, held: Math.max(0, Date.now() - (queued || Date.now())) }); }
   if (e.kind === "check") return recordCheck({ ...e.data, eventId: e.eventId, clientId: e.clientId, callsign: e.callsign, made: e.at });
-  return recordEntry({ kind: e.kind, clientId: e.clientId, eventId: e.eventId, at: e.at, callsign: e.callsign, relayed: e.relayed, sheet: e.sheet, form: e.form, device: deviceId(), unconfirmed, data: e.data });
+  return recordEntry({ kind: e.kind, clientId: e.clientId, eventId: e.eventId, at: e.at, callsign: e.callsign, relayed: e.relayed, sheet: e.sheet, last, form: e.form, device: deviceId(), unconfirmed, data: e.data });
 }
 export const reachable = async () => { try { return (await fetch("/api/ecs/health", { cache: "no-store", signal: AbortSignal.timeout(8000) })).ok; } catch { return false; } };
 

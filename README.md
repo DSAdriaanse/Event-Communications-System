@@ -149,6 +149,17 @@ form or enters it on the phone. Requests, bibs and messages keep the code, and t
 - A phone's sheet has a **sheet code** ("CB-A7": the 7th sheet of phone A at Casa Blanca), unique in the event. With the station chosen, "A7" is enough.
 - A bib that is here already is left out unless asked. A request that looks like another one is saved and marked, never dropped.
 
+### Review
+
+What a station reads over the radio also arrives from the phone, once that has a connection again. Copies that agree are joined without asking. **Review** has the few that do not, with both versions next to each other:
+
+- net control corrected or deleted the entry before the phone's copy arrived
+- the two times are more than 5 minutes apart
+- a bib is on the form but not on the phone's sheet, so it was probably heard wrong
+- requests that look the same, and bib entries that do not fit the course
+
+Net control's version stays until somebody decides. A request with a higher priority than net control saw is never held back. Every decision is in the log. The page has a red dot in the sidebar while something waits, and is not there when both Bib Tracker and Resource Requests are switched off.
+
 ### Working without a connection
 
 - Stored on the device with the time it happened, and sent when the connection is back while a page of ECS is open: bibs, bib checks, resource

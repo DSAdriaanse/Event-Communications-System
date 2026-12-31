@@ -34,6 +34,8 @@ export function disabledModules(event) {
 
 /** True unless the event has switched this module off. Non-switchable pages are always enabled. */
 export function isModuleEnabled(event, page) {
+  // what waits there must not be missed, so it has no switch of its own: it goes with the bibs and the requests
+  if (page === "Review") return isModuleEnabled(event, "BibTracker") || isModuleEnabled(event, "ResourceRequests");
   if (!SWITCHABLE.has(page)) return true;
   return !disabledModules(event).includes(page);
 }

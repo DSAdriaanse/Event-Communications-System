@@ -172,6 +172,8 @@ routerAdd("POST", "/api/ecs/sighting", (e) => require(`${__hooks}/lib/tracking.j
 // what may have waited on a device that was offline (lib/entries.js)
 routerAdd("POST", "/api/ecs/entry", (e) => require(`${__hooks}/lib/entries.js`).entry(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/reconcile", (e) => require(`${__hooks}/lib/entries.js`).reconcile(e), REQUIRE_AUTH);
+routerAdd("GET", "/api/ecs/reviews", (e) => require(`${__hooks}/lib/review.js`).list(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/review", (e) => require(`${__hooks}/lib/review.js`).decide(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/relay-form", (e) => require(`${__hooks}/lib/entries.js`).relayForm(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/relay-prefix", (e) => require(`${__hooks}/lib/entries.js`).relayPrefix(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/station-reports", (e) => require(`${__hooks}/lib/entries.js`).stationReports(e), REQUIRE_AUTH);
