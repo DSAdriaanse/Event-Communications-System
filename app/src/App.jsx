@@ -89,6 +89,7 @@ function App() {
         <AppRoutes />
       </Router>
       <LiveStatus />
+      <div className="ios-top" aria-hidden="true" />
       <Toaster />
     </QueryClientProvider>
   )

@@ -515,7 +515,7 @@ function MobileApp({ session, onLogout }) {
 
   return (
     <div className="min-h-screen bg-gray-950 flex flex-col">
-      <div style={{ paddingTop: "calc(1rem + var(--safe))" }} className="flex-none px-4 pb-3 border-b border-gray-800 bg-gray-900 flex items-center justify-between">
+      <div style={{ paddingTop: "calc(1rem + var(--safe))" }} className="page-top flex-none px-4 pb-3 border-b border-gray-800 bg-gray-900 flex items-center justify-between">
         <div>
           <BrandName className="text-xs text-gray-600 uppercase tracking-widest" />
           <h1 className="text-sm font-bold text-cyan-400 leading-tight">{session.eventName}</h1>
