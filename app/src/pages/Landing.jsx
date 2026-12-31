@@ -15,7 +15,7 @@ const features = [
   { icon: Users, label: "Personnel", desc: "Track ham operators & license classes", page: "Operators" },
   { icon: MessageSquare, label: "Communications Log", desc: "Net traffic log with priority tiers", page: "Communications" },
   { icon: ClipboardList, label: "Personnel Assignments", desc: "Assign operators to stations & roles", page: "Assignments" },
-  { icon: FileText, label: "Data Export", desc: "Export ICS 201/204/205A/213/309", page: "EventReport" },
+  { icon: FileText, label: "Paper Forms", desc: "Station forms and ICS 201, 204, 205A, 213RR and 309", page: "PaperForms" },
 ];
 
 export default function Landing() {

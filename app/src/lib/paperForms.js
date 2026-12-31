@@ -1,8 +1,9 @@
 // Blank forms for pen and paper, with everything ECS knows about the event and the station printed on them already.
 // The relay form has the same parts, order and words as pages/BulkEntry.jsx, where net control types it in.
-import { formatEventDate, formatEventDateTime, getTzAbbr } from "@/lib/eventTime";
+import { formatEventDate, formatEventDateTime, formatEventTime, getTzAbbr } from "@/lib/eventTime";
 import { COPYRIGHT } from "@/lib/copyright";
-import { escapeHtml as e } from "@/lib/safeHtml";
+import { ICS, icsForm, paperDocument } from "@/lib/icsForms";
+import { escapeDeep, escapeHtml as e, eventForPrint } from "@/lib/safeHtml";
 
 const cells = (n) => "<td></td>".repeat(n);
 const rows = (n, html) => `<tr>${html}</tr>`.repeat(n);
@@ -57,16 +58,19 @@ function page(form, ctx) {
   </section>`;
 }
 
-/** One document: for each station (null = no station), each of the chosen forms, so many copies. */
-export function paperForms({ event, stations, forms, copies = 1, inOut, frequencies, races, stops }) {
+/** The ICS forms of an event. data: its records by collection. */
+function icsPages(event, data, ids) {
+  const tz = event.timezone || "America/Phoenix", at = (x) => formatEventDateTime(x, tz, false);
+  const full = (x) => `${formatEventDate(x, tz)} ${formatEventTime(x, tz, false)}`;
+  const d = { ...escapeDeep(data), messages: escapeDeep(data.event_logs.filter((m) => m.type === "communication")), event: eventForPrint(event) };
+  return ICS.filter((f) => ids.includes(f.id)).map((f) => icsForm(f.id, d, { at, full, zone: getTzAbbr(tz, new Date()) }));
+}
+
+/** One document: for each station (null = no station), each of the chosen forms, so many copies. Then the ICS forms (ics: their ids), once. */
+export function paperForms({ event, stations, forms, copies = 1, inOut, frequencies, races, stops, ics = [], data }) {
   const chosen = FORMS.filter((f) => forms.includes(f.id));
   const pages = stations.flatMap((station) => chosen.flatMap((f) => Array(copies).fill(page(f, { event, station, inOut, frequencies, races, stops }))));
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${e(event.name)} forms</title><style>
-  @page { size: letter portrait; margin: 9mm 10mm; } * { box-sizing: border-box; } body { font: 9pt Arial, sans-serif; color: #000; background: #fff; margin: 10mm; }
-  section { break-after: page; } section:last-of-type { break-after: auto; } @media screen { section + section { margin-top: 12mm; padding-top: 12mm; border-top: 2px dashed #bbb; } }
-  header { display: flex; justify-content: space-between; align-items: baseline; gap: 8mm; } h1 { font-size: 14pt; margin: 0; white-space: nowrap; } h2 { font-size: 10pt; margin: 6px 0 2px; } p.how { margin: 4px 0 3px; font-size: 8pt; }
-  .facts { margin: 3px 0 0; font-size: 7.5pt; line-height: 1.35; max-height: 10.5mm; overflow: hidden; } .facts span { margin-right: 10px; }
-  table { width: 100%; border-collapse: collapse; table-layout: fixed; } th, td { border: 1px solid #444; padding: 1px 4px; text-align: left; vertical-align: middle; } td { height: 7.3mm; } th { background: #e8e8e8; font-size: 7.5pt; }
-  .top { margin-top: 4px; } .top td { height: 10mm; vertical-align: top; overflow: hidden; } .top small { display: block; color: #555; font-size: 7pt; } .end { margin-top: 6px; } .end td.code { border: 2.5px solid #000; width: 40%; } .copy { margin-top: 8px; text-align: center; font-size: 8pt; color: #888; } .pick { font-size: 8pt; white-space: nowrap; } .two { display: flex; gap: 4mm; }
-  @media print { body { margin: 0; } }</style></head><body>${pages.map((p, i) => (i < pages.length - 1 ? p.replace("</section>", () => `<div class="copy">${COPYRIGHT}</div></section>`) : p)).join("")}</body></html>`;
+  if (ics.length) pages.push(...icsPages(event, data, ics));
+  // the line at the end of every page; openPrint puts it on the last one
+  return paperDocument(`${e(event.name)} forms`, `${pages.map((p, i) => (i < pages.length - 1 ? p.replace(/<\/section>$/, () => `<div class="copy">${COPYRIGHT}</div></section>`) : p)).join("")}`);
 }

@@ -78,7 +78,19 @@ function fmtFull(iso, tz) {
   return `${p.mo + 1}/${p.d}/${p.y}, ${h12}:${pad(p.mi)}:${pad(p.s)} ${p.h < 12 ? "AM" : "PM"}`;
 }
 
+/** "Aug 1 06:30" */
+const fmtShort = (iso, tz) => { const p = parts(iso, tz || "UTC"); return p ? `${MONTHS[p.mo]} ${p.d} ${pad(p.h)}:${pad(p.mi)}` : ""; };
+
+/** "Aug 1, 2026 06:30" */
+const fmtYear = (iso, tz) => { const p = parts(iso, tz || "UTC"); return p ? `${MONTHS[p.mo]} ${p.d}, ${p.y} ${pad(p.h)}:${pad(p.mi)}` : ""; };
+
+/** "MST" or "MDT" for a zone at a moment. */
+function zoneName(iso, tz) {
+  const d = parseUTC(iso), z = ZONES[tz], letter = { "America/Los_Angeles": "P", "America/Denver": "M", "America/Phoenix": "M", "America/Chicago": "C", "America/New_York": "E", "America/Anchorage": "AK", "Pacific/Honolulu": "H" }[tz];
+  return !d || !z || !letter ? "UTC" : letter + (offsetHours(d.getTime(), tz) === z.std ? "ST" : "DT");
+}
+
 const nowTz = (tz) => fmtTz(new Date(), tz);
 const nowFull = (tz) => fmtFull(new Date(), tz);
 
-module.exports = { parseUTC, fmtTz, fmtTimeTz, fmtFull, nowTz, nowFull, offsetHours };
+module.exports = { parseUTC, fmtTz, fmtTimeTz, fmtFull, nowTz, nowFull, offsetHours, fmtShort, fmtYear, zoneName };

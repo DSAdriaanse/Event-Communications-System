@@ -55,7 +55,7 @@ export default function ConOps() {
         {activeEvent && (
           <RichSection
             title="Communications ConOps"
-            description="How the frequency plan will work and how communications will be executed. Exported to ICS 205A Section 3."
+            description="How the frequency plan will work and how communications will be executed. Part of ICS 205A."
             text={text}
             canEdit={canEdit}
           />
