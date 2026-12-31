@@ -59,23 +59,7 @@ function parseUTC(input) {
 /** "Aug 1, 06:30" */
 function fmtTz(iso, tz) {
   const p = parts(iso, tz || "UTC");
-  if (!p) return iso ? String(iso) : "—";
-  return `${MONTHS[p.mo]} ${p.d}, ${pad(p.h)}:${pad(p.mi)}`;
-}
-
-/** "06:30" */
-function fmtTimeTz(iso, tz) {
-  const p = parts(iso, tz || "UTC");
-  if (!p) return iso ? String(iso) : "—";
-  return `${pad(p.h)}:${pad(p.mi)}`;
-}
-
-/** "8/1/2026, 6:30:00 AM"  (en-US default date+time) */
-function fmtFull(iso, tz) {
-  const p = parts(iso, tz || "UTC");
-  if (!p) return iso ? String(iso) : "";
-  const h12 = p.h % 12 === 0 ? 12 : p.h % 12;
-  return `${p.mo + 1}/${p.d}/${p.y}, ${h12}:${pad(p.mi)}:${pad(p.s)} ${p.h < 12 ? "AM" : "PM"}`;
+  return p ? `${MONTHS[p.mo]} ${p.d}, ${pad(p.h)}:${pad(p.mi)}` : iso ? String(iso) : "\u2014";
 }
 
 /** "Aug 1 06:30" */
@@ -90,7 +74,4 @@ function zoneName(iso, tz) {
   return !d || !z || !letter ? "UTC" : letter + (offsetHours(d.getTime(), tz) === z.std ? "ST" : "DT");
 }
 
-const nowTz = (tz) => fmtTz(new Date(), tz);
-const nowFull = (tz) => fmtFull(new Date(), tz);
-
-module.exports = { parseUTC, fmtTz, fmtTimeTz, fmtFull, nowTz, nowFull, offsetHours, fmtShort, fmtYear, zoneName };
+module.exports = { fmtTz, fmtShort, fmtYear, zoneName };

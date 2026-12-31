@@ -16,11 +16,10 @@ function get() {
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 /** "SWCRS Event Communications System", ready for HTML. */
-const suite = () => { const b = get(); return esc(`${b.short} ${b.app}`.trim()); };
 /** The short name, or the long one: who a message is from. */
 const who = () => { const b = get(); return b.short || b.org || b.app || "ECS"; };
 
 /** What everybody may know, also before signing in: names, logo, and the sections of the sidebar. */
 const site = () => ({ branding: get(), sidebar: stored("sidebar"), lists: require(`${__hooks}/lib/lists.js`).all() });
 
-module.exports = { get, suite, who, esc, site };
+module.exports = { get, who, esc, site };

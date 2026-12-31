@@ -1,7 +1,7 @@
 // A made-up event with something in every collection that belongs to an event, for the tests of the file and of the report.
 const B = process.env.PB_URL, rec = (c, id = "") => `/api/collections/${c}/records${id && "/" + id}`;
 export const call = async (m, p, t, b) => {
-  const form = b instanceof FormData, r = await fetch(B + p, { method: m, headers: { ...(b && !form ? { "content-type": "application/json" } : {}), ...(t ? { authorization: t } : {}) }, body: form ? b : b ? JSON.stringify(b) : undefined });
+  const form = b instanceof FormData, r = await fetch(B + p, { method: m, headers: { ...(b && !form ? { "content-type": "application/json" } : {}), ...(t ? { authorization: t, "x-ecs-callsign": "TEST105" } : {}) }, body: form ? b : b ? JSON.stringify(b) : undefined });
   const x = await r.text(); let j = null; try { j = JSON.parse(x); } catch { /* html */ }
   return { s: r.status, j, x, h: r.headers };
 };
@@ -24,18 +24,18 @@ export async function fullEvent({ admin, su }) {
   const op = await add("operators", { ...E, callsign: "TEST101", full_name: "Sam Lee", phone: "555-0101", email: "sam@example.invalid", license_class: "GMRS", certifications: ["ICS-100"], status: "Assigned", last_heard: ago(5), notes: "Operator note", latitude: 33.5, longitude: -111.5, position_source: "Manual", tracking_identifier: "TEST101-7", role: "Station Operator", default_mode: "operator" });
   await add("assignments", { ...E, operator_id: op.id, operator_callsign: "TEST101", station_id: st[1].id, station_name: "Midway", role: "Station Operator", start_time: ago(300), end_time: ago(-300), status: "Active", notes: "Assignment note" });
   const race = await add("races", { ...E, name: "Made-up 100", label: "MU100", color: "#22d3ee", start_time: ago(400), sort_order: 0, baseline_mph: 4, late_min: 44, overdue_min: 66, check_min: 33, margin_pct: 7, fast_mph: 12, gate_mph: 3, finish_mph: 2.5, pace_source: "Own" });
-  await post("/api/ecs/course", { raceId: race.id, stops: st.map((s, i) => ({ station_id: s.id, mile: i * 10, cutoff: ago(-60 * (i + 1)) })) });
+  await post("/api/ecs/course", { raceId: race.id, stops: st.map((s, i) => ({ station_id: s.id, mile: i * 10, cutoff: ago(i === 1 ? 250 : -60 * (i + 1)) })) });
   await add("nco_tasks", { ...E, label: "Hourly check-in", description: "Task text", every_min: 60, offset_min: 5, since: ago(500), done_at: ago(30), done_by: "TEST100", done_slot: ago(35) });
   await add("nco_tasks", { ...E, label: "Shift change", times: "07:00,19:00", since: ago(500) });
   for (const b of ["11", "12", "13"]) await add("participants", { ...E, bib_number: b, runner_name: `Runner ${b}`, status: "Active", race_id: race.id, notes: `Bib note ${b}` });
   const see = (bib, type, i, m, x) => post("/api/ecs/sighting", { clientId: cid(), eventId: ev.id, bib, type, stationId: st[i].id, at: ago(m), callsign: "TEST101", ...x });
   await see("11", "In", 0, 390); await see("11", "Out", 0, 380, { comment: "Bib comment" }); await see("11", "In", 1, 200); await see("12", "In", 0, 390); await see("12", "DNF", 0, 100); await see("99", "Seen", 1, 90);
   const p12 = (await call("GET", `${rec("participants")}?filter=${encodeURIComponent(`event_id="${ev.id}" && bib_number="13"`)}`, admin)).j.items[0];
-  await post("/api/ecs/check", { clientId: cid(), eventId: ev.id, participantId: p12.id, status: "Searching", comment: "Check text", mile: 4, callsign: "TEST100" }).catch(() => post("/api/ecs/check", { clientId: cid(), eventId: ev.id, participantId: p12.id, status: "Needs help", comment: "Check text", callsign: "TEST100" }));
+  await post("/api/ecs/check", { clientId: cid(), eventId: ev.id, participantId: p12.id, status: "Search started", comment: "Check text", mile: 4, callsign: "TEST100" });
   const log = await add("event_logs", { ...E, type: "communication", content: "Road <closed> at mile 4", from_callsign: "TEST101", from_station: "Midway", to_station: "ALL NET", priority: "Priority", message_type: "Alert", acknowledged: true, acknowledged_by: "TEST100" });
   await add("event_logs", { ...E, type: "note", content: "A shift note" });
-  const req = await add("resource_requests", { ...E, type: "Water", item: "Water boxes", quantity: 3, unit: "box", status: "Pending", priority: "Urgent", requested_by: "TEST101", station_name: "Midway", notes: "Request note" });
-  await call("PATCH", rec("resource_requests", req.id), admin, { status: "Fulfilled", fulfilled_by: "TEST100", acknowledged: true });
+  const req = await add("resource_requests", { ...E, type: "Water", item: "Water boxes", quantity: 3, unit: "box", status: "Pending", priority: "Urgent", requested_by: "TEST101", station_name: "Midway", notes: "Request note", made_at: ago(77) });
+  await call("PATCH", rec("resource_requests", req.id), admin, { status: "Fulfilled", fulfilled_by: "TEST100", acknowledged: true, acknowledged_by: "TEST106" });
   await add("bulletins", { ...E, message_number: "3", to: "All stations", from_name: "Net Control", subject: "Storm watch", date: "4/3/2027", time: "18:30", priority: "Priority", message: "<p>Bulletin text</p>", approved_by: "TEST100", reply: "Bulletin reply", reply_by: "TEST101", sent_count: 2, event_log_id: log.id });
   await add("event_overlays", { ...E, name: "Course map", source_file: "course.gpx", color: "#ff0000", geojson: { type: "FeatureCollection", features: [{ type: "Feature", properties: { name: "Overlook" }, geometry: { type: "Point", coordinates: [-111.2, 33.3] } }, { type: "Feature", properties: { name: "Main track" }, geometry: { type: "LineString", coordinates: [[-111, 33], [-111.1, 33.1]] } }] } });
   const doc = new FormData(); doc.set("event_id", ev.id); doc.set("name", "Permit"); doc.set("description", "Document text"); doc.set("file_type", "text/plain"); doc.set("size_bytes", "12"); doc.set("file", new Blob([new Uint8Array([0, 255, 10, 80, 101, 114, 109, 105, 116, 200, 201, 202])]), "permit.bin");

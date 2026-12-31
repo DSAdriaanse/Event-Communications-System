@@ -240,7 +240,7 @@ function icsDocument(id, event, note, bulletins) {
 
 // ------------------------------------------------------------ generatePrintableReport
 
-const REPORT_TYPES = "1=ICS201, 2=ICS204, 3=ICS205A, 4=ICS213, 5=ICS309, 6=ResourceRequests, 7=BibReport, 8=OfflineSnapshot, 9=FullEventReport";
+const REPORTS = ["ICS201", "ICS204", "ICS205A", "ICS213", "ICS309", "ICS213RR"];          // also by number, from 1: links from before they had names
 
 /** GET /api/ecs/report-key?eventId= : the key that makes this event's report links work. */
 function reportKey(e) {
@@ -272,28 +272,19 @@ function generatePrintableReport(e) {
   const want = rec.getString("report_key");
   const keyOk = !!want && $security.equal(String(key || ""), want);
   if (!keyOk && !canAccess(e, eventId)) return err(e, 403, DENIED);
-  const event = escapeDeep(plain(rec));
+  const id = REPORTS[Number(reportType) - 1] || String(reportType).toUpperCase();
+  if (REPORTS.indexOf(id) < 0) return err(e, 400, `There is no report "${reportType}". There are: ${REPORTS.join(", ")}`);
+  return page(e, icsDocument(id, plain(rec)));
+}
 
-  const R = require(`${__hooks}/lib/reports.js`);
-  const allLogs = escapeDeep(byEvent("event_logs", eventId, "-created_date"));
-  const stations = escapeDeep(byEvent("aide_stations", eventId));
-  const assignments = escapeDeep(byEvent("assignments", eventId));
-  const frequencies = escapeDeep(byEvent("frequencies", eventId));
-  const operators = escapeDeep(byEvent("operators", eventId));
-  const participants = escapeDeep(byEvent("participants", eventId));
-  const bibUpdates = escapeDeep(byEvent("participant_status_updates", eventId));
-  const resourceRequests = escapeDeep(byEvent("resource_requests", eventId));
-  const messages = allLogs.filter((m) => m.type === "communication");
+/** GET /api/ecs/everything?eventId= : all of an event that a person can read (lib/everything.js). Only for who is signed in to it. */
+function everything(e) {
+  const eventId = String(e.request.url.query().get("eventId") || "");
+  if (!canAccess(e, eventId)) return err(e, 403, "Forbidden");
+  return page(e, require(`${__hooks}/lib/everything.js`).report($app, eventId));
+}
 
-  let html;
-  switch (String(reportType)) {
-    case "1": case "2": case "3": case "4": case "5": case "6":
-      html = icsDocument(["ICS201", "ICS204", "ICS205A", "ICS213", "ICS309", "ICS213RR"][reportType - 1], plain(rec)); break;
-    case "7": html = R.buildBibReportHtml({ event, participants, bibUpdates }); break;
-    case "8": html = R.buildOfflineSnapshotHtml({ event, messages, stations, assignments, frequencies, operators }); break;
-    case "9": html = R.buildFullReportHtml({ event, messages, allLogs, stations, assignments, frequencies, operators, resourceRequests, participants, bibUpdates }); break;
-    default: return err(e, 400, `Unknown reportType: "${reportType}". Valid options: ${REPORT_TYPES}`);
-  }
+function page(e, html) {
   // Reports interpolate stored text — forbid scripts outright (defence in depth).
   e.response.header().set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data: https: http:; font-src data:");
   e.response.header().set("X-Content-Type-Options", "nosniff");
@@ -302,6 +293,6 @@ function generatePrintableReport(e) {
 }
 
 module.exports = {
-  sendICSEmail, aprsFiTracker, generatePrintableReport, reportKey,
+  sendICSEmail, aprsFiTracker, generatePrintableReport, reportKey, everything,
   canAccess, plain,
 };
