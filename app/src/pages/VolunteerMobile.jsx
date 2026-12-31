@@ -757,7 +757,7 @@ export default function VolunteerMobile() {
         } catch (err) { if (err.status) return; }       // wrong or missing PIN: the login page
       }
       const ecs = !urlEventId && fromEcs();
-      if (ecs) { setSession(ecs); return; }
+      if (ecs) { setSession(ecs); checkSession(); return; }
       if (same && resumeToken(same.token ? same : null)) { resume(); checkSession(); return; }
       // an admin's phone: no sign-in is kept, so it only goes on while there is no connection
       if (same && !(await reachable())) resume();
