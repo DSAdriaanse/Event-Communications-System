@@ -17,6 +17,8 @@ async function bring(file, replace = "", t = admin, x = {}) {
   for (const [n, data] of parts.entries()) must(await call("POST", "/api/ecs/import/part", t, { importId: a.j.importId, n, data }));
   return call("POST", "/api/ecs/import/finish", t, { importId: a.j.importId, parts: parts.length, event: f.event, lists: f.lists, counts: countsOf(f), replace, edited: isEdited(file), ...x });
 }
+/** A document gets a new id each time; what is in it, its file too, has to be the same. */
+const noId = (f) => { const x = structuredClone(body(f)); x.records.event_documents.forEach((d) => { delete d.id; }); return x; };
 const body = (f) => ({ event: f.event, records: f.records });
 /** Ids by the order in which they turn up, so that a copy can be compared with its original. */
 const shape = (f) => { const ids = new Map(); [f.event, ...Object.values(f.records).flat()].forEach((r) => ids.set(r.id, 0)); const names = Object.keys(f.records);
@@ -51,8 +53,7 @@ await call("PATCH", `/api/collections/aide_stations/records/${st[0].id}`, admin,
 let r = await bring(edited, ev.id); check(r.s === 200 && r.j.eventId === ev.id, "replaced by an edited file", r.x);
 const after = await take(ev.id), added = after.records.frequencies.find((x) => x.name === "Added by hand"); check(!!added?.id, "a record that was added by hand", added);
 after.records.frequencies = after.records.frequencies.filter((x) => x !== added); edited.records.frequencies.pop();
-edited.records.event_documents = after.records.event_documents = edited.records.event_documents.map((x) => ({ ...x, file: 0 }));
-assert.deepEqual(body(after), body(edited)); check(true, "is what was in the file, and nothing else");
+assert.deepEqual(noId(after), noId(edited)); check(true, "is what was in the file, and nothing else");
 check((await call("GET", `/api/collections/participants/records`, evToken)).j.totalItems === file.records.participants.length, "who was signed in still is");
 const line = file.records.participant_status_updates.find((x) => x.client_id && x.update_type === "In"), n = after.records.participant_status_updates.length;
 await call("POST", "/api/ecs/sighting", evToken, { clientId: line.client_id, eventId: ev.id, bib: line.bib_number, type: line.update_type, stationId: line.aide_station_id, at: line.timestamp });
@@ -63,8 +64,7 @@ r = await bring(fixed, ev.id); const f2 = (await take(ev.id)).records.participan
 // to a server that does not have it
 await call("DELETE", `/api/collections/events/records/${ev.id}`, admin);
 r = await bring(again); const back = await take(ev.id); check(r.s === 200 && r.j.eventId === ev.id, "an event that is not here keeps its ids", r.x);
-const noFile = (f) => { const x = structuredClone(body(f)); x.records.event_documents.forEach((d) => { d.file = d.file.base64; }); return x; };
-assert.deepEqual(noFile(back), noFile(file)); check(true, "and is the same to the last field");
+assert.deepEqual(noId(back), noId(file)); check(true, "and is the same to the last field");
 
 // all or nothing
 const same = (a, b) => { try { assert.deepEqual(a, b); return true; } catch { return false; } };
@@ -74,6 +74,7 @@ await refused("the same record twice", (f) => { f.records.operators.push(f.recor
 await refused("a race's stop without its station", (f) => { f.records.aide_stations.pop(); }, /race_stops/);
 await refused("a collection that ECS does not know", (f) => { f.records.nonsense = [{ a: 1 }]; }, /does not know/);
 await refused("a part that did not arrive", () => {}, /not all of the file/, { parts: 99 });
+await new Promise((ok) => setTimeout(ok, 1500)); check((await take(ev.id)).records.event_documents[0].file.base64 === "AP8KUGVybWl0yMnK", "the file of a document is still there a while after its event was replaced");
 const half = structuredClone(file); half.records.operators = []; r = await bring(half, ev.id); check(r.s === 200 && (await take(ev.id)).records.assignments.length === 1, "somebody took the operators out: the rest is imported", r.x);
 const odd = structuredClone(file); odd.records.operators[0].role = "Drone pilot"; odd.lists.role.push("Drone pilot"); r = await bring(odd, ev.id); check(r.s === 200 && (await call("GET", "/api/ecs/site")).j.lists.find((l) => l.key === "role").items.includes("Drone pilot"), "a name from another server's list is added to the list here", r.x);
 
