@@ -390,6 +390,26 @@ env $UENV bash "$HERE/uninstall-instances.sh" --yes --purge-leftovers >/dev/null
 ok "real run removes both instances and archives them" "[ ! -e $U/opt/ecs ] && [ ! -e $U/opt/old ] && [ ! -e $U/opt/rtn ] && [ ! -e $U/units/rtn.service ] && [ ! -e $U/units/ecs.service ] && [ ! -e $U/cron/ecs ] && [ -f $U/archive/ecs.tar.gz ] && [ -f $U/archive/old.tar.gz ]"
 ok "real run leaves the unrelated service alone" "[ -f $U/units/other.service ] && [ -d $U/opt/other ]"
 
+echo "--- server.sh: the certificate"
+# cert "<A records>" "<AAAA records>" "<public IPv4>" "<public IPv6>" <certbot exit code> <https works: 0 or 1>
+cert() { ( export ENV_FILE="$TMP/cenv" SERVER_SH_SOURCE_ONLY=1; source "$HERE/server.sh"
+  DOMAIN=ecs.example.org; EMAIL=e@example.org; PORT=8123; MODE=local; V4=$1; V6=$2; M4=$3; M6=$4; CB=$5; WEB=$6
+  name_addresses() { if [ "$2" = 4 ]; then echo "$V4"; else echo "$V6"; fi; }
+  public_ip() { if [ "$1" = 4 ]; then echo "$M4"; else echo "$M6"; fi; }
+  certbot() { echo CERTBOT; return "$CB"; }; https_works() { return "$WEB"; }; sleep() { :; }
+  request_certificate; echo "TLS=$TLS"; [ "$TLS" = yes ] || https_failed ) 2>&1; }
+has() { ok "$1" "grep -q -- '$2' <<< \"\$out\""; }
+hasnt() { ok "$1" "! grep -q -- '$2' <<< \"\$out\""; }
+out=$(cert 192.0.2.7 "" 192.0.2.7 "" 0 0); has "all right: HTTPS works" "TLS=yes"; hasnt "and no warning" "WARNING"
+out=$(cert "" "" 192.0.2.7 "" 0 0); has "a name that points nowhere: says so" "does not point anywhere yet"; hasnt "and Let's Encrypt is not asked" "CERTBOT"
+out=$(cert 198.51.100.9 "" 192.0.2.7 "" 1 1); has "a name that points elsewhere: both addresses" "points to 198.51.100.9, but this server is 192.0.2.7"; has "says at the end that HTTPS does not work" "HTTPS IS NOT WORKING YET"
+has "with the command to run" "ecs-update --setup --domain ecs.example.org --email e@example.org --port 8123 --mode local"
+out=$(cert 198.51.100.9 "" 192.0.2.7 "" 0 0); has "behind a CDN: works all the same" "TLS=yes"
+out=$(cert 192.0.2.7 2001:db8::9 192.0.2.7 2001:db8::7 1 1); has "a wrong AAAA record" "AAAA record (2001:db8::9) that is not this server (2001:db8::7)"
+out=$(cert 192.0.2.7 "" "" "" 1 1); has "own address unknown: no wrong advice, the log is named" "letsencrypt.log"
+out=$(cert 192.0.2.7 "" 192.0.2.7 "" 0 1); has "a certificate, but nothing answers: not called done" "TLS=no"; has "and says what to check" "does not answer on this server"
+ok "the firewall is opened before the certificate is asked for" "[ \"\$(grep -n '^  configure_firewall' $HERE/server.sh | cut -d: -f1)\" -lt \"\$(grep -n '|| install_nginx' $HERE/server.sh | cut -d: -f1)\" ]"
+
 echo "--- generated config"
 sed -e "s|__DOMAIN__|ecs.example.org|g" -e "s|__BACKEND__|127.0.0.1:8123|g" "$HERE/nginx.conf" > "$TMP/site.conf"
 check "nginx: no placeholders left" "$(grep -c '__' "$TMP/site.conf")" "0"

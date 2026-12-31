@@ -7,6 +7,7 @@ import { db, saveRelayForm } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { isEarlierDay, parseClock, sameEntry, sameRequest } from "@/lib/bulk";
 import { now, startClock } from "@/lib/clock";
+import { isModuleEnabled, MODULE_LABELS } from "@/lib/modules";
 import { formatEventDateTime, formatEventTime } from "@/lib/eventTime";
 import { newId, tracksInOut, typeLabel } from "@/lib/sightings";
 import { myCallsign } from "@/lib/useNcoTasks";
@@ -20,6 +21,7 @@ const blank = (kind, before, inOut) => ({
   ...(kind === "request" ? { type: before?.type || "", item: "", priority: "Routine", notes: "" } : {}),
   ...(kind === "message" ? { text: "", priority: "Routine" } : {}),
 });
+const PAGE = { request: "ResourceRequests", bib: "BibTracker", message: "Communications" };        // where each part ends up
 const isEmpty = (r) => !r[MAIN[r.kind]].trim();
 const store = (id) => `ecs_bulk_${id}`;
 
@@ -162,6 +164,7 @@ function Sheet({ event }) {
       {rows.filter((r) => r.kind === kind).map(showRow)}
     </section>
   );
+  const off = Object.values(PAGE).filter((p) => !isModuleEnabled(event, p)).map((p) => MODULE_LABELS[p]);
   const button = <button onClick={() => save()} disabled={busy || !open.length} className="flex items-center gap-2 px-5 py-2 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-gray-950 font-semibold rounded-lg text-sm whitespace-nowrap">{busy && <Loader2 className="w-4 h-4 animate-spin" />} Save form{ready.length ? ` (${ready.length})` : ""}</button>;
 
   return (
@@ -186,6 +189,8 @@ function Sheet({ event }) {
           <span className="text-xs text-gray-500">The sheet code is on a phone&apos;s sheet; leave it empty for a paper form. Times as 1005 or 10:05. Enter goes to the next row, Ctrl+Enter saves.</span>
         </div>
         {message && <p role="alert" className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3">{message}</p>}
+        {/* the page always has the same parts as the paper form, so say it when one of them is not used in this event */}
+        {off.length > 0 && <p data-modules-off className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">{off.length === 1 ? "This module is" : "These modules are"} disabled for this event: <b>{off.join(", ")}</b>. What you enter here is still saved, but operators do not see {off.length === 1 ? "that page" : "those pages"}.</p>}
         {section("request", "Requests", "Routine unless they say urgent")}
         {section("bib", "Bibs", "The entry type carries over to the next row")}
         {section("message", "Messages", "Anything else, for the log")}
