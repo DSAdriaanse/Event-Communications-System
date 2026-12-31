@@ -16,11 +16,13 @@ token = (await call("POST", "/api/collections/_superusers/auth-with-password", {
 
 // make a record, filling every required field from the collection's own schema
 const schemas = {};
+let bibs = 0;
 async function make(col, over = {}) {
   schemas[col] ||= (await call("GET", `/api/collections/${col}`)).json.fields;
   const body = {};
+  if (col === "participants") body.bib_number = `T${++bibs}`;   // a bib exists once per event
   for (const f of schemas[col]) {
-    if (!f.required || f.name in over || f.system) continue;
+    if (!f.required || f.name in over || f.name in body || f.system) continue;
     body[f.name] = f.type === "number" ? 1 : f.type === "bool" ? false : f.type === "select" ? f.values[0] : f.type === "date" ? new Date().toISOString() : "x";
   }
   const r = await call("POST", `/api/collections/${col}/records`, { ...body, ...over });

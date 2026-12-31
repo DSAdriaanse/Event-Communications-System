@@ -1,6 +1,17 @@
-import { useEffect, useState } from "react";
+import { steady } from "@/lib/steady";
+import { useList } from "@/lib/site";
+import Logo, { BrandName } from "@/components/Logo";
+import EventClock from "@/components/EventClock";
+import Copyright from "@/components/Copyright";
+import { useEffect, useRef, useState } from "react";
+import { SIGNED_OUT } from "@/components/PinGate";
 import { db } from "@/api/ecs";
 import { pb, ecsLogin, fetchPublicEvents } from "@/api/pb";
+import RaceTag from "@/components/RaceTag";
+import SightingResult from "@/components/bibtracker/SightingResult";
+import Outbox from "@/components/bibtracker/Outbox";
+import { useOutbox } from "@/lib/outbox";
+import { enterOther, tracksInOut, typeLabel, usualType, useSightings, withWaiting } from "@/lib/sightings";
 import { isModuleEnabled } from "@/lib/modules";
 import { Radio, MapPin, Hash, Loader2, Plus, List, Search, Lock, LogOut, Eye, EyeOff, ChevronDown } from "lucide-react";
 
@@ -12,7 +23,6 @@ const TABS = [
   { id: "lookup",   label: "Lookup",     icon: Search },
 ];
 
-const REQ_TYPES = ["SAG", "Food", "Water", "Medical", "Logistics", "Personnel", "Equipment", "Information", "Other"];
 const REQ_PRIORITIES = ["Routine", "Urgent", "Emergency"];
 
 const STATUS_COLOR = {
@@ -24,52 +34,27 @@ const PRIORITY_COLOR = { Routine: "text-gray-400", Urgent: "text-amber-400", Eme
 
 
 // ─── BIB ENTRY TAB ────────────────────────────────────────────────────────────
-function BibEntryTab({ stations, participants, activeEventId, setParticipants, lockedStationId, lockedCallsign }) {
+function BibEntryTab({ event, stations, participants, activeEventId, setParticipants, lockedStationId, lockedCallsign, races = [] }) {
   const [bib, setBib] = useState("");
   const [comment, setComment] = useState("");
   const [station, setStation] = useState(lockedStationId || localStorage.getItem("ecs_bib_station") || "");
-  const [submitting, setSubmitting] = useState(false);
-  const [flash, setFlash] = useState(null);
+  const entry = useSightings(activeEventId, lockedCallsign);
+  const outbox = useOutbox();
+  const submitting = entry.busy;
+  const [needStation, setNeedStation] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null);
 
   const matched = participants.find(p => p.bib_number === bib.trim());
 
-  const press = async (updateType) => {
-    const bibNum = bib.trim();
-    if (!bibNum) return;
-    if (!station) { setFlash({ type: "error", msg: "Please select your station first." }); setTimeout(() => setFlash(null), 2500); return; }
-    setSubmitting(true);
-    const st = stations.find(s => s.id === station);
-    let participant = matched;
-    if (!participant) {
-      participant = await db.participants.create({
-        event_id: activeEventId, bib_number: bibNum, runner_name: "Unknown",
-        status: updateType === "Seen" ? "Active" : updateType,
-        current_location_name: st?.name || null, current_location_station_id: st?.id || null,
-        last_update_date: new Date().toISOString(),
-      });
-    } else {
-      const newStatus = updateType === "Seen"
-        ? (participant.status === "Active" || !participant.status ? "Active" : participant.status)
-        : updateType;
-      await db.participants.update(participant.id, {
-        status: newStatus,
-        current_location_name: updateType === "Seen" ? st?.name : participant.current_location_name,
-        current_location_station_id: updateType === "Seen" ? st?.id : participant.current_location_station_id,
-        last_update_date: new Date().toISOString(),
-      });
-    }
-    await db.participantStatusUpdates.create({
-      event_id: activeEventId, participant_id: participant.id, bib_number: bibNum,
-      update_type: updateType, aide_station_id: st?.id || null, aide_station_name: st?.name || null,
-      timestamp: new Date().toISOString(),
-      comment: comment.trim() || undefined,
-    });
-    setFlash({ type: updateType, bib: bibNum, name: matched?.runner_name });
-    setBib(""); setComment(""); setConfirmAction(null); setSubmitting(false);
-    db.participants.filter({ event_id: activeEventId }).then(setParticipants);
-    setTimeout(() => setFlash(null), 2500);
+  const inOut = tracksInOut(event);
+  const reload = () => db.participants.filter({ event_id: activeEventId }).then(setParticipants).catch(() => {});
+  const press = async (type) => {
+    if (!station) { setNeedStation(true); return; }
+    setNeedStation(false);
+    if (await entry.submit({ bib, type, stationId: station, stationName: stations.find(s => s.id === station)?.name, comment })) { setBib(""); setComment(""); reload(); }
+    setConfirmAction(null);
   };
+  const usual = usualType(event, withWaiting(matched, bib, outbox.entries, activeEventId), station);
 
   return (
     <div className="flex flex-col gap-3">
@@ -96,7 +81,7 @@ function BibEntryTab({ stations, participants, activeEventId, setParticipants, l
             {bib || <span className="text-gray-700">—</span>}
           </span>
         </div>
-        {matched && <p className="text-sm text-cyan-300 font-medium">{matched.runner_name} · <span className="text-gray-500">{matched.status}</span></p>}
+        {matched && <p className="text-sm text-cyan-300 font-medium"><RaceTag race={races.find(r => r.id === matched.race_id)} races={races} className="mr-1.5" />{matched.runner_name} · <span className="text-gray-500">{matched.status}</span></p>}
         {bib && !matched && <p className="text-xs text-amber-400 italic">New bib — will be created</p>}
         {!bib && <p className="text-xs text-gray-700">Enter bib number below</p>}
       </div>
@@ -104,31 +89,29 @@ function BibEntryTab({ stations, participants, activeEventId, setParticipants, l
       <input value={comment} onChange={e => setComment(e.target.value)} placeholder="Comment (optional)"
         className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-2.5 text-base text-white placeholder-gray-600 focus:outline-none focus:border-cyan-500/50" />
 
-      {flash && flash.type === "error" && (
-        <div className="px-4 py-3 rounded-xl bg-red-500/15 border border-red-500/30 text-center text-sm font-semibold text-red-400">⚠ {flash.msg}</div>
-      )}
-      {flash && flash.type !== "error" && (
-        <div className="px-4 py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-center text-sm font-semibold text-emerald-400">
-          ✓ Bib <span className="font-mono">{flash.bib}</span>{flash.name && flash.name !== "Unknown" ? ` · ${flash.name}` : ""} → {flash.type}
-        </div>
-      )}
+      {needStation && !station && <div role="alert" className="px-4 py-3 rounded-xl bg-red-500/15 border border-red-500/30 text-center text-sm font-semibold text-red-400">⚠ Please select your station first.</div>}
+      <SightingResult entry={entry} tz={event?.timezone} onUndone={reload} />
 
       <div className="grid grid-cols-3 gap-2">
         {["1","2","3","4","5","6","7","8","9"].map(k => (
           <button key={k} onPointerDown={() => setBib(b => b.length < 6 ? b + k : b)}
-            className="h-14 rounded-xl text-xl font-bold bg-gray-800 text-white active:bg-gray-600 transition-all">{k}</button>
+            className="h-12 rounded-xl text-xl font-bold bg-gray-800 text-white active:bg-gray-600 transition-all">{k}</button>
         ))}
         <div />
         <button onPointerDown={() => setBib(b => b.length < 6 ? b + "0" : b)}
-          className="h-14 rounded-xl text-xl font-bold bg-gray-800 text-white active:bg-gray-600 transition-all">0</button>
+          className="h-12 rounded-xl text-xl font-bold bg-gray-800 text-white active:bg-gray-600 transition-all">0</button>
         <button onPointerDown={() => setBib(b => b.slice(0, -1))}
-          className="h-14 rounded-xl text-xl font-bold bg-gray-800 text-gray-300 active:bg-gray-700 transition-all">⌫</button>
+          className="h-12 rounded-xl text-xl font-bold bg-gray-800 text-gray-300 active:bg-gray-700 transition-all">⌫</button>
       </div>
 
-      <button onPointerDown={() => press("Seen")} disabled={!bib.trim() || submitting}
-        className="w-full h-16 rounded-2xl bg-emerald-600 active:bg-emerald-500 text-white text-xl font-black tracking-wide transition-all disabled:opacity-30 flex items-center justify-center">
-        {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : "✓ SEEN"}
-      </button>
+      <div className={`grid gap-2 ${inOut ? "grid-cols-2" : ""}`}>
+        {(inOut ? ["In", "Out"] : ["Seen"]).map(type => (
+          <button key={type} onPointerDown={() => press(type)} disabled={!bib.trim() || submitting}
+            className={`w-full h-16 rounded-2xl text-white text-xl font-black tracking-wide transition-all disabled:opacity-30 flex items-center justify-center ${type === "Out" ? "bg-blue-600 active:bg-blue-500" : "bg-emerald-600 active:bg-emerald-500"} ${inOut && bib && usual === type ? "ring-2 ring-white/70" : ""}`}>
+            {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : type === "Seen" ? "✓ SEEN" : type.toUpperCase()}
+          </button>
+        ))}
+      </div>
 
       {!confirmAction ? (
         <div className="grid grid-cols-3 gap-2">
@@ -160,54 +143,53 @@ function BibEntryTab({ stations, participants, activeEventId, setParticipants, l
 
 // ─── RESOURCE REQUEST TAB ─────────────────────────────────────────────────────
 function ResourceRequestTab({ stations, operators, activeEventId, lockedStationId, lockedCallsign }) {
+  const types = useList("request_type");
   const lockedStationName = lockedStationId ? stations.find(s => s.id === lockedStationId)?.name || "" : "";
   const [form, setForm] = useState({
-    type: "SAG", item: "", priority: "Routine",
+    type: "", item: "", priority: "Routine",
     station_name: lockedStationName || "",
     requested_by: lockedCallsign || localStorage.getItem("ecs_callsign") || "",
     notes: "",
   });
   const [submitting, setSubmitting] = useState(false);
-  const [flash, setFlash] = useState(false);
+  const [flash, setFlash] = useState("");
+  const [failed, setFailed] = useState(false);
   const [error, setError] = useState("");
 
   const submit = async () => {
-    setError("");
+    setError(""); setFailed(false);
     if (!form.item.trim()) return;
     if (!form.station_name) { setError("Please select your station before submitting."); return; }
-    setSubmitting(true);
-    await db.resourceRequests.create({
-      event_id: activeEventId, type: form.type, item: form.item.trim(),
-      priority: form.priority, status: "Pending",
-      station_name: form.station_name || undefined,
-      requested_by: form.requested_by || undefined,
-      notes: form.notes.trim() || undefined,
-    });
+    setSubmitting(true); setFlash("");
+    const r = await enterOther("request", activeEventId, {
+      via: "phone", type: form.type || types[0], item: form.item.trim(), priority: form.priority, station_name: form.station_name, requested_by: form.requested_by, notes: form.notes.trim(),
+    }, form.requested_by);
+    setSubmitting(false);
+    if (r.refused) { setFailed(true); setError(`NOT SENT${form.priority === "Emergency" ? ". Use the radio now" : ""}. ${r.refused}`); return; }
     setForm(f => ({ ...f, item: "", notes: "" }));
-    setSubmitting(false); setFlash(true);
-    setTimeout(() => setFlash(false), 2500);
+    setFlash(r.waiting ? "waiting" : "sent");
+    setTimeout(() => setFlash(""), 4000);
   };
 
   const field = "w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white text-base focus:outline-none focus:border-cyan-500/50";
 
   return (
     <div className="flex flex-col gap-4">
-      {flash && (
-        <div className="px-4 py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-center text-sm font-semibold text-emerald-400">✓ Request submitted!</div>
-      )}
+      {flash === "sent" && <div className="px-4 py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-center text-sm font-semibold text-emerald-400">✓ Request submitted!</div>}
+      {flash === "waiting" && <div data-request-waiting className="px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/40 text-center text-sm font-semibold text-amber-400">Saved on this phone, not sent yet.</div>}
       <div>
         <label className="text-xs text-gray-500 mb-2 block">Type</label>
         <div className="flex flex-wrap gap-2">
-          {REQ_TYPES.map(t => (
+          {types.map(t => (
             <button key={t} onClick={() => setForm(f => ({...f, type: t}))}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${form.type === t ? "bg-cyan-500 text-gray-950" : "bg-gray-800 text-gray-400"}`}>{t}</button>
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${(form.type || types[0]) === t ? "bg-cyan-500 text-gray-950" : "bg-gray-800 text-gray-400"}`}>{t}</button>
           ))}
         </div>
       </div>
       <div>
         <label className="text-xs text-gray-500 mb-1.5 block">What do you need? *</label>
         <textarea value={form.item} onChange={e => setForm(f => ({...f, item: e.target.value}))}
-          placeholder="e.g. Runner down at mile 14, needs SAG vehicle" rows={3} className={`${field} resize-none`} />
+          placeholder="e.g. Bib 42 down at mile 14, needs SAG vehicle" rows={3} className={`${field} resize-none`} />
       </div>
       <div>
         <label className="text-xs text-gray-500 mb-1.5 block">Priority</label>
@@ -236,7 +218,7 @@ function ResourceRequestTab({ stations, operators, activeEventId, lockedStationI
             {stations.map(s => <option key={s.id} value={s.name}>{s.station_id} – {s.name}</option>)}
           </select>
         )}
-        {error && <p className="text-red-400 text-xs mt-1">{error}</p>}
+        {error && !failed && <p className="text-red-400 text-xs mt-1">{error}</p>}
       </div>
       <div>
         <label className="text-xs text-gray-500 mb-1.5 block">Your Callsign (optional)</label>
@@ -257,6 +239,7 @@ function ResourceRequestTab({ stations, operators, activeEventId, lockedStationI
         <textarea value={form.notes} onChange={e => setForm(f => ({...f, notes: e.target.value}))}
           placeholder="Any extra context..." rows={2} className={`${field} resize-none`} />
       </div>
+      {error && failed && <div role="alert" className="px-4 py-3 rounded-xl bg-red-500/15 border border-red-500/40 text-sm font-semibold text-red-400">{error}</div>}
       <button onClick={submit} disabled={!form.item.trim() || submitting}
         className="w-full py-4 rounded-2xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-gray-950 font-black text-lg tracking-wide transition-all flex items-center justify-center gap-2">
         {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Plus className="w-5 h-5" /> Submit Request</>}
@@ -276,9 +259,8 @@ function RequestCard({ request, onStatusChange }) {
 
   const applyStatus = async (newStatus) => {
     setUpdating(true);
-    await db.resourceRequests.update(r.id, { status: newStatus });
-    onStatusChange(r.id, newStatus);
-    setUpdating(false); setConfirm(null); setExpanded(false);
+    try { await db.resourceRequests.update(r.id, { status: newStatus }); onStatusChange(r.id, newStatus); setExpanded(false); } catch { /* says so on the page */ }
+    setUpdating(false); setConfirm(null);
   };
 
   return (
@@ -294,7 +276,7 @@ function RequestCard({ request, onStatusChange }) {
           <span className={PRIORITY_COLOR[r.priority]}>{r.priority}</span>
           {r.station_name && <span>📍 {r.station_name}</span>}
           {r.requested_by && <span>👤 {r.requested_by}</span>}
-          <span>{new Date(r.created_date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+          <span>{new Date(r.made_at || r.created_date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
         </div>
         {r.notes && <p className="text-xs text-gray-600 mt-1 italic">{r.notes}</p>}
       </div>
@@ -333,17 +315,16 @@ function ViewRequestsTab({ activeEventId }) {
 
   const load = async (silent = false) => {
     if (!silent) setLoading(true);
-    const reqs = await db.resourceRequests.filter({ event_id: activeEventId }, "-created_date");
-    setRequests(reqs); setLoading(false);
+    try { setRequests(await db.resourceRequests.filter({ event_id: activeEventId }, "-created_date")); } catch { /* no connection: keep what is there */ }
+    setLoading(false);
   };
 
   useEffect(() => { load(); }, [activeEventId]);
 
   // live updates (quiet refetch, no spinner)
   useEffect(() => {
-    let t = null;
-    const unsub = db.resourceRequests.subscribe(() => { clearTimeout(t); t = setTimeout(() => load(true), 300); });
-    return () => { clearTimeout(t); unsub(); };
+    const refresh = steady(() => load(true)), unsub = db.resourceRequests.subscribe(refresh);
+    return () => { refresh.stop(); unsub(); };
   }, [activeEventId]);
 
   const filtered = requests.filter(r =>
@@ -382,22 +363,22 @@ const STATUS_BADGE = {
   Completed: "bg-cyan-500/20 text-cyan-300 border-cyan-500/30",
   Withdrawn: "bg-gray-500/20 text-gray-300 border-gray-500/30",
 };
-const UPDATE_ICON = { Seen: "👁", DNS: "🚫", DNF: "⛔", Completed: "🏁", Comment: "💬", Withdrawn: "↩️" };
+const UPDATE_ICON = { In: "➡️", Out: "⬅️", Seen: "👁", DNS: "🚫", DNF: "⛔", Completed: "🏁", Comment: "💬", Withdrawn: "↩️" };
 
 function BibDetailCard({ participant }) {
   const [history, setHistory] = useState(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    let t = null;
     const fetchHistory = (silent) => {
       if (!silent) setLoading(true);
-      db.participantStatusUpdates.filter({ participant_id: participant.id }, "timestamp")
-        .then(updates => { setHistory(updates); setLoading(false); });
+      return db.participantStatusUpdates.filter({ participant_id: participant.id }, "timestamp")
+        .then(updates => { setHistory(updates); setLoading(false); }).catch(() => setLoading(false));
     };
     fetchHistory(false);
-    const unsub = db.participantStatusUpdates.subscribe(() => { clearTimeout(t); t = setTimeout(() => fetchHistory(true), 300); });
-    return () => { clearTimeout(t); unsub(); };
+    // only this bib's entries, not everybody's
+    const refresh = steady(() => fetchHistory(true)), unsub = db.participantStatusUpdates.subscribe((e) => { if (!e.data || e.data.participant_id === participant.id) refresh(); });
+    return () => { refresh.stop(); unsub(); };
   }, [participant.id]);
 
   const badge = STATUS_BADGE[participant.status] || "bg-gray-700 text-gray-300 border-gray-600";
@@ -412,7 +393,7 @@ function BibDetailCard({ participant }) {
         <p className="text-cyan-300 font-semibold text-base mb-3">{participant.runner_name}</p>
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div className="bg-gray-800 rounded-lg px-3 py-2">
-            <p className="text-gray-500 mb-0.5">Last Seen At</p>
+            <p className="text-gray-500 mb-0.5">{{ In: "In At", Out: "Left" }[participant.last_sighting_type] || "Last Seen At"}</p>
             <p className="text-white font-medium">{participant.current_location_name || "—"}</p>
           </div>
           <div className="bg-gray-800 rounded-lg px-3 py-2">
@@ -438,7 +419,7 @@ function BibDetailCard({ participant }) {
               <span className="text-base leading-none mt-0.5">{UPDATE_ICON[u.update_type] || "•"}</span>
               <div className="flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-white">{u.update_type}</span>
+                  <span className="font-semibold text-white">{u.check_status ? `Check: ${u.check_status}` : typeLabel(u.update_type)}</span>
                   <span className="text-gray-600">{new Date(u.timestamp).toLocaleDateString([], { month: "short", day: "numeric" })} {new Date(u.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                 </div>
                 {u.aide_station_name && <p className="text-gray-500">📍 {u.aide_station_name}</p>}
@@ -461,7 +442,7 @@ function BibLookupTab({ participants }) {
     <div className="flex flex-col gap-3">
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-        <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Bib # or runner name..."
+        <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Bib # or name..."
           className="w-full bg-gray-900 border border-gray-700 rounded-xl pl-10 pr-4 py-3 text-white text-base focus:outline-none focus:border-cyan-500/50" />
       </div>
       {query.trim().length > 0 && results.length === 0 && (
@@ -489,9 +470,16 @@ function MobileApp({ session, onLogout }) {
   useEffect(() => {
     const fetchEvent = () => db.events.get(session.eventId).then(setEvent).catch(() => {});
     fetchEvent();
-    const unsub = db.events.subscribe((e) => { if (e.id === session.eventId) fetchEvent(); });
+    const unsub = db.events.subscribe((e) => { if (e.type === "resync" || e.id === session.eventId) fetchEvent(); });
     return unsub;
   }, [session.eventId]);
+
+  const { entries } = useOutbox();
+  const leave = () => {
+    const n = entries.filter(e => !e.refused).length;
+    if (n && !confirm(`${n} ${n === 1 ? "entry has" : "entries have"} not been sent. They stay on this phone and are sent the next time somebody signs in to this event on it. Leave anyway?`)) return;
+    onLogout();
+  };
 
   const visibleTabs = TABS.filter(t => isModuleEnabled(event, TAB_MODULE[t.id]));
   const mobileOff = !isModuleEnabled(event, "VolunteerMobile");
@@ -502,38 +490,42 @@ function MobileApp({ session, onLogout }) {
   const [stations, setStations] = useState([]);
   const [operators, setOperators] = useState([]);
   const [participants, setParticipants] = useState([]);
+  const [races, setRaces] = useState([]);
 
   useEffect(() => {
-    let t = null;
     const fetchAll = () => Promise.all([
       db.aideStations.filter({ event_id: session.eventId }),
       db.operators.filter({ event_id: session.eventId }),
       db.participants.filter({ event_id: session.eventId }),
-    ]).then(([sts, ops, ps]) => {
+      db.races.filter({ event_id: session.eventId }, "sort_order"),
+    ]).then(([sts, ops, ps, rs]) => {
+      setRaces(rs);
       setStations(sts.filter(s => s.status !== "Closed"));
       setOperators(ops);
       setParticipants(ps);
     }).catch(() => {});
     fetchAll();
     // live updates: other volunteers and net control change participants/stations
-    const refresh = () => { clearTimeout(t); t = setTimeout(fetchAll, 300); };
+    const refresh = steady(fetchAll);
     const unsubs = [
       db.participants.subscribe(refresh),
       db.aideStations.subscribe(refresh),
       db.operators.subscribe(refresh),
+      db.races.subscribe(refresh),
     ];
-    return () => { clearTimeout(t); unsubs.forEach(u => u()); };
+    return () => { refresh.stop(); unsubs.forEach(u => u()); };
   }, [session.eventId]);
 
   return (
     <div className="min-h-screen bg-gray-950 flex flex-col">
       <div className="flex-none px-4 pt-4 pb-3 border-b border-gray-800 bg-gray-900 flex items-center justify-between">
         <div>
-          <p className="text-xs text-gray-600 uppercase tracking-widest">SWCRS</p>
+          <BrandName className="text-xs text-gray-600 uppercase tracking-widest" />
           <h1 className="text-sm font-bold text-cyan-400 leading-tight">{session.eventName}</h1>
           {session.callsign && <p className="text-xs text-gray-500">{session.callsign}{session.stationName ? ` · ${session.stationName}` : ""}</p>}
         </div>
-        <button onClick={onLogout} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 text-gray-400 text-xs hover:text-red-400 transition-colors">
+        <EventClock tz={event?.timezone} className="ml-auto mr-3 text-base text-white" />
+        <button onClick={leave} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 text-gray-400 text-xs hover:text-red-400 transition-colors">
           <LogOut className="w-3.5 h-3.5" /> Leave
         </button>
       </div>
@@ -547,20 +539,22 @@ function MobileApp({ session, onLogout }) {
         ))}
       </div>
       <div className="flex-1 overflow-y-auto px-4 py-4 pb-10">
+        <Outbox tz={event?.timezone} event={event} stations={stations} stationId={session.stationId} sheet className="mb-3" />
         {(mobileOff || visibleTabs.length === 0) && (
           <p className="text-center text-sm text-gray-500 py-10">{mobileOff ? "Mobile entry is not enabled for this event." : "No mobile entry features are enabled for this event."}</p>
         )}
-        {tabOk("bib") && tab === "bib" && <BibEntryTab stations={stations} participants={participants} activeEventId={session.eventId} setParticipants={setParticipants} lockedStationId={session.stationId || null} lockedCallsign={session.callsign || null} />}
+        {tabOk("bib") && tab === "bib" && <BibEntryTab event={event} races={races} stations={stations} participants={participants} activeEventId={session.eventId} setParticipants={setParticipants} lockedStationId={session.stationId || null} lockedCallsign={session.callsign || null} />}
         {tabOk("request") && tab === "request" && <ResourceRequestTab stations={stations} operators={operators} activeEventId={session.eventId} lockedStationId={session.stationId || null} lockedCallsign={session.callsign || null} />}
         {tabOk("requests") && tab === "requests" && <ViewRequestsTab activeEventId={session.eventId} />}
         {tabOk("lookup") && tab === "lookup" && <BibLookupTab participants={participants} activeEventId={session.eventId} />}
       </div>
+      <Copyright className="flex-none" />
     </div>
   );
 }
 
 // ─── STANDALONE LOGIN ─────────────────────────────────────────────────────────
-function MobileLogin({ onSession }) {
+function MobileLogin({ onSession, notice }) {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedEventId, setSelectedEventId] = useState("");
@@ -629,16 +623,17 @@ function MobileLogin({ onSession }) {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4">
+    <div className="relative min-h-screen bg-gray-950 flex items-center justify-center p-4 pb-10">
+      <Copyright className="absolute bottom-0 inset-x-0" />
       <div className="w-full max-w-sm">
         <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center mx-auto mb-3">
-            <Radio className="w-6 h-6 text-cyan-400" />
-          </div>
+          <Logo box="w-14 h-14 rounded-xl" icon="w-6 h-6" className="mx-auto mb-3" />
           <h1 className="text-lg font-bold text-white">Volunteer Mobile</h1>
-          <p className="text-gray-500 text-sm mt-1">SWCRS Event Communications</p>
+          <BrandName full className="text-gray-500 text-sm mt-1" />
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5 space-y-4">
+          <Outbox sheet />
+          {notice && <p data-signed-out className="text-amber-300 text-xs bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">{notice}</p>}
           <div>
             <label className="text-xs text-gray-400 mb-1 block">Select Event</label>
             <div className="relative">
@@ -755,7 +750,16 @@ export default function VolunteerMobile() {
     }
   }, []);
 
-  const handleLogout = () => { pb.authStore.clear(); setSession(null); };
+  // Session cancelled (PIN changed) or expired: back to the login screen, saying why
+  const [notice, setNotice] = useState("");
+  const leaving = useRef(false);
+  useEffect(() => pb.authStore.onChange((token) => {
+    if (token) return;
+    setSession(cur => { if (cur && !leaving.current) setNotice(SIGNED_OUT); return null; });
+  }), []);
+
+  const handleLogout = () => { leaving.current = true; pb.authStore.clear(); setSession(null); setNotice(""); };
+  const enter = (s) => { leaving.current = false; setNotice(""); setSession(s); };
 
   if (resolving) {
     return (
@@ -765,6 +769,6 @@ export default function VolunteerMobile() {
     );
   }
 
-  if (!session) return <MobileLogin onSession={setSession} />;
+  if (!session) return <MobileLogin onSession={enter} notice={notice} />;
   return <MobileApp session={session} onLogout={handleLogout} />;
 }

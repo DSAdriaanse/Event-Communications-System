@@ -1,4 +1,6 @@
-import { useEffect, useState, useRef, useCallback } from "react";
+import { steady } from "@/lib/steady";
+import { useSite } from "@/lib/site";
+import { useEffect, useState, useCallback } from "react";
 import { db } from "@/api/ecs";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -13,44 +15,44 @@ const ST_COLOR = { Active: "text-emerald-400", Standby: "text-amber-400", Closed
 const ST_DOT   = { Active: "bg-emerald-400", Standby: "bg-amber-400", Closed: "bg-gray-500", Requested: "bg-blue-400" };
 
 export default function Dashboard() {
+  const brand = useSite().branding;
   const [operators, setOperators] = useState([]);
   const [stations, setStations] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [resourceRequests, setResourceRequests] = useState([]);
   const [messages, setMessages] = useState([]);
+  const [msgCounts, setMsgCounts] = useState({ total: 0, emergency: 0 });
   const [loading, setLoading] = useState(true);
   const [selectedStation, setSelectedStation] = useState(null);
   const [selectedOperator, setSelectedOperator] = useState(null);
   const { activeEventId } = useEvent();
 
-  const debounceTimer = useRef(null);
-
   const loadData = useCallback(async () => {
-    const [ops, sts, asgn, msgs, reqs] = await Promise.all([
+    const [ops, sts, asgn, msgs, reqs, total, emergency] = await Promise.all([
       db.operators.filter({ event_id: activeEventId }),
       db.aideStations.filter({ event_id: activeEventId }),
       db.assignments.filter({ event_id: activeEventId }),
-      db.eventLogs.filter({ event_id: activeEventId }, "-created_date", 20),
+      db.eventLogs.filter({ event_id: activeEventId, type: "communication" }, "-created_date", 5),
       db.resourceRequests.filter({ event_id: activeEventId }),
+      db.eventLogs.count({ event_id: activeEventId, type: "communication" }),
+      // every Emergency nobody has acknowledged yet, however old
+      db.eventLogs.count({ event_id: activeEventId, type: "communication", priority: "Emergency", acknowledged: false }),
     ]);
     setOperators(ops);
     setStations(sts);
     setAssignments(asgn);
     setResourceRequests(reqs);
-    setMessages(msgs.filter(m => m.type === "communication").slice(0, 5));
+    setMessages(msgs);
+    setMsgCounts({ total, emergency });
     setLoading(false);
   }, [activeEventId]);
-
-  const debouncedLoad = useCallback(() => {
-    clearTimeout(debounceTimer.current);
-    debounceTimer.current = setTimeout(() => loadData(), 1500);
-  }, [loadData]);
 
   useEffect(() => {
     if (!activeEventId) { setLoading(false); return; }
     setLoading(true);
     loadData();
 
+    const debouncedLoad = steady(loadData, 1500, 6000);
     const unsubs = [
       db.operators.subscribe(debouncedLoad),
       db.aideStations.subscribe(debouncedLoad),
@@ -58,19 +60,19 @@ export default function Dashboard() {
       db.eventLogs.subscribe(debouncedLoad),
       db.resourceRequests.subscribe(debouncedLoad),
     ];
-    return () => { unsubs.forEach(u => u()); clearTimeout(debounceTimer.current); };
+    return () => { unsubs.forEach(u => u()); debouncedLoad.stop(); };
   }, [activeEventId]);
 
   const activeStations = stations.filter(s => s.status === "Active").length;
   const assignedOps = operators.filter(o => o.status === "Assigned").length;
   const activeAssignments = assignments.filter(a => a.status === "Active").length;
-  const emergencyMsgs = messages.filter(m => m.type === "communication" && m.priority === "Emergency").length;
+  const emergencyMsgs = msgCounts.emergency;
 
   const stats = [
     { label: "Operators", value: operators.length, sub: `${assignedOps} assigned`, icon: Users, color: "cyan", page: "Operators" },
     { label: "Stations", value: stations.length, sub: `${activeStations} active`, icon: Radio, color: "emerald", page: "AideStations" },
     { label: "Assignments", value: assignments.length, sub: `${activeAssignments} active`, icon: ClipboardList, color: "violet", page: "Assignments" },
-    { label: "Messages", value: messages.length, sub: emergencyMsgs > 0 ? `${emergencyMsgs} EMERGENCY` : "no alerts", icon: MessageSquare, color: emergencyMsgs > 0 ? "red" : "amber", page: "Communications" },
+    { label: "Messages", value: msgCounts.total, sub: emergencyMsgs > 0 ? `${emergencyMsgs} EMERGENCY not acknowledged` : "no open emergencies", icon: MessageSquare, color: emergencyMsgs > 0 ? "red" : "amber", page: "Communications" },
   ];
 
   const colorMap = {
@@ -98,12 +100,12 @@ export default function Dashboard() {
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-6xl mx-auto space-y-8">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex-1 min-w-[11rem]">
             <h1 className="text-2xl font-bold text-white tracking-tight">Operations Dashboard</h1>
-            <p className="text-gray-500 text-sm mt-1">SWCRS Event Communications Systems</p>
+            <p className="text-gray-500 text-sm mt-1">{`${brand.short} ${brand.app}`.trim()}</p>
           </div>
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full">
+          <div className="flex items-center gap-2 whitespace-nowrap px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full">
             <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />
             <span className="text-xs text-emerald-400 font-medium">NET ACTIVE</span>
           </div>
@@ -125,7 +127,7 @@ export default function Dashboard() {
           ))}
         </div>
 
-        <div className="grid lg:grid-cols-2 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           {/* Operator Status */}
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
             <div className="flex items-center justify-between mb-4">
@@ -144,12 +146,12 @@ export default function Dashboard() {
                     onClick={() => setSelectedOperator(op)}
                     className="w-full flex items-center justify-between bg-gray-800 hover:bg-gray-700 rounded-lg px-3 py-2 transition-colors text-left"
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       <span className={`w-2 h-2 rounded-full flex-shrink-0 ${OP_STATUS_DOT[op.status] || "bg-gray-500"}`} />
                       <span className="text-sm text-white font-bold font-mono">{op.callsign}</span>
-                      <span className="text-xs text-gray-400 truncate max-w-[120px]">{op.full_name}</span>
+                      <span className="text-xs text-gray-400 truncate sm:max-w-[160px]">{op.full_name}</span>
                     </div>
-                    <span className={`text-xs font-medium ${OP_STATUS_COLOR[op.status] || "text-gray-400"}`}>{op.status}</span>
+                    <span className={`text-xs font-medium flex-shrink-0 pl-2 ${OP_STATUS_COLOR[op.status] || "text-gray-400"}`}>{op.status}</span>
                   </button>
                 ))}
               </div>
@@ -192,7 +194,7 @@ export default function Dashboard() {
                           {pending.length}
                         </span>
                       ) : (
-                        <span className="w-8 flex-shrink-0" />
+                        <span className="hidden sm:block w-8 flex-shrink-0" />
                       )}
                       <span className={`text-xs font-medium flex-shrink-0 ${ST_COLOR[st.status]}`}>{st.status}</span>
                     </button>

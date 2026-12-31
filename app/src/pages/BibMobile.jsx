@@ -1,9 +1,18 @@
+import EventClock from "@/components/EventClock";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { MapPin, Hash, Loader2, ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import SightingResult from "@/components/bibtracker/SightingResult";
+import Outbox from "@/components/bibtracker/Outbox";
+import { useOutbox } from "@/lib/outbox";
+import { tracksInOut, usualType, useSightings, withWaiting } from "@/lib/sightings";
 
+const IN_OUT = [
+  { type: "In",        label: "IN",     bg: "bg-emerald-600 active:bg-emerald-500" },
+  { type: "Out",       label: "OUT",    bg: "bg-blue-600 active:bg-blue-500" },
+];
 const ACTIONS = [
   { type: "Seen",      label: "SEEN",   bg: "bg-emerald-600 active:bg-emerald-500", border: "border-emerald-500" },
   { type: "Completed", label: "FINISH", bg: "bg-cyan-600 active:bg-cyan-500",      border: "border-cyan-500"    },
@@ -18,8 +27,10 @@ export default function BibMobile() {
   const [station, setStation] = useState(localStorage.getItem("ecs_bib_station") || "");
   const [stations, setStations] = useState([]);
   const [participants, setParticipants] = useState([]);
-  const [submitting, setSubmitting] = useState(false);
-  const [flash, setFlash] = useState(null); // { type, bib, name, ok }
+  const entry = useSightings(activeEventId);
+  const outbox = useOutbox();
+  const submitting = entry.busy;
+  const reload = () => db.participants.filter({ event_id: activeEventId }).then(setParticipants).catch(() => {});
 
   useEffect(() => {
     if (!activeEventId) return;
@@ -29,59 +40,17 @@ export default function BibMobile() {
     ]).then(([sts, ps]) => {
       setStations(sts.filter(s => s.status !== "Closed"));
       setParticipants(ps);
-    });
+    }).catch(() => {});
   }, [activeEventId]);
 
   const matched = participants.find(p => p.bib_number === bib.trim());
 
-  const press = async (updateType) => {
-    const bibNum = bib.trim();
-    if (!bibNum) return;
-    // station is optional for Seen
-    setSubmitting(true);
-    const st = stations.find(s => s.id === station);
-
-    let participant = matched;
-    if (!participant) {
-      participant = await db.participants.create({
-        event_id: activeEventId,
-        bib_number: bibNum,
-        runner_name: "Unknown",
-        status: updateType === "Seen" ? "Active" : updateType,
-        current_location_name: st?.name || null,
-        current_location_station_id: st?.id || null,
-        last_update_date: new Date().toISOString(),
-      });
-    } else {
-      const newStatus = updateType === "Seen"
-        ? (participant.status === "Active" || !participant.status ? "Active" : participant.status)
-        : updateType;
-      await db.participants.update(participant.id, {
-        status: newStatus,
-        current_location_name: updateType === "Seen" ? st?.name : participant.current_location_name,
-        current_location_station_id: updateType === "Seen" ? st?.id : participant.current_location_station_id,
-        last_update_date: new Date().toISOString(),
-      });
-    }
-
-    await db.participantStatusUpdates.create({
-      event_id: activeEventId,
-      participant_id: participant.id,
-      bib_number: bibNum,
-      update_type: updateType,
-      aide_station_id: st?.id || null,
-      aide_station_name: st?.name || null,
-      timestamp: new Date().toISOString(),
-    });
-
-    setFlash({ type: updateType, bib: bibNum, name: matched?.runner_name });
-    setBib("");
-    setSubmitting(false);
-
-    // Refresh participants list
-    db.participants.filter({ event_id: activeEventId }).then(setParticipants);
-
-    setTimeout(() => setFlash(null), 2500);
+  const inOut = tracksInOut(activeEvent);
+  const stationId = stations.some(s => s.id === station) ? station : "";
+  const usual = usualType(activeEvent, withWaiting(matched, bib, outbox.entries, activeEventId), stationId);
+  const press = async (type) => {
+    if (inOut && !stationId && (type === "In" || type === "Out")) return;
+    if (await entry.submit({ bib, type, stationId, stationName: stations.find(s => s.id === stationId)?.name })) { setBib(""); reload(); }
   };
 
   if (!activeEventId) {
@@ -102,10 +71,11 @@ export default function BibMobile() {
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <div className="flex-1 text-center pr-9">
+        <div className="flex-1 min-w-0 text-center">
           <p className="text-xs text-gray-600 uppercase tracking-widest">{activeEvent?.name}</p>
           <h1 className="text-base font-bold text-cyan-400">Bib Entry</h1>
         </div>
+        <EventClock tz={activeEvent?.timezone} className="text-sm text-white" />
       </div>
 
       {/* Station picker */}
@@ -117,7 +87,7 @@ export default function BibMobile() {
             onChange={e => { localStorage.setItem("ecs_bib_station", e.target.value); setStation(e.target.value); }}
             className="flex-1 bg-transparent text-white text-sm focus:outline-none appearance-none"
           >
-            <option value="">— Select station (for SEEN) —</option>
+            <option value="">— Select station —</option>
             {stations.map(s => (
               <option key={s.id} value={s.id}>{s.station_id} – {s.name}</option>
             ))}
@@ -140,12 +110,9 @@ export default function BibMobile() {
         </div>
       </div>
 
-      {/* Flash feedback */}
-      {flash && (
-        <div className="mx-4 mb-3 px-4 py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-center text-sm font-semibold text-emerald-400">
-          ✓ Bib <span className="font-mono">{flash.bib}</span>{flash.name && flash.name !== "Unknown" ? ` · ${flash.name}` : ""} → {flash.type}
-        </div>
-      )}
+      <div className="mx-4 mb-3 empty:hidden"><Outbox event={activeEvent} stations={stations} sheet /></div>
+      <div className="mx-4 mb-3 empty:hidden"><SightingResult entry={entry} tz={activeEvent?.timezone} onUndone={reload} /></div>
+      {inOut && !stationId && <p className="mx-4 mb-3 text-center text-sm text-amber-400">Choose a station to log in and out times.</p>}
 
       {/* Numpad */}
       <div className="px-4 grid grid-cols-3 gap-2 mb-3">
@@ -154,7 +121,7 @@ export default function BibMobile() {
             key={k}
             onPointerDown={() => {
               if (k === "⌫") setBib(b => b.slice(0, -1));
-              else if (k === "⏎") press("Seen");
+              else if (k === "⏎") press(usual);
               else setBib(b => b.length < 6 ? b + k : b);
             }}
             className={`h-14 rounded-xl text-xl font-bold transition-all
@@ -165,18 +132,18 @@ export default function BibMobile() {
                 : "bg-gray-800 text-white active:bg-gray-600"
               }`}
           >
-            {k}
+            {k === "⏎" && inOut ? usual.toUpperCase() : k}
           </button>
         ))}
       </div>
 
       {/* Action buttons */}
       <div className="px-4 grid grid-cols-2 gap-2 pb-8">
-        {ACTIONS.map(({ type, label, bg }) => (
+        {(inOut ? [...IN_OUT, ...ACTIONS.slice(1)] : ACTIONS).map(({ type, label, bg }) => (
           <button
             key={type}
             onPointerDown={() => press(type)}
-            disabled={!bib.trim() || submitting}
+            disabled={!bib.trim() || submitting || (inOut && !stationId && (type === "In" || type === "Out"))}
             className={`h-16 rounded-2xl text-white text-lg font-black tracking-wide transition-all ${bg} disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center gap-2`}
           >
             {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : label}

@@ -56,7 +56,7 @@ the importer from any computer with Node 18 or later. Ids and timestamps are pre
 `POST /api/ecs/login` verifies the PIN on the server and issues a real
 PocketBase token for a service account in `ecs_users` (`admin`, or `event` bound to one event). The collection rules
 then enforce access: an event session can only read/write records whose `event_id` is its own event; the admin session
-can do everything. Brute force is throttled (10 failures / 10 min / IP). Changing a PIN revokes the sessions of that scope.
+can do everything. Brute force is throttled (10 failures / 10 min / address, counted separately for the admin PIN and for each event). Changing a PIN revokes the sessions of that scope.
 Event PINs and other events' briefing text are hidden from non-admin API responses; the admin PIN lives in `app_config`
 and is readable by admins only. The PIN **list of events** on the login screen comes from `/api/ecs/public-events`
 (names/status only).
@@ -65,19 +65,173 @@ Behind a proxy the bootstrap sets PocketBase's trusted-proxy header (`X-Forwarde
 
 ### Server functions (`/api/functions/<name>`)
 `exportEventData`, `importEventData`, `sendICSEmail`, `aprsFiTracker` require a session.
-`generatePrintableReport` (ICS 201/204/205A/213/309, resource requests, bib report, offline snapshot, full report) is
-public by event id, so printed and emailed report links work without a login.
+`generatePrintableReport` (ICS 201/204/205A/213/309, resource requests, bib report, offline snapshot, full report) opens
+from a plain link that carries the event's report key, so it works without a login. Copy links from **API Interface**. Changing the
+event PIN replaces the key and old links stop working.
+
+### Bulk edit on Resource Requests
+The **Bulk edit** button on the Resource Requests page shows a checkbox on every request (clicking a row also ticks it). The bar at the top
+has **Select all shown** (only what the current filters show), **Clear**, a status menu and **Apply**; in the By Aide Station view each
+station has **Select group**. Applying asks first, skips requests that already have that status, and writes one summary line to the event log.
+Requests hidden by a filter are never changed. **Done** leaves bulk mode.
+
+### Races and courses
+Optional. On the **Races** page an admin adds a race for each distance or start in the event, with a name, a short label, a color and a start
+time. Each race has a **course**: its stops in order, with a mile and an optional cutoff. A stop is one visit, so a station that is passed
+several times is listed several times ("visit 2 of 3"). **Repeat a section** adds laps. **Draft from a track** fills a course in
+from a GPX or KML file on the Event Map: it finds the stations the track passes, in order, with their miles, and can add positions for
+waypoints that have none. A course is saved as a whole.
+Bibs are put in a race one by one or with the CSV import (a `race` column with the race's name or label, or one race for the whole file). With two
+or more races, bibs show the race's label. Operators can see courses but not change them. Duplicating an event copies races and courses
+without their dates. The JSON export does not contain races yet.
+
+### Bib tracking: seen only, or in and out
+**Bib tracking** in the event's settings chooses between one tap per station (**Seen**) and separate **In** and **Out** times. Entries are made on
+the Bib Tracker, the bib keypad or the volunteer page. The Bib Tracker also takes a time, for entries that arrive later by radio or on paper.
+
+The server works out where a runner is from all of their entries in time order (`POST /api/ecs/sighting`, `pb_hooks/lib/tracking.js`), so a late
+entry never moves anybody back, and correcting or deleting one puts the runner right again:
+- With a course, each entry is matched to a visit ("visit 2 of 3, mile 61"). A second entry at the same station is the same visit unless there was
+  time to go round at the race's **too fast** pace. Without one that is 2.5 times the speed of the expected pace, or 5:00 per mile. Set it for bike races.
+- Entries that cannot be right are saved with a warning: a station that is not on the course, one already passed, or one reached impossibly fast.
+- **No connection:** every entry is stored on the phone with its time the moment it is tapped, and sent when the phone is back in range. A counter
+  shows how many are waiting. The page has to be open to send, and without HTTPS it cannot be opened or reloaded out of range, so keep it open.
+  Requests are not stored: they say **NOT SENT**, and for an emergency to use the radio.
+  Until a phone has sent its entries, the bibs in them can look late on Race Timing.
+- Mistakes: **Undo** right after an entry, or open the bib and edit its history (type, station, time, visit).
+- A bib exists once per event. Bibs that were already double can be merged on the Bib Tracker.
+- The clock shown on every page runs on the server's time, in the event's time zone, and entries are stamped with it, so a phone with a wrong clock
+  does no harm. Keep the server's own clock right (NTP).
+- An entry that fails to save says so and can be sent again without being recorded twice.
+
+### Race Timing
+Shows which bibs to check on. For everybody in a race with a start time, a course and an **expected pace**, ECS works out when they are due at the next
+station: from the moment they were logged **Out** (or **Seen**), at the pace of their own last leg. Until they have run
+one that is the race's expected pace. If a station did not log them, the legs on both sides of it count as one, with any time spent there. With
+seen-only tracking the pace includes the time spent at stations. Every bib shows which pace is used and which miles it comes from.
+A leg faster than the race's **too fast** pace never counts. **After the first leg, project with** on the Races page can switch a race to its
+expected pace for everybody.
+- Every bib shows its next station, the next closing gate and the finish: when they get there at that pace, when it closes, and the pace it takes to be in time.
+  For a bib in a station the times count from now.
+- **Late** (45 minutes past due) is often just a nap. **Overdue** (60 minutes) goes on the list to check. Both are set per race on the Races page,
+  with an optional percentage of the leg for races with long legs. No clock runs while a runner is logged In.
+- A station that will have closed before a runner can get there is skipped, and they are expected at the next one.
+- **Behind** the closing gates (cutoffs on the course): the pace needed to the next gate or to the finish is faster than the race's **fastest reasonable pace**
+  for it. The finish has a limit of its own because it includes rest. It is worked out all the time, also for somebody in a station ("leave by 14:35").
+  Out on the course they are assumed to move at their own pace, but never past the next station without being logged there. A gate that closed without them
+  counts too. Without these limits only closed gates are reported.
+- **Check these entries**: a bib's last entry does not fit, for example because it is faster than the race's **too fast** pace since the entry before. The clock keeps
+  running from the last entry that fits, until somebody says **Entry is right** or deletes it. Three or more right after the start points at a wrong start time.
+- **Check** records what net control found out: checking, seems OK, resting, no contact, needs help, search started, dropped. *Seems OK* and *Resting* take the
+  runner off the list until a set time. *Needs help* and *Search started* stay on top until somebody closes them. The next sighting clears the rest.
+  "Seen near mile" restarts the clock from there. Every check goes in the event log and the runner's history.
+- Three or more overdue at one station: a note says that the station may have stopped reporting.
+
+It only knows what has been logged. It is a reminder to check on people, not proof that somebody is safe or missing.
+
+### Timing report
+**Timing report** on Race Timing shows how everybody is doing at this moment: counts per race, who is **overdue**, who is **behind**, and a table of all bibs, always
+in bib order. Under the title it lists the settings of each race that the
+numbers rest on. It follows new entries by itself, and **Print** makes a landscape copy with the time it was made.
+
+### Acknowledging
+
+New messages and new resource requests have a red dot, also in the sidebar, until somebody presses **ACK** (changing the status of a request counts too).
+Messages sent by net control are acknowledged at once: from the event's net control callsign, an operator with the role Net Control Operator, or a position of
+the type Net Control. The event's settings can ask for an ACK on those as well.
+
+### Bulk Entry
+
+For a station without a connection that reads its list over the radio. One paper form, or one sheet on a phone, is typed in and saved as a
+whole or not at all. Then the page is blank for the next one and shows a **confirmation code** to read back. The station writes that on its
+form or enters it on the phone. Requests, bibs and messages keep the code, and the page lists the forms received, so paperwork can be matched later.
+
+- A phone's sheet has a **sheet code** ("CB-A7": the 7th sheet of phone A at Casa Blanca), unique in the event. With the station chosen, "A7" is enough.
+- A bib that is here already is left out unless asked. A request that looks like another one is saved and marked, never dropped.
+
+### Working without a connection
+
+- Stored on the device with the time it happened, and sent when the connection is back while a page of ECS is open: bibs, bib checks, resource
+  requests, log messages, NCO notes and finished NCO tasks. Everything that others also change (status, assignments, edits, deletes, texts) is refused with a notice.
+- At a station, **Show radio operator** opens the sheet to read out. The last warning opens it by itself. By default a phone says to keep a paper log
+  and tell the radio operator after 15 minutes (or 20 entries), and to have the list read out after 60. Both can be set per event.
+- An emergency says NOT SENT, use the radio, until it is sent or read out. A request older than 30 minutes asks "Still needed?" before it is sent; without an answer it goes after 10 minutes, with a remark.
+- When the phone is back, its copies are matched with the form: a request on the same sheet, of the same type, with the same time or words is joined
+  with it, and a bib gets the phone's time. What only looks the same is marked on Resource Requests: **Same request** or **Keep both**.
+- The log counts what a station is catching up on, and Race Timing says when nothing has come in from a station where bibs are overdue.
+
+### Paper Forms
+Blank forms to print before the event: the **Station Relay Form** (same parts and order as Bulk Entry), a **Bib Log**, **Resource Requests** and a **Radio Log**.
+Each page has the event, dates, net control callsign and time zone on it, and for a station its name, frequencies, miles and closing times. Print them again
+after changing any of that. Choose the forms, the stations and the number of copies; a station that is closed is left out unless you tick it.
+
+### ECS Configuration
+For admins only, and for every event on the server: **branding** (names and logo in the app, names on reports and e-mails), the **sections of the sidebar**, the
+**lists** people pick from (roles, position types and status, license classes, operator status, request and message types, frequency use and mode), the
+aprs.fi key, the map tile server, the admin PIN and the check for records without an event. Everybody can still arrange the sidebar on their own device with
+**Edit Sidebar**, until an admin changes the sections. The name and icon of a page saved to a phone's home screen are fixed in `app/index.html` and
+`app/public/manifest.json`.
+
+### Working together
+- **Communications Log:** *Radio Messages* shows radio traffic and the notes net control typed (yellow). *System Messages* shows what ECS wrote itself: resource
+  requests, bib checks, tasks done and bulletins (violet, or the priority's color when urgent).
+- **Offline:** a red bar across the top says when the server cannot be reached. What is on the screen may then be out of date. It checks every 15 seconds, so
+  it can take up to about 25 seconds to notice a connection that died silently.
+- **Briefing and ConOps** save themselves. If two people change the same text at once, the second one is shown both versions instead of overwriting the first.
+- **Changes** on the Communications Log (admins only) lists log entries, bib entries and resource requests that were edited or deleted afterwards, with
+  what they said before. It cannot be edited. Everybody on an event shares one PIN, so the callsign in it is what the device was set to, not proof.
+
+### NCO tasks and alerts
+The NCO Task Assistant keeps the things net control does again and again, per event. Tasks run on the event's clock, not from the last time somebody
+pressed Done: either every so often (every 2 hours, counted from 00:15) or at set times of the day (06:00 and 18:00). An empty list offers ten standard
+tasks, spread over the hour. **Done** covers everything up to now, or the next time if nothing is open, and is written to the event log.
+
+Whoever is net control gets a card at the bottom right of every page 5 minutes before a task, when it is due, and when it is 5 minutes overdue, with a sound for
+the last two. Net control is everybody signed in with the admin PIN, the event's net control callsign, or an operator with the
+role **Net Control Operator**: on an assignment during its times, or on the operator if there is no such assignment.
+Under **Alerts on this device** it can also be always on or off. The page says why there are no alerts, and **Test alert** shows one. Cards only appear while the event is **Active**, and need ECS to be open in the browser.
+
+### Map overlays (GPX / KML / KMZ)
+On the **Event Map**, **Upload** adds a course, route or area file (GPX, KML, or zipped KML/KMZ) as an overlay: tracks, routes, areas
+and waypoints are drawn on the map. The browser converts the file to small GeoJSON (no elevation or time; long tracks are simplified
+to fit, 25 MB file limit) and stores it with the event. Each person can hide an overlay for themselves; styling, zooming and
+deleting are shared. Uploading a file with the same file name replaces that overlay.
+
+The palette button on an overlay opens its style: track and area color (8 presets or any color), waypoint color, and waypoint symbol
+(diamond, circle, square or triangle). Waypoint color is **Auto** by default: a dark symbol on a bright track and a white one on a dark
+track, each with a contrasting outline, so waypoints stand out from the line. Pick a color to override it, or press Auto to go back.
+Overlays with more than 1000 waypoints draw them as plain dots for speed.
+
+Every track, route and area in a file can also have its own color. Open the palette and use **Individual tracks**: each one uses the overlay
+color until you pick another, **Reset** puts it back, and **Reset all** clears every override. Tracks are matched by name, so colors survive
+replacing the file with a newer version that keeps the names. Tracks with no name, or with a name used more than once in the file, are matched by
+their position in the file instead.
+The eye next to each track turns it on or off on the map for everyone (the file keeps it, so it can be turned back on), and **Turn all off** or
+**Turn all on** do the same for the whole file. Clicking a color square opens a small picker: 14 basic colors (one click saves), a box where you can type or paste a hex code such as
+`#ff8800` (also `f80` or `FF8800`; press Enter or Use, or just paste), and **More colors** for the browser's full picker, which saves when you
+close it. Escape or clicking away changes nothing.
+
+
+A **position** can take its location from a waypoint instead of typed GPS: in Positions, set *Position Source* to
+*Map waypoint (GPX/KML)* and pick the waypoint. When the file is re-uploaded the position moves with the waypoint (matched by name).
+Waypoints are not turned into positions on their own, so a course file that also lists the aid stations does not create duplicates.
+An event's export and import include its overlays. Behind your own reverse proxy allow request bodies of at least 8 MB.
 
 ### E-mail
 Bulletins and ICS forms are sent with PocketBase's mailer (**Settings → Mail settings** in `/_/`, or `--smtp-*` at install).
 Without SMTP the UI reports that mail is not configured; nothing else is affected.
 
 ### APRS.fi
-Set `APRS_FI_API_KEY` in `/etc/<name>/env` (or pass `--aprs-key` to the installer) and restart the service. A cron job polls every 5 minutes.
+An admin enters the aprs.fi API key in the app: **ECS Configuration > aprs.fi position tracking**. The key is stored on the server and
+never shown again (only its last 4 characters); **Poll now** checks it. A cron job polls every 5 minutes.
+`APRS_FI_API_KEY` in `/etc/<name>/env` (or `--aprs-key` at install) still works as a fallback when no key is set in the app.
 
 ### Map tiles
-The map uses CARTO dark tiles, which need internet access on the client devices. For offline events build the UI with
-`VITE_TILE_URL=http://your-tile-server/{z}/{x}/{y}.png`. Marker icons are bundled locally.
+An admin sets the tile server in the app: **ECS Configuration > Map tile server** (URL, optional API key, attribution, "darken").
+Put `{key}` in the URL where the provider wants the key, e.g. `https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png?api_key={key}`.
+With nothing set the map uses the public OpenStreetMap tiles (no key), darkened. Every logged-in browser loads the tiles itself,
+so the tile key is visible to operators; use the provider's domain restriction. For offline events point the URL at your own tile
+server (`http://192.168.1.10:8080/tiles/{z}/{x}/{y}.png`). Marker icons are bundled locally.
 
 ## Operations
 

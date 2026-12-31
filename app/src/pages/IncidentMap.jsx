@@ -1,3 +1,5 @@
+import { steady } from "@/lib/steady";
+import { useList } from "@/lib/site";
 import { useEffect, useRef, useState } from "react";
 import { db, callFunction } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
@@ -8,8 +10,10 @@ import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
 import markerShadow from "leaflet/dist/images/marker-shadow.png";
 
-// Basemap tiles need internet access. Point VITE_TILE_URL at a local tile server for offline events.
-const TILE_URL = import.meta.env.VITE_TILE_URL || "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+import { loadMapConfig, tileUrl, DEFAULT_MAP } from "@/lib/mapConfig";
+import { escapeHtml } from "@/lib/safeHtml";
+import OverlayLayers from "@/components/map/OverlayLayers";
+import OverlayPanel from "@/components/map/OverlayPanel";
 import { Radio, Users, Layers, Info, UserCircle, Download } from "lucide-react";
 
 // Fix default marker icons
@@ -32,11 +36,11 @@ const makeIcon = (color, label, callsigns = [], assignStatus = "none", stationNa
     ? `<div style="position:absolute;top:-4px;left:-4px;width:15px;height:15px;border-radius:50%;background:#f97316;border:1.5px solid #111;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:white;">!</div>`
     : "";
   const callsignLine = callsigns.length > 0
-    ? `<div style="color:#67e8f9;font-size:13px;font-weight:bold;font-family:monospace;">${callsigns.join(", ")}</div>`
+    ? `<div style="color:#67e8f9;font-size:13px;font-weight:bold;font-family:monospace;">${escapeHtml(callsigns.join(", "))}</div>`
     : `<div style="color:#ef4444;font-size:13px;font-weight:bold;font-family:monospace;">UNASSIGNED</div>`;
   const callsignHtml = `<div style="position:absolute;top:30px;left:50%;transform:translateX(-50%);white-space:nowrap;background:rgba(0,0,0,0.85);padding:3px 8px;border-radius:4px;border:1px solid rgba(255,255,255,0.15);pointer-events:none;text-align:center;">
-    <div style="color:#ffffff;font-size:13px;font-weight:bold;font-family:sans-serif;">${stationName}</div>
-    <div style="color:${stationStatusColor};font-size:12px;font-family:sans-serif;">${stationStatus}</div>
+    <div style="color:#ffffff;font-size:13px;font-weight:bold;font-family:sans-serif;">${escapeHtml(stationName)}</div>
+    <div style="color:${stationStatusColor};font-size:12px;font-family:sans-serif;">${escapeHtml(stationStatus)}</div>
     ${callsignLine}
   </div>`;
   return L.divIcon({
@@ -97,12 +101,23 @@ function MapBoundsController({ stations, fittedRef }) {
   return null;
 }
 
+/** Redraws the map when its box changes size: panel opened or closed, phone turned. Leaflet only watches the window. */
+function MapResizer() {
+  const map = useMap();
+  useEffect(() => {
+    const ro = new ResizeObserver(() => map.invalidateSize());
+    ro.observe(map.getContainer());
+    return () => ro.disconnect();
+  }, [map]);
+  return null;
+}
+
 const STATUS_DOT = { Active: "#22c55e", Standby: "#f59e0b", Closed: "#6b7280", Requested: "#3b82f6" };
 
 const makeOperatorIcon = (callsign, name) => {
   const label = `<div style="position:absolute;top:22px;left:50%;transform:translateX(-50%);white-space:nowrap;background:rgba(0,0,0,0.8);padding:2px 6px;border-radius:4px;border:1px solid rgba(139,92,246,0.4);pointer-events:none;text-align:center;">
-    <div style="color:#c4b5fd;font-size:11px;font-weight:bold;font-family:monospace;">${callsign}</div>
-    <div style="color:#9ca3af;font-size:10px;font-family:sans-serif;">${name ? name.split(" ")[0] : ""}</div>
+    <div style="color:#c4b5fd;font-size:11px;font-weight:bold;font-family:monospace;">${escapeHtml(callsign)}</div>
+    <div style="color:#9ca3af;font-size:10px;font-family:sans-serif;">${escapeHtml((name || "").split(" ")[0])}</div>
   </div>`;
   return L.divIcon({
     className: "",
@@ -119,16 +134,33 @@ const makeOperatorIcon = (callsign, name) => {
 };
 
 export default function IncidentMap() {
+  const stationTypes = useList("station_type");
   const [stations, setStations] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [operators, setOperators] = useState([]);
   const [frequencies, setFrequencies] = useState([]);
   const [resourceRequests, setResourceRequests] = useState([]);
-  const [showPanel, setShowPanel] = useState(true);
+  const [showPanel, setShowPanel] = useState(() => window.matchMedia("(min-width: 768px)").matches);   // on a phone the map comes first
   const [showOperators, setShowOperators] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [mapCfg, setMapCfg] = useState(DEFAULT_MAP);
+  useEffect(() => { loadMapConfig().then(({ cfg }) => setMapCfg(cfg)); }, []);
   const fittedRef = useRef(false);
   const { activeEventId } = useEvent();
+
+  // GPX/KML overlays: shared per event; "hidden" is a per-browser preference
+  const [overlays, setOverlays] = useState([]);
+  const [hidden, setHidden] = useState(() => {
+    try { return new Set(JSON.parse(localStorage.getItem("ecs_overlay_hidden") || "[]")); } catch { return new Set(); }
+  });
+  const [focus, setFocus] = useState(null);
+  const toggleHidden = (id) => setHidden((h) => {
+    const n = new Set(h);
+    n.has(id) ? n.delete(id) : n.add(id);
+    try { localStorage.setItem("ecs_overlay_hidden", JSON.stringify([...n])); } catch { /* private mode */ }
+    return n;
+  });
+  const focusOverlay = (id) => setFocus({ id, n: Date.now() });
 
   const getChannelName = (id) => {
     if (!id) return null;
@@ -148,6 +180,7 @@ export default function IncidentMap() {
     setAssignments(activeEventId ? asgn.filter(a => a.event_id === activeEventId) : asgn);
     setOperators(ops);
     setFrequencies(freqs);
+    try { setOverlays(activeEventId ? await db.eventOverlays.filter({ event_id: activeEventId }) : []); } catch { setOverlays([]); }
     setResourceRequests(reqs.filter(r => r.status === "Pending" || r.status === "Approved" || r.status === "En Route"));
     setLoading(false);
   };
@@ -157,14 +190,17 @@ export default function IncidentMap() {
     fittedRef.current = false;
     loadData();
 
+    // one refetch per burst of changes (an APRS poll updates many positions at once)
+    const refresh = steady(loadData, 500);
     const unsubs = [
-      db.aideStations.subscribe(() => loadData()),
-      db.assignments.subscribe(() => loadData()),
-      db.operators.subscribe(() => loadData()),
-      db.resourceRequests.subscribe(() => loadData()),
-      db.frequencies.subscribe(() => loadData()),
+      db.aideStations.subscribe(refresh),
+      db.assignments.subscribe(refresh),
+      db.operators.subscribe(refresh),
+      db.resourceRequests.subscribe(refresh),
+      db.frequencies.subscribe(refresh),
+      db.eventOverlays.subscribe(refresh),
     ];
-    return () => unsubs.forEach(u => u());
+    return () => { refresh.stop(); unsubs.forEach(u => u()); };
   }, [activeEventId]);
 
   // APRS.fi heartbeat — fires while this page is open; backend enforces 5-min cooldown
@@ -188,12 +224,12 @@ export default function IncidentMap() {
 
   const downloadGPX = () => {
     const wpts = validStations.map(st => `  <wpt lat="${st.latitude}" lon="${st.longitude}">
-    <name>${st.station_id} - ${st.name}</name>
-    <desc>${st.type} | ${st.status}${st.address ? " | " + st.address : ""}</desc>
+    <name>${escapeHtml(`${st.station_id} - ${st.name}`)}</name>
+    <desc>${escapeHtml(`${st.type} | ${st.status}${st.address ? " | " + st.address : ""}`)}</desc>
     <sym>Flag, Blue</sym>
   </wpt>`).join("\n");
     const gpx = `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="SWCRS ECS" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="ECS" xmlns="http://www.topografix.com/GPX/1/1">
 ${wpts}
 </gpx>`;
     const blob = new Blob([gpx], { type: "application/gpx+xml" });
@@ -211,13 +247,13 @@ ${wpts}
     : [34.0522, -118.2437];
 
   return (
-    <div className="h-screen bg-gray-950 flex flex-col">
-      <div className="flex-none px-6 py-4 border-b border-gray-800 bg-gray-900 flex items-center justify-between">
+    <div className="h-[calc(100dvh-3rem-var(--bar)-env(safe-area-inset-top,0px))] lg:h-[calc(100dvh-var(--bar))] pb-7 bg-gray-950 flex flex-col">
+      <div className="flex-none px-4 py-3 sm:px-6 sm:py-4 border-b border-gray-800 bg-gray-900 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-white font-bold">Event Map</h1>
           <p className="text-gray-500 text-xs">{validStations.length} of {stations.length} positions plotted</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button onClick={downloadGPX} disabled={validStations.length === 0}
             className="flex items-center gap-2 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-300 transition-all disabled:opacity-40 disabled:cursor-not-allowed">
             <Download className="w-3.5 h-3.5" />
@@ -231,22 +267,25 @@ ${wpts}
           <button onClick={() => setShowPanel(!showPanel)}
             className="flex items-center gap-2 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-300 transition-all">
             <Layers className="w-3.5 h-3.5" />
-            {showPanel ? "Hide Panel" : "Show Panel"}
+            <span className="whitespace-nowrap">{showPanel ? "Hide Panel" : "Show Panel"}</span>
           </button>
         </div>
       </div>
 
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
         {/* Map */}
-        <div className="flex-1 relative">
+        <div className="flex-1 min-h-0 relative isolate">
           {loading ? (
             <div className="absolute inset-0 flex items-center justify-center bg-gray-900 text-gray-600">Loading map...</div>
           ) : (
-            <MapContainer center={center} zoom={13} style={{ height: "100%", width: "100%", background: "#111827" }} zoomControl={true}>
+            <MapContainer preferCanvas center={center} zoom={13} className={mapCfg.darken ? "ecs-dark-tiles" : ""} style={{ height: "100%", width: "100%", background: "#111827" }} zoomControl={true}>
               <TileLayer
-                attribution='&copy; OpenStreetMap'
-                url={TILE_URL}
+                key={tileUrl(mapCfg)}
+                attribution={mapCfg.attribution}
+                url={tileUrl(mapCfg)}
               />
+              <OverlayLayers overlays={overlays} hidden={hidden} focus={focus} />
+              <MapResizer />
               {validStations.length > 1 && <MapBoundsController stations={validStations} fittedRef={fittedRef} />}
               {showOperators && operators.filter(o => o.latitude && o.longitude).map(op => (
                 <Marker key={op.id} position={[op.latitude, op.longitude]} icon={makeOperatorIcon(op.callsign, op.full_name)}>
@@ -342,20 +381,12 @@ ${wpts}
 
         {/* Side panel */}
         {showPanel && (
-          <div className="w-72 bg-gray-900 border-l border-gray-800 overflow-y-auto flex-shrink-0">
+          <div data-map-panel className="h-1/2 md:h-auto w-full md:w-72 bg-gray-900 border-t md:border-t-0 md:border-l border-gray-800 overflow-y-auto flex-shrink-0">
             <div className="px-4 py-3 border-b border-gray-800">
               <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Position Legend</h2>
             </div>
-            <div className="p-3 space-y-1.5">
-              {[
-                { type: "Net Control", color: "#06b6d4" },
-                { type: "Aide Station", color: "#22c55e" },
-                { type: "Command Post", color: "#8b5cf6" },
-                { type: "Staging", color: "#f59e0b" },
-                { type: "Water Point", color: "#3b82f6" },
-                { type: "Start Line", color: "#10b981" },
-                { type: "Finish Line", color: "#ec4899" },
-              ].map(({ type, color }) => (
+            <div className="p-3 grid grid-cols-2 md:grid-cols-1 gap-1.5">
+              {stationTypes.map(type => ({ type, color: (TYPE_COLOR_LABEL[type] || TYPE_COLOR_LABEL.Other)[0] })).map(({ type, color }) => (
                 <div key={type} className="flex items-center gap-2 text-xs text-gray-400">
                   <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: color }} />
                   {type}
@@ -363,6 +394,7 @@ ${wpts}
               ))}
             </div>
 
+            <OverlayPanel eventId={activeEventId} overlays={overlays} hidden={hidden} toggleHidden={toggleHidden} onFocus={focusOverlay} onChanged={loadData} />
             <div className="px-4 py-3 border-t border-b border-gray-800 mt-2">
               <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Positions</h2>
             </div>

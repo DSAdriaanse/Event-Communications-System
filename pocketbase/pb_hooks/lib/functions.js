@@ -10,6 +10,7 @@
 // Every handler is plain synchronous goja code (no async/await, no fetch -> $http.send).
 
 const tzlib = require(`${__hooks}/lib/tz.js`);
+const brand = require(`${__hooks}/lib/branding.js`);
 
 // ------------------------------------------------------------------ helpers
 
@@ -27,6 +28,21 @@ function plain(rec) {
   o.created_date = isoDate(o.created_date);
   o.updated_date = isoDate(o.updated_date);
   return o;
+}
+
+const HTML = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const RICH = ["discussion", "conops_comms"];   // written with the rich text editor: these are HTML on purpose
+
+/** Copy with every string escaped for an HTML template (reports and e-mails are built from strings). */
+function escapeDeep(v) {
+  if (typeof v === "string") return v.replace(/[&<>"']/g, (c) => HTML[c]);
+  if (Array.isArray(v)) return v.map(escapeDeep);
+  if (v && typeof v === "object") {
+    const o = {};
+    Object.keys(v).forEach((k) => { o[k] = RICH.indexOf(k) !== -1 ? v[k] : escapeDeep(v[k]); });
+    return o;
+  }
+  return v;
 }
 
 /** All records of a collection matching a filter, as plain objects. */
@@ -71,6 +87,7 @@ const EXPORT_MAP = [
   ["participants", "participants"],
   ["participant_updates", "participant_status_updates"],
   ["documents", "event_documents"],
+  ["overlays", "event_overlays"],
 ];
 
 function strip(o) {
@@ -127,7 +144,8 @@ function importEventData(e) {
         records.forEach((src) => {
           const rec = new Record(col);
           Object.keys(src).forEach((k) => {
-            if (["id", "created_date", "updated_date", "created_by", "event_id", "file"].indexOf(k) !== -1) return;
+            if (["id", "created_date", "updated_date", "created_by", "event_id", "file", "race_id", "current_stop_id", "stop_id", "stop_fixed", "client_id", "phone_id", "duplicate_of", "batch", "batch_at", "received_at", "device",
+              "last_sighting_type", "odd_id", "odd_flag", "missed_gates", "pace_mph", "clock_mile", "clock_start", "in_since", "check_at", "check_by", "check_comment"].concat(name === "participants" ? ["check_status", "check_until"] : []).indexOf(k) !== -1) return;
             if (known.indexOf(k) === -1) return;
             if (src[k] === null || src[k] === undefined) return;
             rec.set(k, src[k]);
@@ -150,9 +168,18 @@ function importEventData(e) {
 
 const APRS_COOLDOWN_MS = 5 * 60 * 1000;
 
+/** The aprs.fi key: set by an admin in the app (Events > Integrations), else the env file's APRS_FI_API_KEY. */
+function aprsKey() {
+  try {
+    const v = $app.findFirstRecordByData("app_config", "key", "aprs_api_key").getString("value").trim();
+    if (v) return v;
+  } catch (_) { /* not set in the app */ }
+  return String($os.getenv("APRS_FI_API_KEY") || "").trim();
+}
+
 function aprsFiTracker() {
-  const key = $os.getenv("APRS_FI_API_KEY");
-  if (!key) return { status: 200, body: { skipped: true, reason: "APRS_FI_API_KEY not configured" } };
+  const key = aprsKey();
+  if (!key) return { status: 200, body: { skipped: true, reason: "No aprs.fi API key set (an admin can add it under Events > Integrations)" } };
 
   // 1. cooldown — only one real APRS.fi call per 5 minutes, no matter how many browsers ask
   let lastRun = null;
@@ -191,24 +218,29 @@ function aprsFiTracker() {
   const unique = tracked.map((t) => t.identifier).filter((v, i, a) => v && a.indexOf(v) === i);
   if (unique.length === 0) return { status: 200, body: { message: "No entities configured for APRS.fi tracking." } };
 
-  // 5. query APRS.fi
-  const res = $http.send({
-    url: `https://api.aprs.fi/api/get?name=${encodeURIComponent(unique.join(","))}&what=loc&apikey=${encodeURIComponent(key)}&format=json`,
-    method: "GET",
-    timeout: 20,
-    headers: { "User-Agent": "ECS-PocketBase/1.0 (+https://github.com/DSAdriaanse/Event-Communications-System)" },
-  });
-  const data = res.json || {};
-  if (data.result !== "ok") {
-    console.log("[ecs] APRS.fi error:", data.description || data.result);
-    return { status: 500, body: { error: `APRS.fi error: ${data.description || data.result}` } };
-  }
-
-  // 6/7. update positions
+  // 5. query APRS.fi, which takes at most 20 names at a time. A batch that fails does not hold up the others.
   const pos = {};
-  (data.entries || []).forEach((en) => {
-    if (en.name && en.lat && en.lng) pos[String(en.name).toUpperCase()] = { lat: parseFloat(en.lat), lng: parseFloat(en.lng) };
-  });
+  let found = 0, error = "";
+  for (let i = 0; i < unique.length; i += 20) {
+    try {
+      const res = $http.send({
+        url: `https://api.aprs.fi/api/get?name=${encodeURIComponent(unique.slice(i, i + 20).join(","))}&what=loc&apikey=${encodeURIComponent(key)}&format=json`,
+        method: "GET",
+        timeout: 20,
+        headers: { "User-Agent": "ECS-PocketBase/1.0 (+https://github.com/DSAdriaanse/Event-Communications-System)" },
+      });
+      const data = res.json || {};
+      if (data.result !== "ok") { error = String(data.description || data.result || res.statusCode); continue; }
+      found += Number(data.found) || 0;
+      (data.entries || []).forEach((en) => {
+        if (en.name && en.lat && en.lng) pos[String(en.name).toUpperCase()] = { lat: parseFloat(en.lat), lng: parseFloat(en.lng) };
+      });
+    } catch (_) { error = "no answer"; }      // the exception holds the address, with the key in it
+  }
+  if (error) console.log("[ecs] APRS.fi error:", error);
+  if (error && !Object.keys(pos).length) return { status: 500, body: { error: `APRS.fi error: ${error}` } };
+
+  // 6. update positions
   let updated = 0;
   tracked.forEach((t) => {
     const p = pos[t.identifier];
@@ -219,23 +251,22 @@ function aprsFiTracker() {
     updated++;
   });
   console.log(`[ecs] APRS.fi update complete: ${updated} entities updated.`);
-  return { status: 200, body: { message: "APRS.fi tracking update complete", queried: unique.length, found: data.found, updated } };
+  return { status: 200, body: { message: "APRS.fi tracking update complete", queried: unique.length, found, updated, ...(error ? { error: `APRS.fi error: ${error}` } : {}) } };
 }
 
 // ------------------------------------------------------------------ sendICSEmail
 
-const SENDER_NAME = "SWCRS";
-
 function sender() {
   const meta = $app.settings().meta;
   return {
-    name: $os.getenv("ECS_MAIL_FROM_NAME") || meta.senderName || SENDER_NAME,
+    name: $os.getenv("ECS_MAIL_FROM_NAME") || meta.senderName || brand.who(),
     address: $os.getenv("ECS_MAIL_FROM_ADDRESS") || meta.senderAddress || "no-reply@localhost",
   };
 }
 
 /** Send one HTML mail per recipient (no address leakage between operators). */
-function sendToAll(recipients, subject, html) {
+function sendToAll(recipients, subject, page) {
+  const html = require(`${__hooks}/lib/copyright.js`).withCopyright(page);
   if (!$app.settings().smtp.enabled) {
     const msg = "Email is not configured: enable SMTP in the PocketBase admin (Settings > Mail settings).";
     return { sent: 0, recipients: recipients.map((o) => o.email), errors: [{ error: msg }], success: false, error: msg };
@@ -262,7 +293,7 @@ function sendToAll(recipients, subject, html) {
 
 function bulletinHtml(event, b, issuer, tz) {
   const forms = require(`${__hooks}/lib/emailForms.js`);
-  const issued = `<div class="issued-by">\u{1F4E2} <strong>Issued by:</strong> ${SENDER_NAME} · ${tzlib.fmtFull(new Date(), tz)}</div>`;
+  const issued = `<div class="issued-by">\u{1F4E2} <strong>Issued by:</strong> ${brand.esc(brand.who())} · ${tzlib.fmtFull(new Date(), tz)}</div>`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>ICS 213 — ${b.subject || ""}</title>
 <style>${forms.CSS}
 .header-block{border:2px solid #1a1a2e;border-radius:4px;margin-bottom:16px;overflow:hidden}
@@ -275,7 +306,7 @@ function bulletinHtml(event, b, issuer, tz) {
 .message-box{border:2px solid #1a1a2e;border-radius:4px;padding:12px;min-height:80px;font-size:11pt;line-height:1.6;white-space:pre-wrap;margin-bottom:16px}
 </style></head><body>
 <h2>ICS 213 — General Message (Bulletin)</h2>
-<div class="subtitle">SWCRS Event Communications Suite · ${event.name || ""}</div>
+<div class="subtitle">${brand.suite()} · ${event.name || ""}</div>
 ${issued}
 <div class="header-block">
   <div class="header-title">ICS 213 — GENERAL MESSAGE</div>
@@ -294,7 +325,7 @@ ${issued}
 </div>
 <div class="message-box">${(b.message || "").replace(/\n/g, "<br>")}</div>
 ${b.approved_by ? `<div style="border:1px solid #ccc;border-radius:4px;padding:8px 12px;margin-bottom:16px"><div style="font-size:8pt;color:#888">Approved By / Signature</div><div style="font-size:11pt;font-weight:bold">${b.approved_by}</div></div>` : ""}
-<div class="footer">SWCRS Event Communications Suite — ICS 213 General Message · Generated ${tzlib.fmtFull(new Date(), tz)}</div>
+<div class="footer">${brand.suite()} — ICS 213 General Message · Generated ${tzlib.fmtFull(new Date(), tz)}</div>
 </body></html>`;
 }
 
@@ -316,29 +347,32 @@ function sendICSEmail(e) {
 
   if (formType === "BULLETIN") {
     if (recipients.length === 0) return e.json(200, empty);
-    const html = bulletinHtml(event, b, authLabel(e), tz);
+    const html = bulletinHtml(escapeDeep(event), Object.assign(escapeDeep(b), { message: b.message }), escapeDeep(authLabel(e)), tz);
     return e.json(200, sendToAll(recipients, `${incidentName}: [BULLETIN] ${b.subject || "General Message"}`, html));
   }
 
   const forms = require(`${__hooks}/lib/emailForms.js`);
-  const issuedBy = `<div class="issued-by">\u{1F4E2} <strong>Issued by:</strong> ${SENDER_NAME} · ${tzlib.fmtFull(new Date(), tz)}</div>`;
-  const stations = byEvent("aide_stations", eventId);
-  const assignments = byEvent("assignments", eventId);
-  const frequencies = byEvent("frequencies", eventId);
+  const issuedBy = `<div class="issued-by">\u{1F4E2} <strong>Issued by:</strong> ${brand.esc(brand.who())} · ${tzlib.fmtFull(new Date(), tz)}</div>`;
+  const get = (col) => escapeDeep(byEvent(col, eventId));
+  const stations = get("aide_stations");
+  const assignments = get("assignments");
+  const frequencies = get("frequencies");
+  const safeOperators = escapeDeep(operators);
+  const safeEvent = escapeDeep(event);
   let subject; let html;
   if (formType === "ICS201") {
     subject = `${incidentName}: ICS 201 — Operational Briefing`;
     html = forms.buildICS201Html({
-      event, stations, assignments, operators, frequencies,
-      resourceRequests: byEvent("resource_requests", eventId),
-      participants: byEvent("participants", eventId), issuedBy,
+      event: safeEvent, stations, assignments, operators: safeOperators, frequencies,
+      resourceRequests: get("resource_requests"),
+      participants: get("participants"), issuedBy,
     });
   } else if (formType === "ICS204") {
     subject = `${incidentName}: ICS 204 — Assignment List`;
-    html = forms.buildICS204Html({ event, assignments, operators, issuedBy });
+    html = forms.buildICS204Html({ event: safeEvent, assignments, operators: safeOperators, issuedBy });
   } else if (formType === "ICS205A") {
     subject = `${incidentName}: ICS 205A — Communications List`;
-    html = forms.buildICS205AHtml({ event, frequencies, operators, stations, issuedBy });
+    html = forms.buildICS205AHtml({ event: safeEvent, frequencies, operators: safeOperators, stations, issuedBy });
   } else {
     return err(e, 400, "Unknown form_type");
   }
@@ -350,30 +384,47 @@ function sendICSEmail(e) {
 
 const REPORT_TYPES = "1=ICS201, 2=ICS204, 3=ICS205A, 4=ICS213, 5=ICS309, 6=ResourceRequests, 7=BibReport, 8=OfflineSnapshot, 9=FullEventReport";
 
+/** GET /api/ecs/report-key?eventId= : the key that makes this event's report links work. */
+function reportKey(e) {
+  const eventId = e.request.url.query().get("eventId");
+  if (!eventId || !canAccess(e, eventId)) return err(e, 403, "Forbidden");
+  let ev;
+  try { ev = $app.findRecordById("events", eventId); } catch (_) { return err(e, 404, "Event not found"); }
+  if (!ev.getString("report_key")) $app.save(ev);   // events from before report keys: the update hook adds one
+  return e.json(200, { key: ev.getString("report_key") });
+}
+
 function generatePrintableReport(e) {
-  let eventId; let reportType;
+  let eventId; let reportType; let key;
   if (e.request.method === "GET") {
     const q = e.request.url.query();
     eventId = q.get("eventId") || q.get("eventid");
     reportType = q.get("reportType") || q.get("reportid");
+    key = q.get("key");
   } else {
     const b = body(e);
-    eventId = b.eventId; reportType = b.reportType;
+    eventId = b.eventId; reportType = b.reportType; key = b.key;
   }
   if (!eventId || !reportType) return err(e, 400, "Missing required fields: eventId and reportType");
 
-  let event;
-  try { event = plain($app.findRecordById("events", eventId)); } catch (_) { return err(e, 404, "Event not found"); }
+  // Same answer for an unknown event and a wrong key, so the link cannot be used to probe for events.
+  const DENIED = "This report link is not valid. Copy a new one from API Interface in the app.";
+  let rec;
+  try { rec = $app.findRecordById("events", eventId); } catch (_) { return err(e, 403, DENIED); }
+  const want = rec.getString("report_key");
+  const keyOk = !!want && $security.equal(String(key || ""), want);
+  if (!keyOk && !canAccess(e, eventId)) return err(e, 403, DENIED);
+  const event = escapeDeep(plain(rec));
 
   const R = require(`${__hooks}/lib/reports.js`);
-  const allLogs = byEvent("event_logs", eventId, "-created_date", 500);
-  const stations = byEvent("aide_stations", eventId);
-  const assignments = byEvent("assignments", eventId);
-  const frequencies = byEvent("frequencies", eventId);
-  const operators = byEvent("operators", eventId);
-  const participants = byEvent("participants", eventId);
-  const bibUpdates = byEvent("participant_status_updates", eventId);
-  const resourceRequests = byEvent("resource_requests", eventId);
+  const allLogs = escapeDeep(byEvent("event_logs", eventId, "-created_date"));
+  const stations = escapeDeep(byEvent("aide_stations", eventId));
+  const assignments = escapeDeep(byEvent("assignments", eventId));
+  const frequencies = escapeDeep(byEvent("frequencies", eventId));
+  const operators = escapeDeep(byEvent("operators", eventId));
+  const participants = escapeDeep(byEvent("participants", eventId));
+  const bibUpdates = escapeDeep(byEvent("participant_status_updates", eventId));
+  const resourceRequests = escapeDeep(byEvent("resource_requests", eventId));
   const messages = allLogs.filter((m) => m.type === "communication");
 
   let html;
@@ -393,10 +444,10 @@ function generatePrintableReport(e) {
   e.response.header().set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data: https: http:; font-src data:");
   e.response.header().set("X-Content-Type-Options", "nosniff");
   e.response.header().set("Cache-Control", "no-store");
-  return e.html(200, html);
+  return e.html(200, require(`${__hooks}/lib/copyright.js`).withCopyright(html));
 }
 
 module.exports = {
-  exportEventData, importEventData, sendICSEmail, aprsFiTracker, generatePrintableReport,
+  exportEventData, importEventData, sendICSEmail, aprsFiTracker, generatePrintableReport, reportKey,
   canAccess, plain,
 };

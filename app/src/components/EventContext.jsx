@@ -1,3 +1,4 @@
+import { steady } from "@/lib/steady";
 import { createContext, useContext, useState, useEffect } from "react";
 import { db } from "@/api/ecs";
 import { pb } from "@/api/pb";
@@ -29,10 +30,28 @@ export function EventProvider({ children }) {
     loadEvents();
     const offAuth = pb.authStore.onChange(() => { loadEvents(); });
     // Event settings (e.g. module switches) change live for everyone viewing the event.
-    let t = null;
-    const offLive = db.events.subscribe(() => { clearTimeout(t); t = setTimeout(loadEvents, 300); });
-    return () => { offAuth(); offLive(); clearTimeout(t); };
+    const refresh = steady(loadEvents), offLive = db.events.subscribe(refresh);
+    return () => { offAuth(); offLive(); refresh.stop(); };
   }, []);
+
+  // Races of the active event, for the race tags shown next to bibs
+  const [races, setRaces] = useState([]);
+  useEffect(() => {
+    let gone = false;
+    const loadRaces = async () => {
+      let list = [];
+      if (activeEventId && pb.authStore.isValid) {
+        try { list = await db.races.filter({ event_id: activeEventId }, "sort_order,created_date"); } catch { return; }
+      }
+      if (!gone) setRaces(list);
+    };
+    setRaces([]);
+    loadRaces();
+    const refresh = steady(loadRaces);
+    const offLive = db.races.subscribe(refresh);
+    const offAuth = pb.authStore.onChange(refresh);
+    return () => { gone = true; refresh.stop(); offLive(); offAuth(); };
+  }, [activeEventId]);
 
   const selectEvent = (id) => {
     setActiveEventId(id);
@@ -42,7 +61,7 @@ export function EventProvider({ children }) {
   const activeEvent = events.find(e => e.id === activeEventId) || null;
 
   return (
-    <EventContext.Provider value={{ events, activeEvent, activeEventId, selectEvent, loadEvents, loading }}>
+    <EventContext.Provider value={{ events, activeEvent, activeEventId, races, selectEvent, loadEvents, loading }}>
       {children}
     </EventContext.Provider>
   );

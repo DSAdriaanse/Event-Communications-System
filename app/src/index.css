@@ -122,6 +122,12 @@
 [data-theme="hc"] .bg-emerald-600   { background-color: #166534 !important; }
 
 [data-theme="hc"] .text-amber-400  { color: #92400e !important; }
+[data-theme="hc"] .text-amber-300  { color: #92400e !important; }
+[data-theme="hc"] .hover\:bg-gray-800\/20:hover,
+[data-theme="hc"] .hover\:bg-gray-800\/30:hover,
+[data-theme="hc"] .hover\:bg-gray-800\/40:hover,
+[data-theme="hc"] .hover\:bg-gray-800\/50:hover,
+[data-theme="hc"] .hover\:bg-gray-800\/60:hover { background-color: #e0e0e0 !important; }
 [data-theme="hc"] .bg-amber-400    { background-color: #92400e !important; }
 [data-theme="hc"] .text-red-400    { color: #991b1b !important; }
 [data-theme="hc"] .bg-red-500      { background-color: #991b1b !important; }
@@ -142,3 +148,52 @@
 [data-theme="hc"] aside .hover\:bg-gray-800:hover { background-color: #e0e0e0 !important; }
 [data-theme="hc"] aside select { background-color: #e0e0e0 !important; color: #000000 !important; border-color: #888888 !important; }
 [data-theme="hc"] aside option  { background-color: #ffffff !important; color: #000000 !important; }
+/* Map: darken a light basemap (Settings > Map tile server > "Darken the tiles"). Markers and popups are not affected. */
+.ecs-dark-tiles .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.7); }
+
+/* The list of a dropdown takes the dropdown's text color but, in Edge and Chrome on Windows, its own white background
+   when the dropdown is see-through: white on white. Give it colors of its own. */
+option, optgroup { background-color: #1f2937; color: #ffffff; }
+option:disabled { color: #9ca3af; }
+[data-theme="hc"] option, [data-theme="hc"] optgroup { background-color: #ffffff; color: #000000; }
+
+/* iPhones give date fields a fixed width of their own; let them shrink to their box */
+input[type="datetime-local"], input[type="date"], input[type="time"] { min-width: 0; max-width: 100%; }
+
+/* date pickers and other built-in controls follow the dark theme */
+input[type="datetime-local"], input[type="date"], input[type="time"] { color-scheme: dark; }
+[data-theme="hc"] input { color-scheme: light; }
+
+/* The red "offline" bar (components/LiveStatus.jsx) pushes everything down by its own height. */
+:root { --bar: 0px; }
+@media screen {
+  :root.offline { --bar: 40px; }
+  :root.offline body { padding-top: var(--bar); }
+  :root.offline .min-h-screen { min-height: calc(100vh - var(--bar)); }
+}
+
+/* Formatted text: the briefing, ConOps and bulletins, in the editor and to read (components/RichText.jsx). */
+.rich-text { color: #e5e7eb; font-size: 14px; line-height: 1.7; outline: none; overflow-wrap: anywhere; }
+.rich-text h1, .rich-text h2, .rich-text h3 { color: #f9fafb; font-weight: 600; line-height: 1.3; margin: 0.6em 0 0.3em; }
+.rich-text h1 { font-size: 1.7em; } .rich-text h2 { font-size: 1.35em; } .rich-text h3 { font-size: 1.15em; }
+.rich-text > :first-child { margin-top: 0; }
+.rich-text p { min-height: 1.7em; }
+.rich-text ul, .rich-text ol { padding-left: 1.6em; margin: 0.3em 0; }
+.rich-text ul { list-style: disc; } .rich-text ol { list-style: decimal; }
+.rich-text ul ul { list-style: circle; } .rich-text ol ol { list-style: lower-alpha; }
+.rich-text a { color: #22d3ee; text-decoration: underline; }
+.rich-text blockquote { border-left: 4px solid #374151; color: #9ca3af; padding-left: 12px; margin: 0.5em 0; }
+/* marked text without a color of its own: dark, or it is light on light */
+.rich-text [style*="background-color"]:not([style^="color"]):not([style*="; color"]) { color: #111827; }
+.rich-text hr { border-color: #374151; margin: 1em 0; }
+.rich-text img { max-width: 100%; border-radius: 6px; margin: 8px 0; }
+.rich-text img.ProseMirror-selectednode { outline: 2px solid #22d3ee; }
+.rich-text table { border-collapse: collapse; margin: 0.6em 0; display: block; max-width: 100%; overflow-x: auto; }
+.rich-text th, .rich-text td { border: 1px solid #4b5563; padding: 4px 10px; min-width: 4em; text-align: left; vertical-align: top; }
+.rich-text th { background: #1f2937; font-weight: 600; }
+.rich-text .selectedCell { background: rgba(34, 211, 238, 0.15); }
+.rich-text p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: #6b7280; float: left; height: 0; pointer-events: none; }
+
+/* something new that nobody has acknowledged yet */
+.new-dot { animation: new-dot 1s infinite; }
+@keyframes new-dot { 0%, 49% { opacity: 1; box-shadow: 0 0 8px 2px rgb(239 68 68 / .7); } 50%, 100% { opacity: .35; box-shadow: none; } }

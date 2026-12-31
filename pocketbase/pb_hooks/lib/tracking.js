@@ -1,0 +1,416 @@
+// Runner tracking: from sightings ("bib 42 was at Freeman at 14:10") to where each runner is on their course.
+//
+// Sightings are the only thing people enter. Everything else (visit, location, status) is worked out from all
+// of a runner's sightings in time order, every time one is added, changed or deleted. So a sighting that
+// arrives late, or is corrected, lands in the right place and never overrides a newer one.
+
+const HOUR = 3600 * 1000;
+const PLACES = ["Seen", "In", "Out", "DNF", "Completed", "Withdrawn"];   // these say where a runner is
+const ENDS = ["DNS", "DNF", "Completed", "Withdrawn"];                   // these change the runner's status
+const LEAVES = ["Out", "DNF", "Withdrawn"];
+const TYPES = ["Seen", "In", "Out", "DNS", "DNF", "Completed", "Comment", "Withdrawn"];
+const PINNED = ["Needs help", "Search started"];    // these stay until somebody closes them
+const iso = (ms) => (ms ? new Date(ms).toISOString() : "");
+const EARLY_MS = 10 * 60 * 1000;   // the same rule as on Bulk Entry (app/src/lib/bulk.js)
+const HEARD_MS = 30 * 60 * 1000;   // the same entry, heard on the radio and sent by the phone
+const FASTEST_MPH = 12;            // for a race without an expected pace
+const FASTEST_TIMES_BASELINE = 2.5;
+
+/**
+ * Match sightings to the stops of a course. Pure: no database.
+ *   stops      [{ id, station, mile }] in course order. A station passed twice has two stops.
+ *   sightings  [{ type, station, t (ms), stopId, fixed }] in time order
+ *   opt        { start (ms or null), fastMph }
+ * Returns { at: index of the furthest stop reached or -1, visits: [{ stop: index or -1, flag, guess }] }. guess: the stop it
+ * would be if a person says that a flagged entry is right after all, or -1.
+ *
+ * A second sighting at the same station is the same visit unless there was time to go round to the next one.
+ * Flags: off_course (not a station of this race), too_soon (faster than anybody can go: a wrong bib or a wrong
+ * time), backwards (only passed before). A flagged sighting does not move the runner along the course.
+ */
+function matchVisits(stops, sightings, opt) {
+  const fast = opt.fastMph || FASTEST_MPH;
+  const needs = (from, to) => Math.max(0, stops[to].mile - (from >= 0 ? stops[from].mile : 0)) / fast * HOUR;
+  let cur = -1, at = -1, last = null, lastType = "";
+  if (opt.start) {
+    last = opt.start; lastType = "Out";                       // everybody left the start at the start time
+    if (stops.length && stops[0].mile === 0) cur = 0;
+  }
+  const visits = sightings.map((s) => {
+    if (!stops.length) return { stop: -1, flag: "" };
+    let i = -1, flag = "", guess = -1;
+    const fixed = s.fixed ? stops.findIndex((x) => x.id === s.stopId) : -1;
+    if (fixed >= 0) i = fixed;
+    else if (s.type === "Completed") i = stops.length - 1;
+    else if (!s.station) return { stop: -1, flag: "" };
+    else {
+      const next = stops.findIndex((x, k) => k > cur && x.station === s.station);
+      const lapse = last === null ? Infinity : s.t - last;
+      if (cur >= 0 && stops[cur].station === s.station) {
+        const leaving = LEAVES.indexOf(s.type) >= 0 && lastType !== "Out";
+        i = next >= 0 && !leaving && lapse >= needs(cur, next) ? next : cur;
+      } else if (next >= 0) {
+        if (lapse < needs(cur, next)) { flag = "too_soon"; guess = next; } else i = next;
+      } else {
+        stops.forEach((x, k) => { if (x.station === s.station) guess = k; });
+        flag = guess >= 0 ? "backwards" : "off_course";
+      }
+    }
+    if (i >= 0) { cur = i; at = i; last = s.t; lastType = s.type; }
+    return { stop: i, flag, guess };
+  });
+  return { at, visits };
+}
+
+/**
+ * Pace and clock from matched sightings. Pure: no database.
+ *   seen   [{ stop: index, t, type }] in time order, only the ones that were matched
+ *   opt    { start (ms or null), inOut, fastMph }
+ * Returns { pace (mph, 0 if unknown), paceFrom, paceTo (miles), clockStart, clockMile, inSince, arrived } (times in ms or null).
+ * arrived: [{ stop, t }], when they first got to each stop. A leg faster than fastMph was accepted by hand (a ride, a wrong
+ * start time) and says nothing about how fast somebody runs, so it is left out of the pace.
+ * Pace is that of the last leg: miles / time from leaving one station to arriving at the next. A station where nobody logged them
+ * joins the legs on both sides into one, with the time spent there in it. With "seen" only there is one time per station, so
+ * the time spent there counts as travel.
+ */
+function progress(stops, seen, opt) {
+  const visits = [];
+  seen.forEach((s) => {
+    const v = visits[visits.length - 1];
+    if (v && v.stop === s.stop) { v.last = s.t; v.type = s.type; if (s.type !== "In") v.in = null; else if (v.in === null) v.in = s.t; }
+    else visits.push({ stop: s.stop, first: s.t, last: s.t, type: s.type, in: s.type === "In" ? s.t : null });
+  });
+  let leg = { pace: 0, from: 0, to: 0 }, from = opt.start ? { mile: 0, t: opt.start } : null;
+  visits.forEach((v) => {
+    const mile = stops[v.stop].mile;
+    const h = from ? (v.first - from.t) / HOUR : 0;
+    if (h > 0 && mile > from.mile && (!opt.fastMph || (mile - from.mile) / h <= opt.fastMph)) leg = { pace: Math.round((mile - from.mile) / h * 1000) / 1000, from: from.mile, to: mile };
+    from = { mile, t: opt.start && mile === 0 ? Math.max(v.last, opt.start) : v.last };     // tapped at the start line before the start
+  });
+  const v = visits[visits.length - 1];
+  const inside = !!v && opt.inOut && v.type === "In";
+  return {
+    pace: leg.pace, paceFrom: leg.from, paceTo: leg.to,
+    clockStart: v && !inside ? from.t : null, clockMile: v ? from.mile : 0, inSince: inside ? v.in : null,
+    arrived: visits.map((x) => ({ stop: x.stop, t: x.first })),
+  };
+}
+
+const when = (r) => { const t = Date.parse(r.getString("timestamp")); return isNaN(t) ? Date.parse(r.getString("created_date")) || 0 : t; };
+
+function put(rec, values) {
+  let changed = false;
+  Object.keys(values).forEach((k) => { if (rec.getString(k) !== values[k]) { rec.set(k, values[k]); changed = true; } });
+  return changed;
+}
+
+function findOrNull(app, col, id) {
+  if (!id) return null;
+  try { return app.findRecordById(col, id); } catch (_) { return null; }
+}
+
+/** All entries of a bib in time order, matched to its course. */
+function matched(app, p) {
+  const all = app.findRecordsByFilter("participant_status_updates", "participant_id = {:p}", "", 0, 0, { p: p.id })
+    .map((r) => ({ r, t: when(r), type: r.getString("update_type"), station: r.getString("aide_station_id"), name: r.getString("aide_station_name"), stopId: r.getString("stop_id"), fixed: r.getBool("stop_fixed") }))
+    .sort((a, b) => a.t - b.t || (a.r.getString("created_date") < b.r.getString("created_date") ? -1 : 1));
+  const race = findOrNull(app, "races", p.getString("race_id"));
+  const start = race ? Date.parse(race.getString("start_time")) || null : null;
+  const stops = (race ? app.findRecordsByFilter("race_stops", "race_id = {:r}", "position", 0, 0, { r: race.id }) : [])
+    .map((s) => ({ id: s.id, station: s.getString("station_id"), mile: s.getFloat("mile"), cutoff: Date.parse(s.getString("cutoff")) || null }));
+  const mph = (f) => (race ? race.getFloat(f) : 0);
+  const fastMph = mph("fast_mph") || mph("baseline_mph") * FASTEST_TIMES_BASELINE || FASTEST_MPH;
+  const places = all.filter((s) => PLACES.indexOf(s.type) >= 0);
+  return { all, places, stops, start, fastMph, m: matchVisits(stops, places, { start, fastMph }) };
+}
+
+/** Work out a runner's visits, location and status again. removedType: the type of a sighting that was just deleted or changed. */
+function recompute(app, participantId, removedType) {
+  const p = findOrNull(app, "participants", participantId);
+  const event = p && findOrNull(app, "events", p.getString("event_id"));
+  if (!event) return null;
+  const { all, places, stops, start, fastMph, m } = matched(app, p);
+  places.forEach((s, i) => {
+    const v = m.visits[i];
+    if (put(s.r, { stop_id: v.stop >= 0 ? stops[v.stop].id : "", flag: v.flag })) app.save(s.r);
+  });
+
+  const g = progress(stops, places.map((s, i) => ({ stop: m.visits[i].stop, t: s.t, type: s.type })).filter((s) => s.stop >= 0), { start, fastMph, inOut: event.getString("tracking") === "InOut" });
+
+  // Checks. One counts until the runner is seen again, except that help and searches stay until somebody closes them.
+  const checks = all.filter((s) => s.type === "Check").map((s) => ({ t: s.t, r: s.r, status: s.r.getString("check_status"), mile: s.r.getFloat("mile") }));
+  const lastSeen = places.length ? places[places.length - 1].t : -Infinity;
+  let check = null;
+  checks.forEach((c) => {
+    if (c.status === "Resolved") check = null;
+    else if (PINNED.indexOf(c.status) >= 0) check = c;
+    else if (c.t >= lastSeen && !(check && PINNED.indexOf(check.status) >= 0)) check = c;
+  });
+  // "seen near mile 80 at 14:10" restarts the clock from there
+  const spot = checks.filter((c) => c.mile > 0 && c.t >= lastSeen).pop();
+  if (spot) { g.clockStart = spot.t; g.clockMile = spot.mile; g.inSince = null; }
+
+  const located = places.filter((s) => s.station || s.name);
+  const here = located[located.length - 1];
+  const odd = places.length && m.visits[places.length - 1].flag ? places[places.length - 1] : null;
+  const timed = all.filter((s) => s.type !== "Comment" && s.type !== "Check");
+  const values = {
+    current_location_station_id: here ? here.station : "",
+    current_location_name: here ? here.name : "",
+    current_stop_id: m.at >= 0 ? stops[m.at].id : "",
+    last_sighting_type: places.length ? places[places.length - 1].type : "",
+    odd_id: odd ? odd.r.id : "", odd_flag: odd ? m.visits[places.length - 1].flag : "",
+    missed_gates: g.arrived.filter((a) => stops[a.stop].cutoff && a.t > stops[a.stop].cutoff).map((a) => stops[a.stop].id).join(","),
+    pace_mph: String(g.pace), pace_from: String(g.paceFrom), pace_to: String(g.paceTo), clock_mile: String(g.clockMile), clock_start: iso(g.clockStart), in_since: iso(g.inSince),
+    check_status: check ? check.status : "", check_until: check ? check.r.getString("check_until") : "", check_at: check ? iso(check.t) : "",
+    check_by: check ? check.r.getString("recorded_by") : "", check_comment: check ? check.r.getString("comment") : "",
+    last_update_date: timed.length ? new Date(timed[timed.length - 1].t).toISOString() : "",
+  };
+  // Dropped and finished stay so until that entry is corrected. A status set by hand has no entry and is left alone.
+  const ends = all.filter((s) => ENDS.indexOf(s.type) >= 0);
+  if (ends.length) values.status = ends[ends.length - 1].type;
+  else if (removedType && p.getString("status") === removedType) values.status = "Active";
+  if (put(p, values)) app.save(p);
+  return p;
+}
+
+/** Everybody in an event: it switched between "seen" and in and out. */
+function recomputeEvent(app, eventId) {
+  app.findRecordsByFilter("participants", "event_id = {:e}", "", 0, 0, { e: eventId }).forEach((p) => recompute(app, p.id));
+}
+
+/** Everybody in a race: its course, start or pace changed. */
+function recomputeRace(app, raceId) {
+  app.findRecordsByFilter("participants", "race_id = {:r}", "", 0, 0, { r: raceId }).forEach((p) => recompute(app, p.id));
+}
+
+// ---- record hooks (main.pb.js)
+
+const bibKey = (eventId, bib) => `${eventId}:${String(bib).trim().toUpperCase()}`;
+
+/** One record per bib in an event. */
+function checkBib(app, record) {
+  const bib = record.getString("bib_number").trim();
+  record.set("bib_number", bib);
+  const key = bibKey(record.getString("event_id"), bib);
+  if (record.getString("bib_key") === key) return;
+  const old = record.isNew() ? null : record.original();
+  const others = app.findRecordsByFilter("participants", "bib_key = {:k} && id != {:id}", "", 1, 0, { k: key, id: record.id || "" });
+  if (others.length) {
+    // a double from before this rule can still be edited; it is merged from the Bib Tracker
+    if (old && bibKey(old.getString("event_id"), old.getString("bib_number")) === key) { record.set("bib_key", ""); return; }
+    throw new BadRequestError(`Bib ${bib} is already in this event.`);
+  }
+  record.set("bib_key", key);
+}
+
+/** A sighting was saved. before: the record as it was, or null for a new one. */
+function sightingSaved(app, record, before) {
+  const watched = ["update_type", "participant_id", "aide_station_id", "aide_station_name", "timestamp", "stop_fixed", "check_status", "check_until", "mile", "comment"];
+  if (before) {
+    const same = (f) => before.getString(f) === record.getString(f);
+    if (watched.every(same) && (same("stop_id") || !record.getBool("stop_fixed"))) return;
+    if (!same("participant_id")) recompute(app, before.getString("participant_id"), before.getString("update_type"));
+  }
+  recompute(app, record.getString("participant_id"), before ? before.getString("update_type") : "");
+}
+
+// ---- routes
+
+function access(e, eventId) {
+  if (!e.auth) throw new UnauthorizedError("Sign in first.");
+  if (e.auth.getString("role") !== "admin" && e.auth.getString("event_id") !== eventId) throw new ForbiddenError("That is not your event.");
+}
+
+function describe(app, p, u) {
+  const stop = findOrNull(app, "race_stops", u.getString("stop_id"));
+  let visit = null;
+  if (stop) {
+    const same = app.findRecordsByFilter("race_stops", "race_id = {:r} && station_id = {:s}", "position", 0, 0, { r: stop.getString("race_id"), s: stop.getString("station_id") });
+    visit = { number: same.findIndex((s) => s.id === stop.id) + 1, of: same.length, mile: stop.getFloat("mile") };
+  }
+  return { id: u.id, participant_id: p.id, bib: p.getString("bib_number"), name: p.getString("runner_name"), status: p.getString("status"), type: u.getString("update_type"), timestamp: u.getString("timestamp"), flag: u.getString("flag"), visit };
+}
+
+/**
+ * POST /api/ecs/sighting { eventId, bib, type, stationId?, at?, comment?, callsign?, clientId?, held? }
+ * One call for "bib 42 is in": adds the bib if it is new, records the sighting, works out the rest.
+ * The same clientId sent again returns the first result.
+ */
+function sighting(e) {
+  const b = e.requestInfo().body || {};
+  const text = (k, max) => String(b[k] === undefined || b[k] === null ? "" : b[k]).trim().slice(0, max);
+  const eventId = text("eventId", 40), stationId = text("stationId", 40), now = Date.now(), label = e.auth ? e.auth.getString("label") : "";
+  access(e, eventId);
+  if (!findOrNull($app, "events", eventId)) throw new NotFoundError("Event not found.");
+  const at = b.at ? Date.parse(b.at) : now;
+  if (isNaN(at)) throw new BadRequestError("The time is not valid.");
+  if (at > now + 5 * 60 * 1000) throw new BadRequestError("The time is in the future. Check the clock on this device.");
+  const station = findOrNull($app, "aide_stations", stationId);
+  if (stationId && (!station || station.getString("event_id") !== eventId)) throw new BadRequestError("Choose a station of this event.");
+  let out;
+  $app.runInTransaction((tx) => { out = record(tx, { eventId, bib: text("bib", 100), type: text("type", 20), station, at, now, comment: text("comment", 2000), by: text("callsign", 40) || label, label, clientId: text("clientId", 64), form: "", held: Number(b.held) || 0 }, e); });
+  return e.json(200, out);
+}
+
+/** Record one sighting. c: { eventId, bib, type, station (record or null), at, now, comment, by, label, clientId, form: confirmation code when it came by radio,
+ * held: how long it waited on the device (ms). A time typed in later by hand is not that }. */
+function record(tx, c, e) {
+  const { eventId, type, station, at, clientId, label, form } = c, bib = String(c.bib || "").trim().slice(0, 100), comment = String(c.comment || "").trim().slice(0, 2000);
+  if (!bib) throw new BadRequestError("Enter a bib number.");
+  if (TYPES.indexOf(type) < 0) throw new BadRequestError("Unknown entry type.");
+  if ((type === "In" || type === "Out") && !station) throw new BadRequestError("Choose a station for in and out times.");
+  if (clientId) {
+    const sent = tx.findRecordsByFilter("participant_status_updates", "event_id = {:e} && client_id = {:c}", "", 1, 0, { e: eventId, c: clientId })[0];
+    const who = sent && findOrNull(tx, "participants", sent.getString("participant_id"));
+    if (who) return { ...describe(tx, who, sent), repeated: true };
+  }
+  let p = tx.findRecordsByFilter("participants", "bib_key = {:k}", "", 1, 0, { k: bibKey(eventId, bib) })[0];
+  const isNew = !p;
+  if (isNew) {
+    p = new Record(tx.findCollectionByNameOrId("participants"));
+    p.set("event_id", eventId); p.set("bib_number", bib); p.set("runner_name", "Unknown"); p.set("created_by", label);
+    const races = tx.findRecordsByFilter("races", "event_id = {:e}", "", 2, 0, { e: eventId });
+    if (races.length === 1) p.set("race_id", races[0].id);
+    tx.save(p);
+  }
+  // the phone got its connection back while net control was still typing the form: it is here already
+  const early = !isNew && form && !c.anyway && tx.findRecordsByFilter("participant_status_updates", "participant_id = {:p} && update_type = {:t} && aide_station_id = {:s} && form_code != {:f}", "", 0, 0, { p: p.id, t: type, s: station ? station.id : "", f: form })
+    .filter((r) => Math.abs(when(r) - at) <= EARLY_MS).sort((x, y) => Math.abs(when(x) - at) - Math.abs(when(y) - at))[0];
+  if (early) {
+    if (!early.getString("form_code")) { early.set("form_code", form); tx.save(early); }
+    return { ...describe(tx, p, early), joined: true };
+  }
+  const entries = require(`${__hooks}/lib/entries.js`), place = station ? station.getString("name") : "";
+  // Net control heard this one on the radio before the phone could send it: one entry, with the phone's time.
+  const heard = !isNew && !form && c.held > entries.LATE_MS && tx.findRecordsByFilter("participant_status_updates", "participant_id = {:p} && update_type = {:t} && aide_station_id = {:s} && via = 'radio'", "", 0, 0, { p: p.id, t: type, s: station ? station.id : "" })
+    .filter((r) => Math.abs(when(r) - at) <= HEARD_MS).sort((x, y) => Math.abs(when(x) - at) - Math.abs(when(y) - at))[0];
+  let u = heard;
+  if (heard) {
+    const before = heard.getString("timestamp"), old = heard.getString("comment"), stamp = new Date(at).toISOString();
+    heard.set("timestamp", stamp); heard.set("via", "both"); heard.set("client_id", clientId);
+    if (comment && old.indexOf(comment) < 0) heard.set("comment", [old, comment].filter(Boolean).join("; "));
+    tx.save(heard);
+    if (before !== stamp) require(`${__hooks}/lib/changes.js`).write({ app: tx, auth: e.auth, requestInfo: () => e.requestInfo() }, heard, "update", { timestamp: before }, { timestamp: stamp });
+  } else {
+    u = new Record(tx.findCollectionByNameOrId("participant_status_updates"));
+    const values = {
+      event_id: eventId, participant_id: p.id, bib_number: p.getString("bib_number"), update_type: type, aide_station_id: station ? station.id : "", aide_station_name: place,
+      timestamp: new Date(at).toISOString(), comment, recorded_by: c.by, created_by: label, client_id: clientId, via: form ? "radio" : "", form_code: form,
+    };
+    Object.keys(values).forEach((k) => u.set(k, values[k]));
+    tx.save(u);                                                // the record hook works out the rest
+  }
+  if (!form) entries.catchUp(tx, eventId, place, "bibs", at, label, c.held);
+  return { ...describe(tx, tx.findRecordById("participants", p.id), tx.findRecordById("participant_status_updates", u.id)), isNew, ...(heard ? { joined: true } : {}) };
+}
+
+/**
+ * POST /api/ecs/accept-sighting { eventId, id }: a person says that a questioned entry is right.
+ * Entries just before it at the same station were questioned for the same reason, so the first of them is placed and the
+ * others follow from it.
+ */
+function acceptSighting(e) {
+  const b = e.requestInfo().body || {}, eventId = String(b.eventId || "");
+  access(e, eventId);
+  let out;
+  $app.runInTransaction((tx) => {
+    const u = findOrNull(tx, "participant_status_updates", String(b.id || ""));
+    const p = u && findOrNull(tx, "participants", u.getString("participant_id"));
+    if (!p || u.getString("event_id") !== eventId) throw new NotFoundError("Entry not found.");
+    const { places, stops, m } = matched(tx, p);
+    let i = places.findIndex((s) => s.r.id === u.id);
+    if (i < 0) throw new BadRequestError("This entry has no place on a course.");
+    if (m.visits[i].flag) {
+      while (i > 0 && m.visits[i - 1].flag && places[i - 1].station === places[i].station) i--;
+      if (m.visits[i].guess < 0) throw new BadRequestError("This station is not on the bib's course. Change the bib's race or the entry's station.");
+      const r = places[i].r;
+      r.set("stop_id", stops[m.visits[i].guess].id);
+      r.set("stop_fixed", true);
+      tx.save(r);
+    }
+    out = describe(tx, tx.findRecordById("participants", p.id), tx.findRecordById("participant_status_updates", u.id));
+  });
+  return e.json(200, out);
+}
+
+const CHECKS = ["Checking", "Seems OK", "Resting", "No contact", "Needs help", "Search started", "Race notified", "Resolved"];
+const CHECK_ENDS = { "Dropped": "DNF", "Did not start": "DNS" };
+
+/**
+ * POST /api/ecs/check { eventId, participantId, status, comment?, until?, mile?, at?, callsign?, clientId? }
+ * What net control found out about a late runner. Goes in the runner's history and in the event log.
+ */
+function check(e) {
+  const b = e.requestInfo().body || {};
+  const text = (k, max) => String(b[k] === undefined || b[k] === null ? "" : b[k]).trim().slice(0, max);
+  const eventId = text("eventId", 40), status = text("status", 40), clientId = text("clientId", 64), comment = text("comment", 2000);
+  access(e, eventId);
+  const p = findOrNull($app, "participants", text("participantId", 40));
+  if (!p || p.getString("event_id") !== eventId) throw new NotFoundError("Bib not found.");
+  const ends = CHECK_ENDS[status];
+  if (!ends && CHECKS.indexOf(status) < 0) throw new BadRequestError("Unknown status.");
+  const now = Date.now();
+  const at = b.at ? Date.parse(b.at) : now;
+  if (isNaN(at) || at > now + 5 * 60 * 1000) throw new BadRequestError("The time is not valid or is in the future.");
+  const mile = b.mile === undefined || b.mile === null || b.mile === "" ? 0 : Number(b.mile);
+  if (!isFinite(mile) || mile < 0 || mile > 10000) throw new BadRequestError("The mile is not valid.");
+  let until = "";
+  if (status === "Seems OK" || status === "Resting") {
+    const race = findOrNull($app, "races", p.getString("race_id"));
+    const t = b.until ? Date.parse(b.until) : status === "Seems OK" ? at + ((race && race.getInt("check_min")) || 60) * 60 * 1000 : NaN;
+    if (isNaN(t) || t <= at || t > now + 24 * HOUR) throw new BadRequestError("Choose until when, at most 24 hours from now.");
+    until = new Date(t).toISOString();
+  }
+  let repeated = false;
+  $app.runInTransaction((tx) => {
+    if (clientId && tx.findRecordsByFilter("participant_status_updates", "event_id = {:e} && client_id = {:c}", "", 1, 0, { e: eventId, c: clientId }).length) { repeated = true; return; }
+    const label = e.auth.getString("label"), who = text("callsign", 40) || label;
+    const u = new Record(tx.findCollectionByNameOrId("participant_status_updates"));
+    const values = {
+      event_id: eventId, participant_id: p.id, bib_number: p.getString("bib_number"), update_type: ends || "Check", check_status: ends ? "" : status,
+      check_until: until, mile: String(ends ? 0 : mile), timestamp: new Date(at).toISOString(), comment, recorded_by: who, created_by: label, client_id: clientId,
+    };
+    Object.keys(values).forEach((k) => u.set(k, values[k]));
+    tx.save(u);
+    const tz = findOrNull(tx, "events", eventId).getString("timezone") || "America/Phoenix";
+    const fmt = require(`${__hooks}/lib/tz.js`).fmtTz;
+    const name = p.getString("runner_name");
+    const log = new Record(tx.findCollectionByNameOrId("event_logs"));
+    log.set("event_id", eventId); log.set("type", "system_event"); log.set("from_callsign", who); log.set("created_by", label);
+    const made = Date.parse(b.made) || 0;                    // saved on the device before it could be sent
+    if (made && made <= now && now - made > require(`${__hooks}/lib/entries.js`).LATE_MS) { log.set("created_date", new Date(made).toISOString()); log.set("received_at", new Date(now).toISOString()); }
+    log.set("priority", PINNED.indexOf(status) >= 0 ? "Priority" : "Routine"); log.set("message_type", "General");
+    log.set("content", `[Bib check] Bib ${p.getString("bib_number")}${name && name !== "Unknown" ? ` (${name})` : ""}: ${status}${until ? ` until ${fmt(until, tz)}` : ""}${mile && !ends ? `, seen near mile ${mile} at ${fmt(new Date(at).toISOString(), tz)}` : ""}${comment ? `. ${comment}` : ""}`);
+    tx.save(log);
+  });
+  return e.json(200, { ok: true, repeated });
+}
+
+/** POST /api/ecs/merge-bib { eventId, bib }: one record out of several with the same bib, with all their sightings. */
+function mergeBib(e) {
+  const b = e.requestInfo().body || {};
+  const eventId = String(b.eventId || ""), key = bibKey(eventId, b.bib || "");
+  access(e, eventId);
+  let merged = 0;
+  $app.runInTransaction((tx) => {
+    const same = tx.findRecordsByFilter("participants", "event_id = {:e}", "created_date", 0, 0, { e: eventId })
+      .filter((p) => bibKey(eventId, p.getString("bib_number")) === key);
+    if (same.length < 2) return;
+    const keep = same.find((p) => p.getString("runner_name") !== "Unknown") || same[0];
+    const rest = same.filter((p) => p.id !== keep.id);
+    const notes = same.map((p) => p.getString("notes")).filter((n, i, a) => n && a.indexOf(n) === i).join("\n");
+    const race = keep.getString("race_id") || (rest.find((p) => p.getString("race_id")) || { getString: () => "" }).getString("race_id");
+    rest.forEach((p) => {
+      tx.findRecordsByFilter("participant_status_updates", "participant_id = {:p}", "", 0, 0, { p: p.id }).forEach((u) => { u.set("participant_id", keep.id); tx.save(u); });
+      tx.delete(tx.findRecordById("participants", p.id));
+      merged++;
+    });
+    const k = tx.findRecordById("participants", keep.id);
+    k.set("notes", notes); k.set("race_id", race);
+    tx.save(k);
+  });
+  return e.json(200, { merged });
+}
+
+module.exports = { access, matchVisits, progress, recompute, recomputeRace, recomputeEvent, check, acceptSighting, checkBib, sightingSaved, sighting, record, mergeBib };

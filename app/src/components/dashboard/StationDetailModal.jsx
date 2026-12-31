@@ -104,7 +104,7 @@ export default function StationDetailModal({ station, assignments, resourceReque
                       <span className={`font-medium ${reqStatusColor[r.status] || "text-gray-400"}`}>{r.status}</span>
                     </div>
                     <div className="flex items-center gap-3 text-gray-500">
-                      {r.quantity && <span>{r.quantity} {r.unit}</span>}
+                      {r.quantity > 0 && <span>{r.quantity} {r.unit}</span>}
                       <span className={reqPriColor[r.priority]}>{r.priority}</span>
                       {r.requested_by && <span>by {r.requested_by}</span>}
                     </div>

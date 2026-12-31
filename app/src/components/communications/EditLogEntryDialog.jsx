@@ -1,12 +1,13 @@
+import { useList } from "@/lib/site";
 import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Trash2, Save } from "lucide-react";
 
 const PRIORITIES = ["Routine", "Welfare", "Priority", "Emergency"];
-const MSG_TYPES = ["Net Check-in", "Situation Report", "Resource Request", "Medical", "General", "Alert"];
 
 export default function EditLogEntryDialog({ entry, stations, operators, onClose, onSave, onDelete }) {
+  const messageTypes = useList("message_type");
   const [form, setForm] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -31,13 +32,11 @@ export default function EditLogEntryDialog({ entry, stations, operators, onClose
   const sortedOperators = [...operators].sort((a, b) => (a.callsign || "").localeCompare(b.callsign || ""));
 
   const handleSave = async () => {
-    await onSave(entry.id, form);
-    onClose();
+    try { await onSave(entry.id, form); onClose(); } catch { /* says so on the page, and the text stays */ }
   };
 
   const handleDelete = async () => {
-    await onDelete(entry.id);
-    onClose();
+    try { await onDelete(entry.id); onClose(); } catch { /* says so on the page */ }
   };
 
   return (
@@ -101,7 +100,7 @@ export default function EditLogEntryDialog({ entry, stations, operators, onClose
                 <label className="text-xs text-gray-500 mb-1 block">Message Type</label>
                 <select value={form.message_type} onChange={(e) => setForm(f => ({ ...f, message_type: e.target.value }))}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
-                  {MSG_TYPES.map(t => <option key={t}>{t}</option>)}
+                  {messageTypes.map(t => <option key={t}>{t}</option>)}
                 </select>
               </div>
             </div>

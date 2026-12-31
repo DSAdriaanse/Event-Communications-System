@@ -1,5 +1,8 @@
+import EventClock from "@/components/EventClock";
+import Copyright from "@/components/Copyright";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
+import { cleanRich } from "@/lib/safeHtml";
 import { useParams } from "react-router-dom";
 import { ArrowLeft, FileText, Loader2, Printer } from "lucide-react";
 import { formatEventTime, getTzAbbr } from "@/lib/eventTime";
@@ -58,12 +61,13 @@ export default function BulletinView() {
   return (
     <div className="min-h-screen bg-gray-950">
       {/* Top bar */}
-      <div className="sticky top-0 z-10 bg-gray-900 border-b border-gray-800 px-6 py-3 flex items-center justify-between print:hidden">
+      <div className="sticky top-[var(--bar)] z-10 bg-gray-900 border-b border-gray-800 px-6 py-3 flex items-center justify-between print:hidden">
         <button onClick={() => window.close()} className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors text-sm">
           <ArrowLeft className="w-4 h-4" /> Close
         </button>
         <div className="flex items-center gap-2 text-xs text-gray-500">
-          <FileText className="w-3.5 h-3.5" /> ICS 213 General Message
+          <FileText className="hidden sm:block w-3.5 h-3.5" /> <span className="hidden sm:inline">ICS 213 General Message</span>
+          <EventClock tz={event?.timezone} className="text-sm text-gray-300" />
         </div>
         <button onClick={handlePrint} className="flex items-center gap-2 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white rounded-lg text-xs font-medium transition-all">
           <Printer className="w-3.5 h-3.5" /> Print
@@ -119,7 +123,7 @@ export default function BulletinView() {
               <label className="text-xs text-gray-500 print:text-gray-500 mb-1 block">7. Message</label>
               <div
                 className="text-sm text-gray-200 print:text-black leading-relaxed prose prose-sm prose-invert max-w-none print:text-black border border-gray-800 print:border-gray-300 rounded-lg p-4 min-h-[120px] bulletin-message-render"
-                dangerouslySetInnerHTML={{ __html: bulletin.message || "<em>No message content</em>" }}
+                dangerouslySetInnerHTML={{ __html: cleanRich(bulletin.message) || "<em>No message content</em>" }}
               />
             </div>
 
@@ -149,6 +153,7 @@ export default function BulletinView() {
         </div>
       </div>
 
+      <Copyright />
       <style>{`
         .bulletin-message-render p { margin: 0.5em 0; }
         .bulletin-message-render h1, .bulletin-message-render h2, .bulletin-message-render h3 { font-weight: bold; margin: 0.6em 0 0.3em; }

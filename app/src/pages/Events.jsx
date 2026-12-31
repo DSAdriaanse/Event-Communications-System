@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
-import { db } from "@/api/ecs";
+import { db, saveCourse } from "@/api/ecs";
 import { MODULES } from "@/lib/modules";
 import { useEvent } from "@/components/EventContext";
 import { useAuth } from "@/components/PinGate";
-import OrphanCheck from "@/components/OrphanCheck";
-import { Plus, Edit2, Trash2, X, Save, Radio, CheckCircle, Copy, ShieldCheck } from "lucide-react";
-import { TIMEZONE_OPTIONS, formatEventDateTime, getTzAbbr } from "@/lib/eventTime";
+import { Plus, Edit2, Trash2, X, Save, Radio, CheckCircle, Copy } from "lucide-react";
+import { TIMEZONE_OPTIONS, formatEventDateTime, fromEventLocalInput, getTzAbbr, toEventLocalInput } from "@/lib/eventTime";
 
 const STATUS_COLORS = {
   Planning: "bg-amber-500/10 text-amber-400 border-amber-500/20",
@@ -22,38 +21,14 @@ export default function Events() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(empty);
   const [loading, setLoading] = useState(true);
-  const [adminPin, setAdminPin] = useState("");
-  const [adminPinRecord, setAdminPinRecord] = useState(null);
-  const [savingPin, setSavingPin] = useState(false);
-  const [pinSaved, setPinSaved] = useState(false);
   const { activeEventId, selectEvent, loadEvents } = useEvent() || {};
   const auth = useAuth();
   const isAdmin = auth?.isAdmin ?? false;
 
   const load = async () => {
     setLoading(true);
-    const [data, cfgList] = await Promise.all([
-      db.events.list("-date"),
-      db.appConfig.list(),
-    ]);
-    setEvents(data);
-    const rec = cfgList.find(c => c.key === "admin_pin");
-    setAdminPinRecord(rec || null);
-    setAdminPin(rec?.value || "");
+    setEvents(await db.events.list("-date"));
     setLoading(false);
-  };
-
-  const saveAdminPin = async () => {
-    setSavingPin(true);
-    if (adminPinRecord) {
-      await db.appConfig.update(adminPinRecord.id, { value: adminPin });
-    } else {
-      const rec = await db.appConfig.create({ key: "admin_pin", value: adminPin });
-      setAdminPinRecord(rec);
-    }
-    setSavingPin(false);
-    setPinSaved(true);
-    setTimeout(() => setPinSaved(false), 2000);
   };
 
   useEffect(() => { load(); }, []);
@@ -64,17 +39,15 @@ export default function Events() {
   });
 
   const openNew = () => { setForm(empty); setEditing(null); setShowForm(true); };
-  const openEdit = (e) => { setForm({ ...e }); setEditing(e.id); setShowForm(true); };
+  // the form shows and takes times on the event's own clock
+  const openEdit = (e) => { setForm({ ...e, start_datetime: toEventLocalInput(e.start_datetime, e.timezone), end_datetime: toEventLocalInput(e.end_datetime, e.timezone) }); setEditing(e.id); setShowForm(true); };
 
   const save = async () => {
     const data = { ...form };
-    // Convert datetime-local strings to ISO format with Z suffix
-    if (data.start_datetime && !data.start_datetime.includes('Z')) {
-      data.start_datetime = new Date(data.start_datetime).toISOString();
-    }
-    if (data.end_datetime && !data.end_datetime.includes('Z')) {
-      data.end_datetime = new Date(data.end_datetime).toISOString();
-    }
+    data.start_datetime = fromEventLocalInput(data.start_datetime, data.timezone);
+    data.end_datetime = fromEventLocalInput(data.end_datetime, data.timezone);
+    // edited on their own pages, maybe by somebody else since this form was opened
+    if (editing) { delete data.discussion; delete data.conops_comms; }
     if (editing) await db.events.update(editing, data);
     else {
       const created = await db.events.create(data);
@@ -86,11 +59,13 @@ export default function Events() {
   };
 
   const del = async (id) => {
-    if (confirm("Delete this event? This does not delete associated data.")) {
-      await db.events.delete(id);
-      load();
-      loadEvents();
-    }
+    const ev = events.find(e => e.id === id);
+    const typed = prompt(`Delete "${ev.name}" and EVERYTHING in it: log, operators, positions, assignments, bibs, requests, bulletins and map overlays?\n\nThis cannot be undone. Type the event name to delete it:`);
+    if (typed === null) return;
+    if (typed.trim() !== ev.name.trim()) { alert("That is not the event's name. Nothing was deleted."); return; }
+    await db.events.delete(id);
+    load();
+    loadEvents();
   };
 
   const activate = (id) => {
@@ -98,7 +73,7 @@ export default function Events() {
   };
 
   const duplicate = async (ev) => {
-    if (!window.confirm(`Duplicate "${ev.name}"? All data except communications will be copied.`)) return;
+    if (!window.confirm(`Duplicate "${ev.name}"? Frequencies, positions, operators, assignments, races with their courses, NCO tasks, and map overlays are copied. The log, requests, bibs and bulletins are not. The copy gets a new PIN.`)) return;
     // Create new event (reset date and status to Planning)
     const newEvent = await db.events.create({
       name: ev.name + " (Copy)",
@@ -106,6 +81,12 @@ export default function Events() {
       location: ev.location,
       net_control_callsign: ev.net_control_callsign,
       status: "Planning",
+      timezone: ev.timezone || "America/Phoenix",
+      pin: String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000),   // never an open copy
+      tracking: ev.tracking,
+      nco_needs_ack: ev.nco_needs_ack,
+      offline_paper_min: ev.offline_paper_min,
+      offline_radio_min: ev.offline_radio_min,
       notes: ev.notes,
       discussion: ev.discussion,
       conops_comms: ev.conops_comms,
@@ -114,29 +95,42 @@ export default function Events() {
     });
     const newId = newEvent.id;
     const strip = ({ id, created_date, updated_date, created_by, ...rest }) => rest;
-    const [operators, stations, assignments, frequencies] = await Promise.all([
+    const [operators, stations, assignments, frequencies, overlays, races, stops, ncoTasks] = await Promise.all([
       db.operators.filter({ event_id: ev.id }),
       db.aideStations.filter({ event_id: ev.id }),
       db.assignments.filter({ event_id: ev.id }),
       db.frequencies.filter({ event_id: ev.id }),
+      db.eventOverlays.filter({ event_id: ev.id }),
+      db.races.filter({ event_id: ev.id }),
+      db.raceStops.filter({ event_id: ev.id }, "position"),
+      db.ncoTasks.filter({ event_id: ev.id }),
     ]);
+    const opIdMap = {}, stationIdMap = {};
     // Create frequencies first and build an old-ID → new-ID map
     const freqIdMap = {};
     for (const f of frequencies) {
       const newFreq = await db.frequencies.create({ ...strip(f), event_id: newId });
       freqIdMap[f.id] = newFreq.id;
     }
-    for (const o of operators) await db.operators.create({ ...strip(o), event_id: newId });
+    for (const o of operators) opIdMap[o.id] = (await db.operators.create({ ...strip(o), event_id: newId })).id;
     // Remap frequency IDs on stations so they reference the new event's frequencies
     for (const s of stations) {
-      await db.aideStations.create({
+      stationIdMap[s.id] = (await db.aideStations.create({
         ...strip(s),
         event_id: newId,
         primary_frequency_id: freqIdMap[s.primary_frequency_id] || null,
         backup_frequency_id: freqIdMap[s.backup_frequency_id] || null,
-      });
+      })).id;
     }
-    for (const a of assignments) await db.assignments.create({ ...strip(a), event_id: newId, status: "Scheduled" });
+    for (const a of assignments) await db.assignments.create({ ...strip(a), event_id: newId, status: "Scheduled", operator_id: opIdMap[a.operator_id] || "", station_id: stationIdMap[a.station_id] || "" });
+    // times belong to the old dates, so races come over without a start and courses without cutoffs
+    for (const r of races) {
+      const copy = await db.races.create({ ...strip(r), event_id: newId, start_time: "" });
+      const course = stops.filter(s => s.race_id === r.id).map(s => ({ station_id: stationIdMap[s.station_id], mile: s.mile, cutoff: "" }));
+      if (course.length) await saveCourse(copy.id, course);
+    }
+    for (const x of ncoTasks) await db.ncoTasks.create({ ...strip(x), event_id: newId, since: new Date().toISOString(), done_slot: "", done_at: "", done_by: "" });
+    for (const o of overlays) await db.eventOverlays.create({ ...strip(o), event_id: newId });
     load();
     loadEvents();
   };
@@ -144,8 +138,8 @@ export default function Events() {
   return (
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-4xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex-1 min-w-[11rem]">
             <h1 className="text-2xl font-bold text-white">Events</h1>
             <p className="text-gray-500 text-sm mt-1">{events.length} events · click to set active</p>
           </div>
@@ -155,34 +149,6 @@ export default function Events() {
             </button>
           )}
         </div>
-
-        {isAdmin && (
-          <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-            <div className="flex items-center gap-2 mb-3">
-              <ShieldCheck className="w-4 h-4 text-cyan-400" />
-              <h2 className="text-sm font-semibold text-white">Admin PIN</h2>
-            </div>
-            <div className="flex items-center gap-3">
-              <input
-                type="text"
-                value={adminPin}
-                onChange={e => setAdminPin(e.target.value)}
-                placeholder="Set global admin PIN"
-                className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-cyan-500/50"
-              />
-              <button
-                onClick={saveAdminPin}
-                disabled={savingPin}
-                className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 disabled:bg-gray-700 text-gray-950 font-semibold rounded-lg text-sm transition-all flex-shrink-0"
-              >
-                {savingPin ? "Saving…" : pinSaved ? "Saved ✓" : "Save"}
-              </button>
-            </div>
-            <p className="text-xs text-gray-600 mt-2">This PIN grants full admin access to all events.</p>
-          </div>
-        )}
-
-        {isAdmin && <OrphanCheck />}
 
         <div className="space-y-3">
           {loading ? (
@@ -194,15 +160,15 @@ export default function Events() {
             return (
               <div key={ev.id} className={`bg-gray-900 border rounded-xl p-5 transition-all cursor-pointer ${isActive ? "border-cyan-500/50 ring-1 ring-cyan-500/30" : "border-gray-800 hover:border-gray-700"}`}
                 onClick={() => activate(ev.id)}>
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-3">
+                <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2">
+                  <div className="flex items-start gap-3 min-w-0">
                     {isActive && (
                       <div className="mt-0.5 w-5 h-5 rounded-full bg-cyan-500/20 flex items-center justify-center flex-shrink-0">
                         <CheckCircle className="w-3.5 h-3.5 text-cyan-400" />
                       </div>
                     )}
                     <div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <h3 className="text-white font-semibold">{ev.name}</h3>
                         {isActive && <span className="text-xs font-bold text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded-full">ACTIVE</span>}
                         <span className={`inline-block px-2 py-0.5 rounded-full text-xs border ${STATUS_COLORS[ev.status]}`}>{ev.status}</span>
@@ -222,7 +188,7 @@ export default function Events() {
                     </div>
                   </div>
                   {isAdmin && (
-                    <div className="flex items-center gap-1 flex-shrink-0 ml-4" onClick={e => e.stopPropagation()}>
+                    <div className="flex items-center gap-1 flex-shrink-0 ml-auto sm:ml-4" onClick={e => e.stopPropagation()}>
                       <button onClick={() => openEdit(ev)} className="p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>
                       <button onClick={() => duplicate(ev)} className="p-1.5 text-gray-500 hover:text-violet-400 transition-colors" title="Duplicate event"><Copy className="w-4 h-4" /></button>
                       <button onClick={() => del(ev.id)} className="p-1.5 text-gray-500 hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
@@ -252,17 +218,38 @@ export default function Events() {
                   { label: "Location", key: "location", placeholder: "Los Angeles, CA" },
                   { label: "Net Control", key: "net_control_callsign", placeholder: "W6NET" },
                 ].map(({ label, key, placeholder, type: inputType }) => (
-                  <div key={key}>
+                  <div key={key} className={inputType ? "col-span-2 sm:col-span-1" : ""}>
                     <label className="text-xs text-gray-400 mb-1 block">{label}</label>
                     <input
                       type={inputType || "text"}
-                      value={form[key] ? (inputType === "datetime-local" && form[key].includes('T') ? form[key].split('Z')[0] : form[key]) : ""}
+                      value={form[key] || ""}
                       onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
                       placeholder={placeholder}
                       className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50"
                     />
                   </div>
                 ))}
+                <div className="col-span-2">
+                  <label className="text-xs text-gray-400 mb-1 block">Bib tracking</label>
+                  <select aria-label="Bib tracking" value={form.tracking || "Seen"} onChange={e => setForm(f => ({ ...f, tracking: e.target.value }))}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50">
+                    <option value="Seen">Seen only: one tap when a bib passes a station</option>
+                    <option value="InOut">In and out: a time for arriving and one for leaving</option>
+                  </select>
+                </div>
+                {[["offline_paper_min", "Offline: paper log after (min)", 15], ["offline_radio_min", "Offline: read out by radio after (min)", 60]].map(([key, label, usual]) => (
+                  <div key={key}><label className="text-xs text-gray-400 mb-1 block">{label}</label>
+                    <input type="number" min="1" max="1440" aria-label={label} placeholder={String(usual)} value={form[key] || ""} onChange={e => setForm(f => ({ ...f, [key]: Number(e.target.value) || 0 }))}
+                      className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50" /></div>
+                ))}
+                <div className="col-span-2">
+                  <label className="text-xs text-gray-400 mb-1 block">Messages sent by net control</label>
+                  <select aria-label="Messages sent by net control" value={form.nco_needs_ack ? "1" : ""} onChange={e => setForm(f => ({ ...f, nco_needs_ack: !!e.target.value }))}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50">
+                    <option value="">Need no ACK</option>
+                    <option value="1">Need an ACK, like all others</option>
+                  </select>
+                </div>
                 <div className="col-span-2">
                   <label className="text-xs text-gray-400 mb-1 block">Timezone</label>
                   <select value={form.timezone || "America/Phoenix"} onChange={e => setForm(f => ({ ...f, timezone: e.target.value }))}

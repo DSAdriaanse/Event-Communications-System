@@ -1,0 +1,127 @@
+#!/usr/bin/env node
+// Entries that arrive late, forms read over the radio, and matching the two (lib/entries.js). Env: PB_URL, ECS_ADMIN_PIN
+const U = process.env.PB_URL || "http://127.0.0.1:8090", R = (c, id) => `/api/collections/${c}/records${id ? "/" + id : ""}`;
+let failed = 0;
+const check = (ok, what, got) => { console.log((ok ? "PASS " : "FAIL ") + what + (ok || got === undefined ? "" : ` ${JSON.stringify(got)}`)); if (!ok) failed++; };
+const call = async (m, p, t, b) => { const r = await fetch(U + p, { method: m, headers: { "content-type": "application/json", ...(t ? { authorization: t, "x-ecs-callsign": "TEST0" } : {}) }, body: b ? JSON.stringify(b) : undefined }); return { s: r.status, j: await r.json().catch(() => null) }; };
+const login = async (b) => (await call("POST", "/api/ecs/login", null, b)).j.token;
+const admin = await login({ mode: "admin", pin: process.env.ECS_ADMIN_PIN });
+const event = async (pin) => { const ev = (await call("POST", R("events"), admin, { name: `Relay ${pin}`, new_pin: pin, status: "Active" })).j; return { id: ev.id, t: await login({ mode: "event", eventId: ev.id, pin }) }; };
+const A = await event("71011"), B = await event("71012");
+const st = async (name, station_id = "") => (await call("POST", R("aide_stations"), A.t, { event_id: A.id, name, station_id })).j;
+const cb = await st("Casa Blanca"), cr = await st("Cedar Ridge Bend", "CB"), fr = await st("Freeman", "AS-01");
+const id = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""), ago = (m) => new Date(Date.now() - m * 60e3).toISOString();
+const all = async (c, f = "") => (await call("GET", `${R(c)}?perPage=200&filter=${encodeURIComponent(`event_id="${A.id}"${f}`)}`, A.t)).j.items;
+const near = (a, b) => Math.abs(Date.parse(String(a).replace(" ", "T")) - Date.parse(b)) < 1500;
+
+console.log("--- sheet codes");
+const prefix = (s, device, t = A.t) => call("POST", "/api/ecs/relay-prefix", t, { eventId: A.id, stationId: s.id, device });
+const p = [await prefix(cb, "d1"), await prefix(cb, "d2"), await prefix(cr, "d3"), await prefix(fr, "d1"), await prefix(cb, "d1")].map((x) => x.j.prefix);
+check(p.join() === "CB-A,CB-B,CB-C,AS01-A,CB-A", "no two phones share one, also at stations with the same short name; the same phone keeps it", p);
+check((await prefix(cb, "d9", B.t)).s === 403 && (await prefix(cb, "d9", null)).s === 401, "not for another event");
+check((await call("GET", R("relay_phones"), A.t)).s === 403, "the list of phones is not readable");
+
+console.log("--- forms");
+const row = (kind, m, x) => ({ kind, id: id().slice(0, 15), at: ago(m), ...x });
+const form = (rows, x, t = A.t) => call("POST", "/api/ecs/relay-form", t, { clientId: id(), eventId: A.id, stationId: cb.id, readBy: "test1", rows, ...x });
+const one = { clientId: id(), sheet: "a7" }, rows = [row("request", 60, { type: "Water", item: "20 gallons", priority: "Routine" }), row("request", 58, { type: "Food", item: "Bananas" }), row("bib", 50, { bib: "42", type: "Seen", comment: "limping" }), row("message", 40, { content: "Quiet here" })];
+const f1 = await form(rows, one), f1b = await form(rows, one);
+check(/^\d{3}$/.test(f1.j?.code) && f1.j.summary === "2 requests, 1 bib, 1 message", "saved as a whole, with a confirmation code", f1);
+check(f1b.j.code === f1.j.code && (await all("resource_requests")).length === 2, "sent twice: the same code, nothing double");
+const [w] = await all("resource_requests", ' && type="Water"');
+check(w.relay_code === "CB-A7" && w.form_code === f1.j.code && near(w.made_at, ago(60)) && w.requested_by === "TEST1" && w.acknowledged === false, "\"A7\" from Casa Blanca is CB-A7; the request has both codes, its own time, and is new", w);
+const [bib] = await all("participant_status_updates"), [msg] = await all("event_logs", ' && type="communication"');
+check(bib.via === "radio" && bib.form_code === f1.j.code && near(bib.timestamp, ago(50)), "bib", bib);
+check(near(msg.created_date, ago(40)) && msg.received_at && msg.content === "Quiet here" && msg.form_code === f1.j.code, "a message is in the log at the time it was given", msg);
+const again = await form([row("bib", 30, { bib: "43", type: "Seen" })], { sheet: "CB A7" });
+check(again.j.received?.code === f1.j.code && !(await all("participants")).some((x) => x.bib_number === "43"), "a sheet that was entered before is not saved without asking", again.j);
+check((await form([row("bib", 30, { bib: "43", type: "Seen" })], { sheet: "CB-A7", again: true })).j.code !== f1.j.code, "but it can be");
+const bad = [row("bib", 5, { bib: "77", type: "Seen" }), row("bib", 5, { bib: "78", type: "Nope" })], fb = await form(bad);
+check(fb.s === 400 && fb.j.row === bad[1].id && fb.j.message === "Unknown entry type." && !(await all("participants")).some((x) => x.bib_number === "77"), "one bad line: nothing is saved, and it says which", fb);
+check((await form(rows, {}, B.t)).s === 403 && (await form([])).s === 400 && (await form([row("bib", -30, { bib: "1", type: "Seen" })])).s === 400, "refused: another event, an empty form, a time in the future");
+check((await call("POST", R("relay_forms"), A.t, { event_id: A.id, code: "999" })).s === 403, "forms are written by the server only");
+
+console.log("--- the phone is back");
+const entry = (kind, m, data, x, t = A.t) => call("POST", "/api/ecs/entry", t, { kind, clientId: id(), eventId: A.id, at: ago(m), device: "d1", data, ...x });
+const water = (item, x) => ({ via: "phone", type: "Water", item, station_name: "Casa Blanca", ...x });
+const wid = id(), j = await entry("request", 61, water("Water, 20 gallons", { notes: "for cups" }), { sheet: "CB-A7", clientId: wid });
+let w2 = (await all("resource_requests", ' && type="Water"'))[0];
+check(j.j.joined && w2.id === w.id && near(w2.made_at, ago(61)) && /for cups/.test(w2.notes) && w2.item === "20 gallons", "the phone's copy joins the one from the form: its time and notes, net control's text", w2);
+check((await entry("request", 61, water("Water, 20 gallons"), { sheet: "CB-A7", clientId: wid })).j.repeated, "sent again: nothing happens");
+const other = await entry("request", 20, water("Ice for the cooler"), { sheet: "CB-A7" });
+check(!other.j.joined && (await all("resource_requests", ' && type="Water"')).length === 2, "another request of that type on the same sheet that net control missed is not lost", other.j);
+const urgent = await entry("request", 58, { via: "phone", type: "Food", item: "Bananas", priority: "Emergency", station_name: "Casa Blanca" }, { sheet: "CB-A7" });
+const u = (await all("resource_requests")).find((x) => x.id === urgent.j.id);
+check(urgent.j.duplicate === "Bananas" && u?.duplicate_of && u.priority === "Emergency", "the same one with a higher priority: kept and marked, for a person to look at", urgent.j);
+const bibs = async () => (await all("participant_status_updates", ' && bib_number="42"'));
+await call("POST", "/api/ecs/sighting", A.t, { clientId: id(), eventId: A.id, at: ago(47), bib: "42", type: "Seen", stationId: cb.id, comment: "left knee", held: 40 * 60e3 });
+let b2 = await bibs();
+check(b2.length === 1 && near(b2[0].timestamp, ago(47)) && b2[0].comment === "limping; left knee", "a bib from the form gets the phone's time", b2);
+await call("POST", "/api/ecs/sighting", A.t, { clientId: id(), eventId: A.id, at: ago(45), bib: "42", type: "Seen", stationId: cb.id, held: 40 * 60e3 });
+check((await bibs()).length === 2, "only once: the next one is an entry of its own");
+const log = await all("event_logs", ' && batch_at!=""');
+check(log.length === 1 && /Casa Blanca is back online\. Received: 3 bib entries|Received: 2 bib entries, 3 requests/.test(log[0].content), "one line in the log counts what the station is catching up on", log.map((x) => x.content));
+const rep = (await call("GET", `/api/ecs/station-reports?eventId=${A.id}`, A.t)).j;
+check(rep.stations[cb.id] && !rep.stations[fr.id] && rep.catchingUp.length === 1 && (await call("GET", `/api/ecs/station-reports?eventId=${A.id}`, B.t)).s === 403, "when each station was last heard", rep);
+
+await call("POST", "/api/ecs/sighting", A.t, { clientId: id(), eventId: A.id, at: ago(90), bib: "42", type: "Seen", stationId: fr.id });
+check((await all("event_logs", ' && batch_at!=""')).length === 1, "an old time typed in by hand is not a station coming back");
+
+const early = await entry("request", 15, water("Paper cups, 3 boxes"), { sheet: "CB-A8" });
+await call("POST", "/api/ecs/sighting", A.t, { clientId: id(), eventId: A.id, at: ago(14), bib: "55", type: "Seen", stationId: cb.id, held: 12 * 60e3 });
+const f8 = await form([row("request", 15, { type: "Water", item: "3 boxes of cups", priority: "Urgent" }), row("bib", 14.5, { bib: "55", type: "Seen" })], { sheet: "a8" });
+const e8 = (await all("resource_requests", ' && relay_code="CB-A8"')), b8 = await all("participant_status_updates", ' && bib_number="55"');
+check(e8.length === 1 && e8[0].id === early.j.id && e8[0].form_code === f8.j.code && e8[0].priority === "Urgent" && b8.length === 1 && b8[0].form_code === f8.j.code, "the phone was back before the form was saved: still nothing double, and the form's code is on both", [e8, b8]);
+await form([row("bib", 14.5, { bib: "55", type: "Seen", anyway: true })]);
+check((await all("participant_status_updates", ' && bib_number="55"')).length === 2, "unless net control says it is another one");
+
+console.log("--- may be the same");
+const F = { station_name: "Freeman", type: "Medical" };
+const nco = (await call("POST", R("resource_requests"), A.t, { event_id: A.id, ...F, item: "Blister kit" })).j;
+const late = await entry("request", 25, { via: "phone", ...F, item: "Something for blisters", notes: "size L", priority: "Urgent" });
+check(late.j.duplicate === "Blister kit", "without a sheet code: marked", late.j);
+check(!(await entry("request", 24, { via: "phone", ...F, item: "Ibuprofen" }, { device: "d1" })).j.joined, "never joined by itself");
+check(!(await entry("request", 0, { via: "phone", ...F, item: "Gloves" }, { device: "d5" })).j.duplicate, "with a connection nothing is marked");
+const rec = (same, i = late.j.id, t = A.t) => call("POST", "/api/ecs/reconcile", t, { id: i, same });
+check((await rec(true, late.j.id, B.t)).s === 403, "another event cannot settle it");
+await rec(true);
+const kept = (await all("resource_requests")).find((x) => x.id === nco.id);
+check((await call("GET", R("resource_requests", late.j.id), A.t)).s === 404 && /Something for blisters/.test(kept.notes) && /size L/.test(kept.notes) && kept.priority === "Urgent" && kept.acknowledged, "same request: one is left, with what the other knew and the higher priority", kept);
+check((await call("GET", `${R("changes")}?filter=${encodeURIComponent(`record_id="${late.j.id}"`)}`, admin)).j.items.length === 1, "the other one is in the record of changes");
+await rec(false, u.id);
+check((await all("resource_requests")).find((x) => x.id === u.id).duplicate_of === "", "keep both");
+
+console.log("--- acknowledged");
+const n1 = (await call("POST", R("resource_requests"), A.t, { event_id: A.id, ...F, item: "New one", acknowledged: false })).j;
+const n2 = (await call("PATCH", R("resource_requests", n1.id), A.t, { status: "Approved" })).j;
+check(!n1.acknowledged && n2.acknowledged && n2.acknowledged_by === "TEST0", "a new status is an answer too", n2);
+
+console.log("--- log, notes, tasks");
+const m = await entry("log", 33, { type: "communication", from_callsign: "TEST9", to_station: "ALL NET", content: "Fog", priority: "Priority" }, { relayed: ago(20), form: "123" });
+const mr = (await all("event_logs")).find((x) => x.id === m.j.id);
+check(near(mr?.created_date, ago(33)) && mr.received_at && /Also read out over the radio.*form 123/.test(mr.content) && mr.acknowledged === false, "a late message keeps its time", mr);
+const op = (callsign, role) => call("POST", R("operators"), A.t, { event_id: A.id, callsign, full_name: "T", role });
+await op("NCO1", "Net Control Operator"); await op("STN1", "Station Operator"); await op("NCO2", "Net Control Operator");
+await call("POST", R("assignments"), A.t, { event_id: A.id, operator_callsign: "NCO2", station_name: "x", role: "Net Control Operator", start_time: ago(-60), end_time: ago(-120) });
+await call("POST", R("aide_stations"), A.t, { event_id: A.id, name: "Command", type: "Net Control" });
+const from = async (x) => { const r = await entry("log", 0, { type: "communication", content: "hi", ...x }); return (await all("event_logs")).find((y) => y.id === r.j.id).acknowledged; };
+const senders = [{ from_callsign: "nco1" }, { from_callsign: "STN1" }, { from_callsign: "NCO2" }, { from_station: "Command" }, { from_station: "Freeman" }], acks = []; for (const x of senders) acks.push(await from(x));
+check(acks.join() === "true,false,false,true,false", "net control does not acknowledge its own messages; others and those off shift do", acks);
+await call("PATCH", R("events", A.id), admin, { nco_needs_ack: true });
+check((await from(senders[0])) === false, "unless the event is set to");
+const note = await entry("log", 0, { type: "note", content: "Now" });
+check((await all("event_logs")).find((x) => x.id === note.j.id).received_at === "", "one that is on time is not marked");
+const task = (await call("POST", R("nco_tasks"), A.t, { event_id: A.id, label: "Roll call", every_min: 60, since: ago(300) })).j, slot = ago(30);
+const done = () => entry("task", 28, { taskId: task.id, slot, note: "" }, { callsign: "TEST3" }), d1 = await done(), d2 = await done();
+const tk = (await call("GET", R("nco_tasks", task.id), A.t)).j;
+check(d1.j.ok && d2.j.already && d2.j.by === "TEST3" && tk.done_slot === slot && (await all("event_logs", ' && type="task_completion"')).length === 1, "a task that two people did: the second is told", [d1.j, d2.j, tk]);
+await entry("task", 90, { taskId: task.id, slot: ago(95), note: "earlier" });
+check((await call("GET", R("nco_tasks", task.id), A.t)).j.done_slot === slot && (await all("event_logs", ' && type="task_completion"')).length === 2, "an older one is logged and does not open the newer one again");
+const refuse = [["log", 0, { content: " " }], ["nope", 0, { content: "x" }], ["log", -30, { content: "x" }], ["log", 60 * 24 * 20, { content: "x" }], ["task", 0, { taskId: "nope", slot }], ["request", 0, { item: "" }]];
+check((await Promise.all(refuse.map((x) => entry(...x)))).every((x) => x.s === 400) && (await entry("log", 0, { content: "x" }, { clientId: "../x" })).s === 400 && (await entry("log", 0, { content: "x" }, {}, B.t)).s === 403, "refused: empty, unknown, in the future, weeks old, a bad id, another event");
+const held = await entry("request", 45, { via: "phone", type: "Food", item: "Soup", station_name: "Freeman" }, { unconfirmed: true });
+check(/Waited 45 min.*Nobody confirmed/.test((await all("resource_requests")).find((x) => x.id === held.j.id).notes), "a request nobody confirmed says so");
+
+for (const e of [A, B]) await call("DELETE", R("events", e.id), admin);
+console.log(failed ? `${failed} FAILED` : "ALL PASSED");
+process.exit(failed ? 1 : 0);

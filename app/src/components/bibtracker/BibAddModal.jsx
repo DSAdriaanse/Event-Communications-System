@@ -2,15 +2,17 @@ import { useState } from "react";
 import { db } from "@/api/ecs";
 import { X, Save } from "lucide-react";
 
-export default function BibAddModal({ eventId, onClose, onSaved }) {
-  const [form, setForm] = useState({ bib_number: "", runner_name: "", notes: "", status: "Active" });
+export default function BibAddModal({ eventId, races = [], onClose, onSaved }) {
+  const [form, setForm] = useState({ bib_number: "", runner_name: "", notes: "", status: "Active", race_id: races.length === 1 ? races[0].id : "" });
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   const save = async () => {
     if (!form.bib_number.trim() || !form.runner_name.trim()) return;
     setSaving(true);
-    await db.participants.create({ ...form, event_id: eventId });
-    setSaving(false);
+    try { await db.participants.create({ ...form, event_id: eventId }); }
+    catch (e) { setError(e?.response?.message || "Could not save the bib."); return; }
+    finally { setSaving(false); }
     onSaved();
     onClose();
   };
@@ -25,7 +27,7 @@ export default function BibAddModal({ eventId, onClose, onSaved }) {
         <div className="px-6 py-5 space-y-4">
           {[
             { label: "Bib # *", key: "bib_number", placeholder: "e.g. 42" },
-            { label: "Runner Name *", key: "runner_name", placeholder: "Jane Doe" },
+            { label: "Name *", key: "runner_name", placeholder: "Jane Doe" },
           ].map(({ label, key, placeholder }) => (
             <div key={key}>
               <label className="text-xs text-gray-400 mb-1 block">{label}</label>
@@ -33,6 +35,16 @@ export default function BibAddModal({ eventId, onClose, onSaved }) {
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50" />
             </div>
           ))}
+          {races.length > 0 && (
+            <div>
+              <label className="text-xs text-gray-400 mb-1 block">Race</label>
+              <select aria-label="Race" value={form.race_id || ""} onChange={e => setForm(f => ({ ...f, race_id: e.target.value }))}
+                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
+                <option value="">— No race —</option>
+                {races.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+            </div>
+          )}
           <div>
             <label className="text-xs text-gray-400 mb-1 block">Status</label>
             <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
@@ -46,6 +58,7 @@ export default function BibAddModal({ eventId, onClose, onSaved }) {
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none resize-none" />
           </div>
         </div>
+        {error && <p role="alert" className="px-6 pb-4 text-sm text-red-400">{error}</p>}
         <div className="px-6 py-4 border-t border-gray-800 flex justify-end gap-3">
           <button onClick={onClose} className="px-4 py-2 text-sm text-gray-400 hover:text-white">Cancel</button>
           <button onClick={save} disabled={!form.bib_number.trim() || !form.runner_name.trim() || saving}

@@ -1,8 +1,11 @@
+import { suite } from "@/lib/site";
+import { withCopyright } from "@/lib/copyright";
 import { useEffect, useState } from "react";
 import { db, callFunction } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { FileText, Download, Loader2, WifiOff, Send } from "lucide-react";
 import { buildICS201Html, buildICS204Html, buildICS205AHtml } from "@/lib/icsTemplates";
+import { escapeDeep, eventForPrint, openPrint } from "@/lib/safeHtml";
 import { formatEventDateTime, formatEventTime, getTzAbbr } from "@/lib/eventTime";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -15,18 +18,12 @@ function formatFreqStr(val) {
 
 // ── ICS form generators (open print window) ──────────────────────────────────
 
-function openPrint(html) {
-  const win = window.open("", "_blank");
-  win.document.write(html);
-  win.document.close();
-}
-
 function exportICS205A(freqs, operators, event, stations = []) {
-  openPrint(buildICS205AHtml({ event, frequencies: freqs, operators, stations }) + `<script>window.onload=()=>{window.print();}<\/script>`);
+  openPrint(buildICS205AHtml({ event, frequencies: freqs, operators, stations }));
 }
 
 function exportICS204(assignments, operators, stations, event) {
-  openPrint(buildICS204Html({ event, assignments, operators }) + `<script>window.onload=()=>{window.print();}<\/script>`);
+  openPrint(buildICS204Html({ event, assignments, operators }));
 }
 
 function exportICS213(messages, event) {
@@ -65,11 +62,8 @@ ${messages.map(m => `
     <span>${m.acknowledged ? "✓ Acknowledged by: " + (m.acknowledged_by || "—") : "Not acknowledged"}</span>
   </div>
 </div>`).join("")}
-<script>window.onload = () => { window.print(); }<\/script>
 </body></html>`;
-  const win = window.open("", "_blank");
-  win.document.write(html);
-  win.document.close();
+  openPrint(html);
 }
 
 function exportICS309(messages, event) {
@@ -90,7 +84,7 @@ function exportICS309(messages, event) {
   @media print { body { margin: 10mm; } }
 </style></head><body>
 <h2>ICS 309 — Communications Log</h2>
-<div class="subtitle">SWCRS Event Communications Suite</div>
+<div class="subtitle">${suite()}</div>
 <div class="meta">
   <span><strong>Incident Name:</strong> ${incidentName}</span>
   <span><strong>Date:</strong> ${date}</span>
@@ -111,16 +105,13 @@ function exportICS309(messages, event) {
     </tr>`).join("")}
   </tbody>
 </table>
-<div class="footer">Total messages: ${messages.length} · Generated ${new Date().toLocaleString("en-US", { timeZone: event?.timezone || "America/Phoenix" })} ${getTzAbbr(event?.timezone)} · SWCRS Event Comms Suite — ICS 309</div>
-<script>window.onload = () => { window.print(); }<\/script>
+<div class="footer">Total messages: ${messages.length} · Generated ${new Date().toLocaleString("en-US", { timeZone: event?.timezone || "America/Phoenix" })} ${getTzAbbr(event?.timezone)} · ${suite()} — ICS 309</div>
 </body></html>`;
-  const win = window.open("", "_blank");
-  win.document.write(html);
-  win.document.close();
+  openPrint(html);
 }
 
 function exportICS201(event, stations, assignments, operators, frequencies, resourceRequests = [], participants = []) {
-  openPrint(buildICS201Html({ event, stations, assignments, operators, frequencies, resourceRequests, participants }) + `<script>window.onload=()=>{window.print();}<\/script>`);
+  openPrint(buildICS201Html({ event, stations, assignments, operators, frequencies, resourceRequests, participants }));
 }
 
 function downloadOfflineSnapshot(event, data) {
@@ -165,7 +156,7 @@ function downloadOfflineSnapshot(event, data) {
 
 <div class="banner">
   <div>
-    <div class="meta">SWCRS Event Comms System</div>
+    <div class="meta">${suite()}</div>
     <h1>${incidentName}</h1>
     <div class="meta">${event?.name || ""}${event?.start_datetime ? " · " + formatEventDateTime(event.start_datetime, event.timezone) : (event?.date ? " · " + event.date : "")}${event?.location ? " · " + event.location : ""}</div>
     ${event?.net_control_callsign ? `<div class="meta">Net Control: ${event.net_control_callsign}</div>` : ""}
@@ -275,13 +266,13 @@ function downloadOfflineSnapshot(event, data) {
 </div>
 
 <div class="footer">
-  SWCRS Event Comms System — Offline Snapshot<br>
+  ${suite()} — Offline Snapshot<br>
   Captured ${snapshotTime} · This document is a point-in-time snapshot and may not reflect current live data.
 </div>
 </body></html>`;
 
   // Download as HTML file
-  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const blob = new Blob([withCopyright(html)], { type: "text/html;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   const safeName = (event?.name || "event").replace(/[^a-z0-9]/gi, "_").toLowerCase();
@@ -312,7 +303,7 @@ function exportOpenResourceRequests(resourceRequests, event) {
     <div class="card-body">
       <div class="field-row">
         <div class="field"><span class="label">1. Incident Name</span><span class="value">${incidentName}</span></div>
-        <div class="field"><span class="label">2. Date/Time Opened</span><span class="value">${formatEventDateTime(r.created_date, event?.timezone)}</span></div>
+        <div class="field"><span class="label">2. Date/Time Opened</span><span class="value">${formatEventDateTime(r.made_at || r.created_date, event?.timezone)}</span></div>
         <div class="field"><span class="label">3. Requested By</span><span class="value">${r.requested_by || "—"}</span></div>
       </div>
       <div class="field-row">
@@ -368,7 +359,7 @@ function exportOpenResourceRequests(resourceRequests, event) {
   <div>
     <div class="form-id">ICS 213RR</div>
     <div class="form-title">Resource Request</div>
-    <div class="form-subtitle">SWCRS Event Communications Suite</div>
+    <div class="form-subtitle">${suite()}</div>
   </div>
   <div style="text-align:right">
     <div style="font-size:11pt;font-weight:bold;color:#1e293b">${incidentName}</div>
@@ -386,13 +377,10 @@ function exportOpenResourceRequests(resourceRequests, event) {
 
 ${cards}
 
-<div class="footer">ICS 213RR · Resource Request Form · SWCRS Event Comms Suite · ${new Date().toLocaleString("en-US", { timeZone: event?.timezone || "America/Phoenix" })} ${getTzAbbr(event?.timezone)}</div>
-<script>window.onload = () => { window.print(); }<\/script>
+<div class="footer">ICS 213RR · Resource Request Form · ${suite()} · ${new Date().toLocaleString("en-US", { timeZone: event?.timezone || "America/Phoenix" })} ${getTzAbbr(event?.timezone)}</div>
 </body></html>`;
 
-  const win = window.open("", "_blank");
-  win.document.write(html);
-  win.document.close();
+  openPrint(html);
 }
 
 function exportBibReport(participants, bibUpdates, event) {
@@ -422,7 +410,7 @@ function exportBibReport(participants, bibUpdates, event) {
     const updateRows = updates.length
       ? updates.map(u => `<tr>
           <td style="white-space:nowrap">${formatEventDateTime(u.timestamp, event?.timezone)}</td>
-          <td style="font-weight:bold">${u.update_type}</td>
+          <td style="font-weight:bold">${u.check_status ? `Check: ${u.check_status}` : u.update_type}</td>
           <td>${u.aide_station_name || "—"}</td>
           <td>${u.comment || ""}</td>
           <td>${u.recorded_by || ""}</td>
@@ -469,7 +457,7 @@ function exportBibReport(participants, bibUpdates, event) {
   @media print { body { margin: 10mm; } .bib-section { page-break-inside: avoid; } }
 </style></head><body>
 <h2>Bib Tracker Report</h2>
-<div class="subtitle">SWCRS Event Communications Suite</div>
+<div class="subtitle">${suite()}</div>
 <div class="meta">${incidentName} · ${event?.name || ""} · ${date}</div>
 
 <div class="stats">
@@ -489,13 +477,10 @@ function exportBibReport(participants, bibUpdates, event) {
 <div class="section-title">Section 2 — Detailed Activity Log (by bib number)</div>
 ${detailSections || `<p style="color:#aaa;font-style:italic">No participants.</p>`}
 
-<div class="footer">Generated by SWCRS Event Comms Suite · ${new Date().toLocaleString("en-US", { timeZone: event?.timezone || "America/Phoenix" })} ${getTzAbbr(event?.timezone)} · ${bibUpdates.length} total update entries</div>
-<script>window.onload = () => { window.print(); }<\/script>
+<div class="footer">Generated by ${suite()} · ${new Date().toLocaleString("en-US", { timeZone: event?.timezone || "America/Phoenix" })} ${getTzAbbr(event?.timezone)} · ${bibUpdates.length} total update entries</div>
 </body></html>`;
 
-  const win = window.open("", "_blank");
-  win.document.write(html);
-  win.document.close();
+  openPrint(html);
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
@@ -518,7 +503,7 @@ export default function EventReport() {
     if (!activeEventId) return;
     setLoading(true);
     const [eventLogs, stations, assignments, frequencies, operators, participants, bibUpdates, resourceRequests, bulletins] = await Promise.all([
-      db.eventLogs.filter({ event_id: activeEventId }, "-created_date", 500),
+      db.eventLogs.filter({ event_id: activeEventId }, "-created_date"),
       db.aideStations.list(),
       db.assignments.list(),
       db.frequencies.list(),
@@ -552,9 +537,16 @@ export default function EventReport() {
 
   useEffect(() => { loadData(); }, [activeEventId]);
 
+  // what the printable forms get: the same data with all text escaped
+  const safe = () => escapeDeep(data);
+
   const generateReport = () => {
     if (!data || !activeEvent) return;
     setGenerating(true);
+    try { printFullReport(safe(), eventForPrint(activeEvent)); } finally { setGenerating(false); }
+  };
+
+  const printFullReport = (data, activeEvent) => {
     const { messages, allLogs, stations, assignments, frequencies, operators, participants = [], bibUpdates = [] } = data;
     const priorityColors = { Emergency: "#ef4444", Priority: "#f59e0b", Welfare: "#3b82f6", Routine: "#6b7280" };
     const statusColors = { Active: "#22c55e", Standby: "#f59e0b", Closed: "#6b7280", Requested: "#3b82f6" };
@@ -603,14 +595,14 @@ export default function EventReport() {
     const reqPriorityColor = { Emergency: "#ef4444", Urgent: "#f59e0b", Routine: "#6b7280" };
     const reqStatusColor = { Pending: "#f59e0b", Approved: "#3b82f6", "En Route": "#8b5cf6", Fulfilled: "#22c55e", Cancelled: "#6b7280" };
     const resourceRows = resourceRequests.map(r => {
-      const opened = r.created_date ? new Date(r.created_date) : null;
+      const opened = r.created_date ? new Date(r.made_at || r.created_date) : null;
       const closed = r.updated_date && (r.status === "Fulfilled" || r.status === "Cancelled") ? new Date(r.updated_date) : null;
       const durationMs = opened && closed ? closed - opened : null;
       const durationStr = durationMs !== null
         ? (() => { const m = Math.floor(durationMs / 60000); return m < 60 ? `${m}m` : `${Math.floor(m/60)}h ${m%60}m`; })()
         : "—";
       return `<tr>
-        <td style="white-space:nowrap">${formatEventDateTime(r.created_date, activeEvent.timezone)}</td>
+        <td style="white-space:nowrap">${formatEventDateTime(r.made_at || r.created_date, activeEvent.timezone)}</td>
         <td style="white-space:nowrap">${closed ? formatEventDateTime(r.updated_date, activeEvent.timezone) : "—"}</td>
         <td>${durationStr}</td>
         <td>${r.station_name || "—"}</td>
@@ -642,7 +634,7 @@ export default function EventReport() {
       const updateRows = updates.length
         ? updates.map(u => `<tr>
           <td style="white-space:nowrap">${formatEventDateTime(u.timestamp, activeEvent.timezone)}</td>
-            <td style="font-weight:bold">${u.update_type}</td>
+            <td style="font-weight:bold">${u.check_status ? `Check: ${u.check_status}` : u.update_type}</td>
             <td>${u.aide_station_name || "—"}</td>
             <td>${u.comment || ""}</td>
             <td>${u.recorded_by || ""}</td>
@@ -682,7 +674,7 @@ export default function EventReport() {
   @media print { body { padding: 10px; } }
 </style></head><body>
 <div class="cover">
-  <h1>📻 SWCRS ECS EVENT REPORT</h1>
+  <h1>📻 ${suite()} EVENT REPORT</h1>
   <h2>${activeEvent.incident_name || activeEvent.name}</h2>
   <p>${activeEvent.name}${activeEvent.date ? " · " + activeEvent.date : ""}${activeEvent.location ? " · " + activeEvent.location : ""}</p>
   ${activeEvent.net_control_callsign ? `<p>Net Control: ${activeEvent.net_control_callsign}</p>` : ""}
@@ -724,21 +716,10 @@ export default function EventReport() {
 <div class="section"><div class="section-title">🏃 Bib Tracker — Activity Log by Bib Number</div>
   ${bibDetailSections || "<p style='color:#aaa;font-style:italic'>No participants.</p>"}
 </div>
-<div class="footer">SWCRS Event Communications Suite · Generated ${new Date().toLocaleString("en-US", { timeZone: activeEvent.timezone || "America/Phoenix" })} ${getTzAbbr(activeEvent.timezone || "America/Phoenix")} · ${activeEvent.name}</div>
-<script>window.onload = () => { window.print(); }<\/script>
+<div class="footer">${suite()} · Generated ${new Date().toLocaleString("en-US", { timeZone: activeEvent.timezone || "America/Phoenix" })} ${getTzAbbr(activeEvent.timezone || "America/Phoenix")} · ${activeEvent.name}</div>
 </body></html>`;
 
-    try {
-      const win = window.open("", "_blank");
-      if (!win) {
-        alert("Popup blocked! Please allow popups for this site and try again.");
-        return;
-      }
-      win.document.write(html);
-      win.document.close();
-    } finally {
-      setGenerating(false);
-    }
+    openPrint(html);
   };
 
   if (!activeEventId) {
@@ -756,34 +737,34 @@ export default function EventReport() {
     {
       label: "ICS 201 — Operational Briefing",
       desc: "Snapshot of incident info, stations & initial assignments",
-      onClick: () => exportICS201(activeEvent, data.stations, data.assignments, data.operators, data.frequencies, data.resourceRequests, data.participants),
+      onClick: () => exportICS201(eventForPrint(activeEvent), safe().stations, safe().assignments, safe().operators, safe().frequencies, safe().resourceRequests, safe().participants),
       issueKey: "ICS201",
       reportId: 1,
     },
     {
       label: "ICS 204 — Assignment List",
       desc: "Full operator assignments with roles, times & contact info",
-      onClick: () => exportICS204(data.assignments, data.operators, data.stations, activeEvent),
+      onClick: () => exportICS204(safe().assignments, safe().operators, safe().stations, eventForPrint(activeEvent)),
       issueKey: "ICS204",
       reportId: 2,
     },
     {
       label: "ICS 205A — Communications List",
       desc: "Frequency plan with tones, modes & channel assignments + operator roster with contact info",
-      onClick: () => exportICS205A(data.frequencies, data.operators, activeEvent, data.stations),
+      onClick: () => exportICS205A(safe().frequencies, safe().operators, eventForPrint(activeEvent), safe().stations),
       issueKey: "ICS205A",
       reportId: 3,
     },
     {
       label: "ICS 213RR — Open Resource Requests",
       desc: "Open resource requests sorted by aide station",
-      onClick: () => exportOpenResourceRequests(data.resourceRequests, activeEvent),
+      onClick: () => exportOpenResourceRequests(safe().resourceRequests, eventForPrint(activeEvent)),
       reportId: 6,
     },
     {
       label: "ICS 309 — Communications Log",
       desc: "Chronological log of all net traffic",
-      onClick: () => exportICS309(data.messages, activeEvent),
+      onClick: () => exportICS309(safe().messages, eventForPrint(activeEvent)),
       reportId: 5,
     },
   ] : [];
@@ -806,7 +787,7 @@ export default function EventReport() {
             {/* Summary stats */}
             <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-6">
               <h2 className="text-white font-semibold">Report Preview</h2>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-3 gap-2 sm:gap-4">
                 {[
                   { label: "Total Log Entries", value: data.allLogs.length },
                   { label: "Comms", value: data.messages.length },
@@ -815,7 +796,7 @@ export default function EventReport() {
                   { label: "Emergency Msgs", value: data.messages.filter(m => m.priority === "Emergency").length },
                   { label: "ACK'd", value: data.messages.filter(m => m.acknowledged).length },
                 ].map(({ label, value }) => (
-                  <div key={label} className="bg-gray-800 rounded-lg p-3 text-center">
+                  <div key={label} className="bg-gray-800 rounded-lg px-1 py-3 sm:p-3 text-center">
                     <div className="text-2xl font-bold text-cyan-400">{value}</div>
                     <div className="text-xs text-gray-500 mt-1">{label}</div>
                   </div>
@@ -833,7 +814,7 @@ export default function EventReport() {
               <p className="text-xs text-gray-600 text-center">Opens a print dialog — save as PDF from your browser</p>
 
               <div className="border-t border-gray-700 pt-4 space-y-3">
-                <button onClick={() => exportBibReport(data.participants, data.bibUpdates, activeEvent)}
+                <button onClick={() => exportBibReport(safe().participants, safe().bibUpdates, eventForPrint(activeEvent))}
                   className="w-full flex items-center justify-between gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 border border-gray-600 hover:border-cyan-500/50 text-white font-semibold rounded-xl text-sm transition-all">
                   <div className="flex items-center gap-2">
                     <Download className="w-4 h-4 text-cyan-400" />
@@ -842,7 +823,7 @@ export default function EventReport() {
                   <span className="w-5 h-5 rounded bg-gray-600 text-gray-300 text-xs font-bold flex items-center justify-center">7</span>
                 </button>
                 <p className="text-xs text-gray-600 text-center">Participant list + full activity log per bib ({data.participants?.length || 0} bibs, {data.bibUpdates?.length || 0} updates)</p>
-                <button onClick={() => downloadOfflineSnapshot(activeEvent, data)}
+                <button onClick={() => downloadOfflineSnapshot(eventForPrint(activeEvent), safe())}
                   className="w-full flex items-center justify-between gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 border border-gray-600 hover:border-amber-500/50 text-white font-semibold rounded-xl text-sm transition-all group">
                   <div className="flex items-center gap-2">
                     <WifiOff className="w-4 h-4 text-amber-400" />
@@ -925,10 +906,10 @@ export default function EventReport() {
                 {icsButtons.map(({ label, desc, onClick, issueKey, reportId }) => (
                   <div key={label} className="flex items-stretch gap-2">
                     <button onClick={onClick}
-                      className="flex-1 flex items-center justify-between gap-3 px-4 py-3 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-cyan-500/30 rounded-lg text-left transition-all group">
+                      className="flex-1 min-w-0 flex items-center justify-between gap-3 px-3 sm:px-4 py-3 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-cyan-500/30 rounded-lg text-left transition-all group">
                       <div className="flex items-start gap-2.5 min-w-0">
                         <span className="mt-0.5 flex-shrink-0 w-5 h-5 rounded bg-gray-700 group-hover:bg-cyan-500/20 text-gray-400 group-hover:text-cyan-400 text-xs font-bold flex items-center justify-center transition-colors">{reportId}</span>
-                        <div>
+                        <div className="min-w-0 break-words">
                           <div className="text-sm font-medium text-white group-hover:text-cyan-300 transition-colors">{label}</div>
                           <div className="text-xs text-gray-500 mt-0.5">{desc}</div>
                         </div>

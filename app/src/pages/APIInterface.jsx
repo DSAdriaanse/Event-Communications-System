@@ -1,6 +1,6 @@
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useEvent } from "@/components/EventContext";
-import { callFunction } from "@/api/ecs";
+import { callFunction, fetchReportKey } from "@/api/ecs";
 import { Copy, Check, Terminal, BookOpen, ExternalLink, Download, Upload, FileJson, ChevronDown, ChevronRight } from "lucide-react";
 
 const FUNCTION_BASE = `${window.location.origin}/api/functions/generatePrintableReport`;
@@ -75,7 +75,6 @@ const SCHEMA_DOCS = [
       { name: "location", type: "string", desc: "Physical location" },
       { name: "net_control_callsign", type: "string", desc: "NCS callsign" },
       { name: "status", type: "enum", desc: "Planning | Active | Completed | Archived" },
-      { name: "pin", type: "string", desc: "Access PIN (omit to leave unprotected)" },
       { name: "notes", type: "string", desc: "Free-text notes" },
     ],
   },
@@ -87,7 +86,7 @@ const SCHEMA_DOCS = [
       { name: "event_id", type: "string", desc: "Auto-overwritten to target event on import" },
       { name: "name", type: "string *", desc: "Station display name" },
       { name: "station_id", type: "string *", desc: "Short ID e.g. AS-1" },
-      { name: "type", type: "enum", desc: "Aide Station | Net Control | Command Post | Staging | Water Point | Start Line | Finish Line | Other" },
+      { name: "type", type: "enum", desc: "From the list Position types (ECS Configuration)" },
       { name: "status", type: "enum", desc: "Active | Standby | Closed | Requested" },
       { name: "latitude / longitude", type: "number", desc: "GPS coordinates" },
       { name: "address", type: "string", desc: "Street address" },
@@ -106,7 +105,7 @@ const SCHEMA_DOCS = [
       { name: "callsign", type: "string *", desc: "Ham radio callsign" },
       { name: "full_name", type: "string *", desc: "Operator full name" },
       { name: "phone / email", type: "string", desc: "Contact info" },
-      { name: "license_class", type: "enum", desc: "Technician | General | Amateur Extra | GMRS | Other" },
+      { name: "license_class", type: "enum", desc: "From the list License classes (ECS Configuration)" },
       { name: "certifications", type: "string[]", desc: "e.g. ICS-100, ARRL EC-001" },
       { name: "status", type: "enum", desc: "Available | Assigned | En Route | Off Duty | Standby" },
       { name: "last_heard", type: "date-time", desc: "Last contact timestamp" },
@@ -123,7 +122,7 @@ const SCHEMA_DOCS = [
       { name: "station_name", type: "string *", desc: "Name of assigned station" },
       { name: "operator_id", type: "string", desc: "Reference to Operator (loose — may differ after import)" },
       { name: "station_id", type: "string", desc: "Reference to AideStation (loose — may differ after import)" },
-      { name: "role", type: "enum", desc: "Net Control | Station Operator | Liaison | Floater | Backup" },
+      { name: "role", type: "enum", desc: "From the list Roles (ECS Configuration)" },
       { name: "start_time / end_time", type: "date-time", desc: "Assignment window" },
       { name: "status", type: "enum", desc: "Scheduled | Active | Completed | Cancelled" },
       { name: "notes", type: "string", desc: "Free-text notes" },
@@ -187,7 +186,7 @@ const SCHEMA_DOCS = [
     desc: "Participant / bib tracker records.",
     fields: [
       { name: "event_id", type: "string", desc: "Auto-overwritten to target event on import" },
-      { name: "bib_number", type: "string *", desc: "Unique bib number" },
+      { name: "bib_number", type: "string *", desc: "Bib number, once per event" },
       { name: "runner_name", type: "string *", desc: "Full name" },
       { name: "status", type: "enum", desc: "Active | DNS | DNF | Completed | Withdrawn" },
       { name: "current_location_station_id", type: "string", desc: "Last seen station ID (loose ref)" },
@@ -204,7 +203,7 @@ const SCHEMA_DOCS = [
       { name: "event_id", type: "string", desc: "Auto-overwritten to target event on import" },
       { name: "participant_id", type: "string *", desc: "Reference to Participant (loose — may differ after import)" },
       { name: "bib_number", type: "string *", desc: "Bib number at time of update" },
-      { name: "update_type", type: "enum *", desc: "Seen | DNS | DNF | Completed | Comment | Withdrawn" },
+      { name: "update_type", type: "enum *", desc: "Seen | In | Out | DNS | DNF | Completed | Comment | Withdrawn" },
       { name: "timestamp", type: "date-time *", desc: "When the update occurred" },
       { name: "aide_station_id", type: "string", desc: "Station ID (loose ref)" },
       { name: "aide_station_name", type: "string", desc: "Station name" },
@@ -235,7 +234,7 @@ function SchemaSection({ doc }) {
         onClick={() => setOpen(o => !o)}
         className="w-full flex items-center justify-between px-4 py-3 bg-gray-900 hover:bg-gray-800 transition-all text-left"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
           <FileJson className="w-4 h-4 text-cyan-400 flex-shrink-0" />
           <span className="text-sm font-mono font-semibold text-white">{doc.label}</span>
           <span className="text-xs text-gray-500">{doc.desc}</span>
@@ -244,7 +243,7 @@ function SchemaSection({ doc }) {
       </button>
       {open && (
         <div className="bg-gray-950 border-t border-gray-800">
-          <table className="w-full text-xs">
+          <div className="overflow-x-auto"><table className="w-full text-xs">
             <thead>
               <tr className="border-b border-gray-800">
                 <th className="text-left px-4 py-2 text-gray-600 font-semibold w-48">Field</th>
@@ -261,7 +260,7 @@ function SchemaSection({ doc }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
     </div>
@@ -277,8 +276,17 @@ export default function APIInterface() {
 
   const eventId = activeEvent?.id || "<EVENT_ID>";
 
+  const [reportKey, setReportKey] = useState("");
+  useEffect(() => {
+    setReportKey("");
+    if (!activeEvent?.id) return;
+    let gone = false;
+    fetchReportKey(activeEvent.id).then(k => { if (!gone) setReportKey(k); }).catch(() => {});
+    return () => { gone = true; };
+  }, [activeEvent?.id]);
+
   const buildUrl = (reportId) =>
-    `${FUNCTION_BASE}?eventId=${eventId}&reportType=${reportId}`;
+    `${FUNCTION_BASE}?eventId=${eventId}&reportType=${reportId}&key=${reportKey || "<KEY>"}`;
 
   const handleExport = async () => {
     if (!activeEvent) return;
@@ -320,16 +328,16 @@ export default function APIInterface() {
           <div>
             <h1 className="text-2xl font-bold text-white">API Interface</h1>
             <p className="text-gray-500 text-sm mt-1">
-              Use these pre-formatted URLs to pull live HTML reports directly from the ECS backend — no authentication required.
+              Use these pre-formatted URLs to pull live HTML reports directly from the ECS backend. The key in each link opens it without a login, so only share links with people who may see the event's contact details and log. Changing the event PIN makes old links stop working.
             </p>
           </div>
         </div>
 
         {/* Active event info */}
         {activeEvent && (
-          <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 flex items-center gap-3">
+          <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 flex flex-wrap items-center gap-3">
             <BookOpen className="w-4 h-4 text-cyan-400 flex-shrink-0" />
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-[10rem]">
               <p className="text-xs text-gray-500">Active Event</p>
               <p className="text-sm font-semibold text-white truncate">{activeEvent.name}</p>
             </div>
@@ -348,14 +356,15 @@ export default function APIInterface() {
             The function returns a fully rendered <span className="text-cyan-400 font-mono">text/html</span> document you can open directly in a browser, embed in an iframe, or print.
           </p>
           <div className="bg-gray-950 border border-gray-700 rounded-lg p-3">
-            <code className="text-xs text-gray-300 font-mono block">
+            <code className="text-xs text-gray-300 font-mono block break-all">
               GET {FUNCTION_BASE}<br />
               &nbsp;&nbsp;?eventId=<span className="text-amber-300">{"<EVENT_ID>"}</span><br />
-              &nbsp;&nbsp;&amp;reportType=<span className="text-green-400">{"<REPORT_ID>"}</span>
+              &nbsp;&nbsp;&amp;reportType=<span className="text-green-400">{"<REPORT_ID>"}</span><br />
+              &nbsp;&nbsp;&amp;key=<span className="text-violet-300">{"<KEY>"}</span>
             </code>
           </div>
           <p className="text-xs text-gray-500">
-            Both parameters are required. The response is an HTML document — open it directly in a browser tab or use it in automation pipelines.
+            All three parameters are required. The response is an HTML document — open it directly in a browser tab or use it in automation pipelines.
           </p>
         </div>
 

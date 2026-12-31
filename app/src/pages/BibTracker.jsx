@@ -1,5 +1,7 @@
+import { steady } from "@/lib/steady";
 import { useEffect, useState, useRef } from "react";
-import { db } from "@/api/ecs";
+import { db, mergeBib } from "@/api/ecs";
+import { tracksInOut } from "@/lib/sightings";
 import { useEvent } from "@/components/EventContext";
 import { Users, Upload, Plus, Search } from "lucide-react";
 import BibQuickEntry from "@/components/bibtracker/BibQuickEntry";
@@ -9,25 +11,27 @@ import BibImportModal from "@/components/bibtracker/BibImportModal";
 import BibAddModal from "@/components/bibtracker/BibAddModal";
 
 export default function BibTracker() {
-  const { activeEventId, activeEvent } = useEvent();
+  const { activeEventId, activeEvent, races } = useEvent();
   const tz = activeEvent?.timezone || "America/Phoenix";
   const [participants, setParticipants] = useState([]);
   const [stations, setStations] = useState([]);
   const [updates, setUpdates] = useState([]);
+  const [stops, setStops] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedParticipant, setSelectedParticipant] = useState(null);
   const [showImport, setShowImport] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [raceFilter, setRaceFilter] = useState("");
 
   const load = async (silent = false) => {
     if (!activeEventId) { setLoading(false); return; }
     if (!silent) setLoading(true);
-    const [ps, sts, upds] = await Promise.all([
+    const [ps, sts, sps] = await Promise.all([
       db.participants.filter({ event_id: activeEventId }),
       db.aideStations.filter({ event_id: activeEventId }),
-      db.participantStatusUpdates.filter({ event_id: activeEventId }),
+      db.raceStops.filter({ event_id: activeEventId }, "position"),
     ]);
     setParticipants(ps.sort((a, b) => {
       const an = parseInt(a.bib_number) || 0;
@@ -35,7 +39,7 @@ export default function BibTracker() {
       return an !== bn ? an - bn : a.bib_number.localeCompare(b.bib_number);
     }));
     setStations(sts);
-    setUpdates(upds);
+    setStops(sps);
     setLoading(false);
   };
 
@@ -44,52 +48,34 @@ export default function BibTracker() {
   // Live updates: refetch quietly (no spinner) when records change, e.g. from the mobile app.
   useEffect(() => {
     if (!activeEventId) return;
-    let timer = null;
-    const refresh = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => load(true), 300);
-    };
+    const refresh = steady(() => load(true));
     const unsubs = [
       db.participants.subscribe(refresh),
-      db.participantStatusUpdates.subscribe(refresh),
       db.aideStations.subscribe(refresh),
+      db.raceStops.subscribe(refresh),
     ];
-    return () => { clearTimeout(timer); unsubs.forEach((u) => u()); };
+    return () => { refresh.stop(); unsubs.forEach((u) => u()); };
   }, [activeEventId]);
 
-  const handleQuickUpdate = async ({ bibNumber, updateType, stationId, stationName, comment }) => {
-    let participant = participants.find(p => p.bib_number === bibNumber);
-    if (!participant) {
-      // Auto-create unknown bib
-      participant = await db.participants.create({
-        event_id: activeEventId,
-        bib_number: bibNumber,
-        runner_name: "Unknown",
-        status: updateType === "Seen" ? "Active" : updateType,
-        current_location_name: stationName || null,
-        current_location_station_id: stationId || null,
-        last_update_date: new Date().toISOString(),
-      });
-    } else {
-      const newStatus = updateType === "Seen" ? (participant.status === "Active" || !participant.status ? "Active" : participant.status) : updateType;
-      await db.participants.update(participant.id, {
-        status: newStatus,
-        current_location_name: updateType === "Seen" ? stationName : participant.current_location_name,
-        current_location_station_id: updateType === "Seen" ? stationId : participant.current_location_station_id,
-        last_update_date: new Date().toISOString(),
-      });
-    }
-    await db.participantStatusUpdates.create({
-      event_id: activeEventId,
-      participant_id: participant.id,
-      bib_number: bibNumber,
-      update_type: updateType,
-      aide_station_id: stationId || null,
-      aide_station_name: stationName || null,
-      timestamp: new Date().toISOString(),
-      comment: comment || null,
-    });
-    await load();
+  // Entries of the bib that is open only: late in a long race there are thousands.
+  const openId = selectedParticipant?.id;
+  useEffect(() => {
+    setUpdates([]);
+    if (!openId) return;
+    let gone = false;
+    const get = () => db.participantStatusUpdates.filter({ participant_id: openId }).then(x => { if (!gone) setUpdates(x); }).catch(() => {});
+    get();
+    const refresh = steady(get), off = db.participantStatusUpdates.subscribe(e => { if (!e.data || e.data.participant_id === openId) refresh(); });
+    return () => { gone = true; refresh.stop(); off(); };
+  }, [openId]);
+
+  // Bibs that were added twice before the server refused that
+  const doubles = participants.map(p => p.bib_number).filter((b, i, all) => all.indexOf(b) !== i).filter((b, i, all) => all.indexOf(b) === i);
+  const merge = async (bib) => {
+    const names = participants.filter(p => p.bib_number === bib).map(p => p.runner_name).join(" and ");
+    if (!confirm(`Merge the records for bib ${bib} (${names}) into one? All their sightings are kept.`)) return;
+    try { await mergeBib(activeEventId, bib); } catch (e) { alert(e.message); }
+    load(true);
   };
 
   const handleSelectParticipant = (p) => setSelectedParticipant(p);
@@ -102,14 +88,18 @@ export default function BibTracker() {
     await load();
   };
 
+  const inOut = tracksInOut(activeEvent);
+  const inStation = (p) => p.status === "Active" && p.last_sighting_type === "In";
   const filtered = participants.filter(p => {
     const matchesSearch = p.bib_number?.toLowerCase().includes(search.toLowerCase()) ||
       p.runner_name?.toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = statusFilter === "All" || p.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    const matchesStatus = statusFilter === "All" || (statusFilter === "In station" ? inStation(p) : p.status === statusFilter);
+    const matchesRace = !raceFilter || (raceFilter === "none" ? !p.race_id : p.race_id === raceFilter);
+    return matchesSearch && matchesStatus && matchesRace;
   });
 
   const stats = {
+    inStation: participants.filter(inStation).length,
     total: participants.length,
     active: participants.filter(p => p.status === "Active").length,
     dns: participants.filter(p => p.status === "DNS").length,
@@ -132,25 +122,25 @@ export default function BibTracker() {
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-6xl mx-auto space-y-5">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex-1 min-w-[11rem]">
             <h1 className="text-2xl font-bold text-white">Bib Tracker</h1>
             <p className="text-gray-500 text-sm mt-1">{activeEvent?.name}</p>
           </div>
           <div className="flex gap-2">
             <button onClick={() => setShowImport(true)}
-              className="flex items-center gap-2 px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-300 transition-all">
+              className="flex items-center gap-2 whitespace-nowrap px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-300 transition-all">
               <Upload className="w-3.5 h-3.5" /> Import CSV
             </button>
             <button onClick={() => setShowAdd(true)}
-              className="flex items-center gap-2 px-3 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-xs transition-all">
+              className="flex items-center gap-2 whitespace-nowrap px-3 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-xs transition-all">
               <Plus className="w-3.5 h-3.5" /> Add Participant
             </button>
           </div>
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-5 gap-3">
+        <div className="grid grid-cols-5 gap-2 sm:gap-3">
           {[
             { label: "Total", value: stats.total, color: "text-white" },
             { label: "Active", value: stats.active, color: "text-emerald-400" },
@@ -158,15 +148,22 @@ export default function BibTracker() {
             { label: "DNF", value: stats.dnf, color: "text-red-400" },
             { label: "Finished", value: stats.completed, color: "text-cyan-400" },
           ].map(({ label, value, color }) => (
-            <div key={label} className="bg-gray-900 border border-gray-800 rounded-xl p-3 text-center">
+            <div key={label} className="bg-gray-900 border border-gray-800 rounded-xl px-0.5 py-3 sm:p-3 text-center">
               <div className={`text-2xl font-bold ${color}`}>{value}</div>
-              <div className="text-xs text-gray-500 mt-0.5">{label}</div>
+              <div className="text-[11px] sm:text-xs text-gray-500 mt-0.5">{label}</div>
             </div>
           ))}
         </div>
 
         {/* Quick Entry */}
-        <BibQuickEntry stations={stations} onSubmit={handleQuickUpdate} participants={participants} />
+        <BibQuickEntry key={activeEventId} event={activeEvent || { id: activeEventId }} stations={stations} participants={participants} onSaved={() => load(true)} />
+
+        {doubles.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3 text-sm text-amber-400">
+            <span>Listed more than once:</span>
+            {doubles.map(b => <button key={b} onClick={() => merge(b)} className="px-2 py-1 rounded-lg border border-amber-500/40 text-xs font-semibold hover:bg-amber-500/20">Merge bib {b}</button>)}
+          </div>
+        )}
 
         {/* Main content: list */}
         <div className="space-y-3">
@@ -174,7 +171,7 @@ export default function BibTracker() {
             {[
               { label: "All", color: "text-white border-gray-600" },
               { label: "Active", color: "text-emerald-400 border-emerald-700" },
-              { label: "Seen", color: "text-cyan-400 border-cyan-700" },
+              ...(inOut ? [{ label: "In station", color: "text-emerald-300 border-emerald-700" }] : []),
               { label: "DNS", color: "text-amber-400 border-amber-700" },
               { label: "DNF", color: "text-red-400 border-red-700" },
               { label: "Completed", color: "text-cyan-300 border-cyan-600" },
@@ -188,11 +185,19 @@ export default function BibTracker() {
                 {label}
                 {label !== "All" && (
                   <span className="ml-1.5 text-gray-600 font-normal">
-                    {label === "Active" ? stats.active : label === "DNS" ? stats.dns : label === "DNF" ? stats.dnf : label === "Completed" ? stats.completed : participants.filter(p => p.status === label).length}
+                    {label === "In station" ? stats.inStation : label === "Active" ? stats.active : label === "DNS" ? stats.dns : label === "DNF" ? stats.dnf : label === "Completed" ? stats.completed : 0}
                   </span>
                 )}
               </button>
             ))}
+            {races.length > 1 && (
+              <select aria-label="Filter by race" value={raceFilter} onChange={e => setRaceFilter(e.target.value)}
+                className="ml-auto bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-gray-200 focus:outline-none">
+                <option value="">All races</option>
+                {races.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+                <option value="none">No race</option>
+              </select>
+            )}
           </div>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
@@ -202,7 +207,8 @@ export default function BibTracker() {
           </div>
           <BibList
             participants={filtered}
-            updates={updates}
+            stops={stops}
+            races={races}
             loading={loading}
             onSelect={handleSelectParticipant}
             selectedId={selectedParticipant?.id}
@@ -212,11 +218,14 @@ export default function BibTracker() {
 
         {selectedParticipant && (
           <BibParticipantDetail
-            participant={selectedParticipant}
-            updates={updates.filter(u => u.participant_id === selectedParticipant.id)}
+            participant={participants.find(p => p.id === selectedParticipant.id) || selectedParticipant}
+            event={activeEvent}
+            stops={stops}
+            updates={updates}
             stations={stations}
+            races={races}
             onClose={() => setSelectedParticipant(null)}
-            onRefresh={load}
+            onRefresh={() => load(true)}
             onDelete={handleDeleteParticipant}
             tz={tz}
           />
@@ -226,6 +235,7 @@ export default function BibTracker() {
       {showImport && (
         <BibImportModal
           eventId={activeEventId}
+          races={races}
           onClose={() => setShowImport(false)}
           onImported={load}
         />
@@ -233,6 +243,7 @@ export default function BibTracker() {
       {showAdd && (
         <BibAddModal
           eventId={activeEventId}
+          races={races}
           onClose={() => setShowAdd(false)}
           onSaved={load}
         />

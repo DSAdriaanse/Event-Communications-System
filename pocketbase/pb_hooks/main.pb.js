@@ -24,7 +24,25 @@ routerAdd("GET", "/api/ecs/public-events", (e) => {
   })));
 });
 
+// names, logo and sidebar sections, needed before anybody signed in
+routerAdd("GET", "/api/ecs/site", (e) => e.json(200, require(`${__hooks}/lib/branding.js`).site()));
+
+routerAdd("POST", "/api/ecs/lists", (e) => {
+  if (!e.auth || e.auth.getString("role") !== "admin") throw new ForbiddenError("Admins only.");
+  return require(`${__hooks}/lib/lists.js`).save(e);
+});
+
 routerAdd("POST", "/api/ecs/login", (e) => require(`${__hooks}/lib/auth.js`).login(e));
+
+// The app itself runs only its own script files. Reports and PocketBase's admin UI (/_/) are left alone.
+routerUse((e) => {
+  const p = e.request.url.path;
+  if (p.indexOf("/api/") !== 0 && p.indexOf("/_") !== 0) {
+    e.response.header().set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'");
+    e.response.header().set("X-Content-Type-Options", "nosniff");
+  }
+  return e.next();
+});
 
 // ------------------------------------------------------------- server functions API
 // /api/functions/<name>. The report URL shape is stable: printed/emailed report links rely on it.
@@ -38,8 +56,9 @@ routerAdd("POST", "/api/functions/aprsFiTracker", (e) => {
   return e.json(r.status, r.body);
 }, REQUIRE_AUTH);
 
-// Printable reports: HTTP GET, no auth
-// ("All report URLs are simple HTTP GET requests"). The 24-char event id is the capability.
+// Printable reports: plain GET links, so they open in a browser or a script without a login. The link carries
+// the event's report key (?key=...), which signed-in users get from the route below. A session works too.
+routerAdd("GET", "/api/ecs/report-key", (e) => require(`${__hooks}/lib/functions.js`).reportKey(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/functions/generatePrintableReport", (e) => require(`${__hooks}/lib/functions.js`).generatePrintableReport(e));
 routerAdd("POST", "/api/functions/generatePrintableReport", (e) => require(`${__hooks}/lib/functions.js`).generatePrintableReport(e));
 
@@ -86,7 +105,7 @@ cronAdd("ecs_orphan_cleanup", "30 3 * * *", () => {
 const ECS_COLLECTIONS = [
   "events", "aide_stations", "frequencies", "operators", "assignments", "event_logs",
   "resource_requests", "participants", "participant_status_updates", "event_documents",
-  "bulletins", "app_config",
+  "bulletins", "app_config", "event_overlays", "races", "race_stops", "nco_tasks",
 ];
 
 // Browser requests can never forge audit fields.
@@ -112,19 +131,19 @@ onRecordUpdateRequest((e) => {
 onRecordCreate((e) => {
   const D = {
     events: { status: "Planning", timezone: "America/Phoenix" },
-    aide_stations: { type: "Aide Station", status: "Standby", sort_order: 0, position_source: "None" },
-    frequencies: { mode: "FM", use: "Primary Net", sort_order: 0 },
-    operators: { status: "Available", position_source: "None" },
-    assignments: { role: "Station Operator", status: "Scheduled" },
+    aide_stations: { type: "=station_type", status: "=station_status", sort_order: 0, position_source: "None" },
+    frequencies: { mode: "=frequency_mode", use: "=frequency_use", sort_order: 0 },
+    operators: { status: "=operator_status", position_source: "None" },
+    assignments: { role: "=role", status: "Scheduled" },
     event_logs: { type: "communication", priority: "Routine", message_type: "General" },
-    resource_requests: { type: "SAG", status: "Pending", priority: "Routine" },
+    resource_requests: { type: "=request_type", status: "Pending", priority: "Routine" },
     participants: { status: "Active" },
     participant_status_updates: { update_type: "Seen" },
     bulletins: { priority: "Routine" },
   }[e.record.collection().name] || {};
   Object.keys(D).forEach((k) => {
     const v = e.record.get(k);
-    if (v === "" || v === null || v === undefined) e.record.set(k, D[k]);
+    if (v === "" || v === null || v === undefined) e.record.set(k, String(D[k])[0] === "=" ? require(`${__hooks}/lib/lists.js`).first(D[k].slice(1)) : D[k]);      // "=": first of that list
   });
   const now = new Date().toISOString();
   if (!e.record.getString("created_date")) e.record.set("created_date", now);
@@ -138,6 +157,83 @@ onRecordUpdate((e) => {
   e.next();
 }, ...ECS_COLLECTIONS);
 
+// Map overlays (GPX/KML converted to GeoJSON by the browser): refuse anything the map could not draw.
+onRecordCreateRequest((e) => { require(`${__hooks}/lib/overlays_check.js`).check(e.record); e.next(); }, "event_overlays");
+onRecordUpdateRequest((e) => { require(`${__hooks}/lib/overlays_check.js`).check(e.record); e.next(); }, "event_overlays");
+
+// ------------------------------------------------------------- races and courses
+routerAdd("POST", "/api/ecs/course", (e) => require(`${__hooks}/lib/races.js`).saveCourse(e), REQUIRE_AUTH);
+onRecordCreateRequest((e) => { require(`${__hooks}/lib/races.js`).checkParticipant(e.record); e.next(); }, "participants");
+onRecordUpdateRequest((e) => { require(`${__hooks}/lib/races.js`).checkParticipant(e.record); e.next(); }, "participants");
+
+// ------------------------------------------------------------- runner tracking (lib/tracking.js)
+// People enter sightings; the server works out visit, location and status from them.
+routerAdd("POST", "/api/ecs/sighting", (e) => require(`${__hooks}/lib/tracking.js`).sighting(e), REQUIRE_AUTH);
+// what may have waited on a device that was offline (lib/entries.js)
+routerAdd("POST", "/api/ecs/entry", (e) => require(`${__hooks}/lib/entries.js`).entry(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/reconcile", (e) => require(`${__hooks}/lib/entries.js`).reconcile(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/relay-form", (e) => require(`${__hooks}/lib/entries.js`).relayForm(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/relay-prefix", (e) => require(`${__hooks}/lib/entries.js`).relayPrefix(e), REQUIRE_AUTH);
+routerAdd("GET", "/api/ecs/station-reports", (e) => require(`${__hooks}/lib/entries.js`).stationReports(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/check", (e) => require(`${__hooks}/lib/tracking.js`).check(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/accept-sighting", (e) => require(`${__hooks}/lib/tracking.js`).acceptSighting(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/merge-bib", (e) => require(`${__hooks}/lib/tracking.js`).mergeBib(e), REQUIRE_AUTH);
+onRecordCreate((e) => { require(`${__hooks}/lib/tracking.js`).checkBib(e.app, e.record); e.next(); }, "participants");
+onRecordUpdate((e) => { require(`${__hooks}/lib/tracking.js`).checkBib(e.app, e.record); e.next(); }, "participants");
+onRecordUpdateExecute((e) => {
+  const moved = e.record.original().getString("race_id") !== e.record.getString("race_id");
+  e.next();
+  if (moved) require(`${__hooks}/lib/tracking.js`).recompute(e.app, e.record.id);
+}, "participants");
+onRecordCreateExecute((e) => { e.next(); require(`${__hooks}/lib/tracking.js`).sightingSaved(e.app, e.record, null); }, "participant_status_updates");
+onRecordUpdateExecute((e) => {
+  const before = e.record.original();
+  e.next();
+  require(`${__hooks}/lib/tracking.js`).sightingSaved(e.app, e.record, before);
+}, "participant_status_updates");
+onRecordDeleteExecute((e) => {
+  const who = e.record.getString("participant_id"), type = e.record.getString("update_type");
+  e.next();
+  require(`${__hooks}/lib/tracking.js`).recompute(e.app, who, type);
+}, "participant_status_updates");
+onRecordUpdateExecute((e) => {
+  const b = e.record.original(), changed = ["start_time", "baseline_mph", "fast_mph"].some((f) => b.getString(f) !== e.record.getString(f));
+  e.next();
+  if (changed) require(`${__hooks}/lib/tracking.js`).recomputeRace(e.app, e.record.id);
+}, "races");
+
+onRecordUpdateExecute((e) => {
+  const before = e.record.original().getString("tracking") === "InOut";
+  e.next();
+  if (before !== (e.record.getString("tracking") === "InOut")) require(`${__hooks}/lib/tracking.js`).recomputeEvent(e.app, e.record.id);
+}, "events");
+
+// ------------------------------------------------------------- what was changed afterwards (lib/changes.js)
+const KEPT = ["event_logs", "participant_status_updates", "resource_requests"];
+onRecordUpdateRequest((e) => { require(`${__hooks}/lib/changes.js`).seen(e); e.next(); }, "resource_requests");
+onRecordUpdateRequest((e) => require(`${__hooks}/lib/changes.js`).keep(e, "update"), ...KEPT);
+onRecordDeleteRequest((e) => require(`${__hooks}/lib/changes.js`).keep(e, "delete"), ...KEPT);
+onRecordCreateRequest((e) => require(`${__hooks}/lib/changes.js`).logRequest(e), "resource_requests");
+onRecordUpdateRequest((e) => require(`${__hooks}/lib/changes.js`).checkText(e), "events");
+
+// ------------------------------------------------------------- integration settings (app_config)
+// aprs_api_key and map_tiles are written by admins from the app. Check what they send.
+onRecordCreateRequest((e) => { require(`${__hooks}/lib/settings.js`).check(e.record); e.next(); }, "app_config");
+onRecordUpdateRequest((e) => { require(`${__hooks}/lib/settings.js`).check(e.record); e.next(); }, "app_config");
+
+// The aprs.fi key is write-only from the browser: responses carry only a hint (its last 4 characters).
+// Superuser requests (/_/ admin UI) see the real value.
+onRecordEnrich((e) => {
+  if (e.requestInfo && e.requestInfo.hasSuperuserAuth()) return e.next();
+  if (e.record.getString("key") === "aprs_api_key") {
+    const v = e.record.getString("value");
+    e.record.withCustomData(true);
+    e.record.set("value_hint", v ? v.slice(-4) : "");
+    e.record.set("value", "");
+  }
+  e.next();
+}, "app_config");
+
 // ----------------------------------------------------------------------- secrets hygiene
 // Event PINs and other events' briefing text are only visible to admins / their own event.
 onRecordEnrich((e) => {
@@ -147,10 +243,26 @@ onRecordEnrich((e) => {
   e.record.set("has_pin", !!e.record.getString("pin").trim());
   if (isSuper) return e.next();
   const isAdmin = auth && auth.collection().name === "ecs_users" && auth.getString("role") === "admin";
-  if (isAdmin) return e.next();
+  if (isAdmin) { e.record.unhide("pin"); return e.next(); }
   e.record.hide("pin");
   const own = auth && auth.getString("event_id") === e.record.id;
   if (!own) e.record.hide("discussion", "conops_comms", "notes", "documents_url");
+  e.next();
+}, "events");
+
+// App admins set the PIN with `new_pin` (see takePin).
+onRecordCreateRequest((e) => { require(`${__hooks}/lib/auth.js`).takePin(e); e.next(); }, "events");
+onRecordUpdateRequest((e) => { require(`${__hooks}/lib/auth.js`).takePin(e); e.next(); }, "events");
+
+// Every event has a report key. A changed PIN also replaces the key, so old report links stop working.
+onRecordCreate((e) => {
+  if (!e.record.getString("report_key")) e.record.set("report_key", $security.randomString(32));
+  e.next();
+}, "events");
+onRecordUpdate((e) => {
+  if (!e.record.getString("report_key") || e.record.original().getString("pin") !== e.record.getString("pin")) {
+    e.record.set("report_key", $security.randomString(32));
+  }
   e.next();
 }, "events");
 

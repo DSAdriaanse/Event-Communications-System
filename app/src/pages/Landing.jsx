@@ -1,3 +1,4 @@
+import { useSite } from "@/lib/site";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect } from "react";
 import { createPageUrl } from "@/utils";
@@ -13,6 +14,7 @@ const features = [
 ];
 
 export default function Landing() {
+  const brand = useSite().branding;
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -36,8 +38,8 @@ export default function Landing() {
         <div className="relative mb-8">
           <div className="absolute inset-0 bg-cyan-400/20 rounded-full blur-2xl scale-150" />
           <img
-            src="/logo.svg"
-            alt="SWCRS Logo"
+            src={brand.logo || "/logo.svg"}
+            alt="Logo"
             className="relative w-36 h-36 object-contain drop-shadow-2xl"
           />
         </div>
@@ -46,17 +48,17 @@ export default function Landing() {
         <div className="relative space-y-3 mb-4">
           <div className="flex items-center justify-center gap-2 mb-2">
             <span className="w-8 h-px bg-cyan-500/40" />
-            <span className="text-xs text-cyan-500 font-medium tracking-[0.2em] uppercase">Southwest Community Radio System</span>
+            <span className="text-xs text-cyan-500 font-medium tracking-[0.2em] uppercase">{brand.org}</span>
             <span className="w-8 h-px bg-cyan-500/40" />
           </div>
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white tracking-tight leading-tight">
-            ECS<br />
+            {brand.app_short}<br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-400">
-              Event Communications System
+              {brand.app}
             </span>
           </h1>
           <p className="text-gray-400 text-lg max-w-xl mx-auto mt-4">
-            Integrated communications management tool for events — operators, stations, frequencies, and real-time traffic.
+            {brand.tagline}
           </p>
         </div>
 
@@ -94,13 +96,13 @@ export default function Landing() {
               <Link
                 key={page}
                 to={createPageUrl(page)}
-                className="group bg-gray-800/50 hover:bg-gray-800 border border-gray-700/50 hover:border-cyan-500/30 rounded-xl p-5 transition-all"
+                className="group bg-gray-800/50 hover:bg-gray-800 border border-gray-700/50 hover:border-cyan-500/30 rounded-xl p-4 sm:p-5 min-w-0 transition-all"
               >
                 <div className="w-9 h-9 rounded-lg bg-cyan-500/10 flex items-center justify-center mb-3 group-hover:bg-cyan-500/20 transition-colors">
                   <Icon className="w-4 h-4 text-cyan-400" />
                 </div>
                 <div className="text-sm font-semibold text-white mb-1">{label}</div>
-                <div className="text-xs text-gray-500">{desc}</div>
+                <div className="text-xs text-gray-500 break-words">{desc}</div>
               </Link>
             ))}
           </div>
@@ -109,7 +111,7 @@ export default function Landing() {
 
       {/* Footer */}
       <div className="border-t border-gray-800 py-6 text-center">
-        <p className="text-xs text-gray-600">SWCRS Event Communications System · Southwest Community Radio System · AZ / NM</p>
+        <p className="text-xs text-gray-600">{[`${brand.short} ${brand.app}`.trim(), brand.org, brand.area].filter(Boolean).join(" · ")}</p>
       </div>
     </div>
   );

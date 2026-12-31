@@ -1,3 +1,6 @@
+import Logo from "@/components/Logo";
+import { useSite } from "@/lib/site";
+import Copyright from "@/components/Copyright";
 import { useState, useEffect, createContext, useContext } from "react";
 import { db } from "@/api/ecs";
 import { pb, ecsLogin, fetchPublicEvents } from "@/api/pb";
@@ -46,7 +49,9 @@ function saveUnlocked(ids) {
 }
 
 // ─── LOGIN SCREEN ─────────────────────────────────────────────────────────────
-function LoginScreen({ events, onAuth }) {
+export const SIGNED_OUT = "You were signed out because the PIN changed or the session expired. Please sign in again.";
+
+function LoginScreen({ events, onAuth, notice }) {
   const [mode, setMode] = useState("event");
   const [selectedEventId, setSelectedEventId] = useState(() => {
     const active = events.find(e => e.status === "Active") || events[0];
@@ -110,7 +115,7 @@ function LoginScreen({ events, onAuth }) {
       const st = stations.find(s => s.id === stationId);
       if (st) localStorage.setItem("ecs_station_name", st.name);
     }
-    if (callsign) localStorage.setItem("ecs_callsign", callsign);
+    if (callsign) { localStorage.setItem("ecs_callsign", callsign); localStorage.setItem("ecs_nco_callsign", callsign); }
     onAuth({ role: "user", eventId: selectedEventId }, selectedEventId, stationId, callsign);
   };
 
@@ -123,20 +128,21 @@ function LoginScreen({ events, onAuth }) {
     return `/VolunteerMobile?${params.toString()}`;
   };
 
+  const brand = useSite().branding;
   const selectedEvent = events.find(e => e.id === selectedEventId);
 
   return (
-    <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4">
+    <div className="relative min-h-screen bg-gray-950 flex items-center justify-center p-4 pb-10">
+      <Copyright className="absolute bottom-0 inset-x-0" />
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <div className="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center mx-auto mb-4">
-            <Radio className="w-7 h-7 text-cyan-400" />
-          </div>
-          <h1 className="text-xl font-bold text-white">ECS</h1>
-          <p className="text-gray-500 text-sm mt-1">Event Communications System</p>
+          <Logo box="w-16 h-16 rounded-2xl" icon="w-7 h-7" className="mx-auto mb-4" />
+          <h1 className="text-xl font-bold text-white">{brand.app_short || brand.app}</h1>
+          {brand.app_short && <p className="text-gray-500 text-sm mt-1">{brand.app}</p>}
         </div>
 
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 space-y-4">
+          {notice && <p data-signed-out className="text-amber-300 text-xs bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">{notice}</p>}
           {/* Mode tabs */}
           <div className="flex rounded-lg bg-gray-800 p-1 gap-1">
             <button onClick={() => { setMode("event"); setError(""); setPin(""); setPinValidated(false); }}
@@ -246,7 +252,7 @@ function LoginScreen({ events, onAuth }) {
         </div>
 
         <p className="text-center text-xs text-gray-700 mt-4">
-          SWCRS · Southwest Community Radio System
+          {[brand.short, brand.org].filter(Boolean).join(" · ")}
         </p>
       </div>
     </div>
@@ -274,19 +280,21 @@ export function PinGateProvider({ children }) {
   }, [auth]);
 
   // Token expired / revoked (e.g. the PIN was changed) -> back to the login screen.
+  const [notice, setNotice] = useState("");
   useEffect(() => pb.authStore.onChange((token) => {
-    if (!token) { clearSession(); setAuth(null); }
+    if (!token) { if (loadSession()) setNotice(SIGNED_OUT); clearSession(); setAuth(null); }
   }), []);
 
   const handleAuth = (session, eventId) => {
     saveSession(session);
+    setNotice("");
     setAuth(session);
     if (eventId) selectEvent(eventId);
   };
 
   const logout = () => {
+    clearSession();       // first, so this is not mistaken for a cancelled session
     pb.authStore.clear();
-    clearSession();
     setAuth(null);
   };
 
@@ -299,7 +307,7 @@ export function PinGateProvider({ children }) {
   }
 
   if (!auth) {
-    return <LoginScreen events={events} onAuth={handleAuth} />;
+    return <LoginScreen events={events} onAuth={handleAuth} notice={notice} />;
   }
 
   return (
