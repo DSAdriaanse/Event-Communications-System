@@ -70,4 +70,17 @@ function save(e) {
   return e.json(200, { ok: true });
 }
 
-module.exports = { LISTS, all, first, save };
+/** Put names on a list that it does not have yet (an event from another server uses them). */
+function add(tx, key, more) {
+  const now = names(tx, key), fresh = more.map((x) => x.trim()).filter((x, i, a) => x && x.length <= 40 && !/[\x00-\x1f<>]/.test(x) && a.indexOf(x) === i && now.indexOf(x) < 0);
+  if (!fresh.length) return;
+  LISTS[key].at.forEach(([collection, field]) => { const c = tx.findCollectionByNameOrId(collection), f = c.fields.getByName(field), has = [...f.values]; f.values = [...has, ...fresh.filter((x) => has.indexOf(x) < 0)]; tx.save(c); });
+  const own = stored(tx);
+  own[key] = [...now, ...fresh];
+  let rec;
+  try { rec = tx.findFirstRecordByFilter("app_config", "key = 'lists'"); } catch (_) { rec = new Record(tx.findCollectionByNameOrId("app_config")); rec.set("key", "lists"); }
+  rec.set("value", JSON.stringify(own));
+  tx.save(rec);
+}
+
+module.exports = { LISTS, add, all, first, save };

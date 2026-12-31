@@ -1,7 +1,5 @@
 // Backend "functions" for ECS (export/import, e-mail, APRS.fi, printable reports).
 //
-//   exportEventData         -> POST /api/functions/exportEventData
-//   importEventData         -> POST /api/functions/importEventData
 //   sendICSEmail            -> POST /api/functions/sendICSEmail      (SMTP instead of Brevo)
 //   aprsFiTracker           -> POST /api/functions/aprsFiTracker  + cron every 5 minutes
 //   generatePrintableReport -> GET  /api/functions/generatePrintableReport?eventId=&reportType=
@@ -72,96 +70,6 @@ function body(e) {
 
 function err(e, status, message) {
   return e.json(status, { error: message });
-}
-
-// -------------------------------------------------------------- exportEventData
-
-const EXPORT_MAP = [
-  // [payload key, collection]
-  ["stations", "aide_stations"],
-  ["operators", "operators"],
-  ["assignments", "assignments"],
-  ["frequencies", "frequencies"],
-  ["logs", "event_logs"],
-  ["resource_requests", "resource_requests"],
-  ["participants", "participants"],
-  ["participant_updates", "participant_status_updates"],
-  ["documents", "event_documents"],
-  ["overlays", "event_overlays"],
-];
-
-function strip(o) {
-  const r = Object.assign({}, o);
-  delete r.id; delete r.created_date; delete r.updated_date; delete r.created_by;
-  return r;
-}
-
-function exportEventData(e) {
-  const eventId = body(e).eventId;
-  if (!eventId) return err(e, 400, "eventId is required");
-  if (!canAccess(e, eventId)) return err(e, 403, "Forbidden");
-  let ev;
-  try { ev = plain($app.findRecordById("events", eventId)); } catch (_) { return err(e, 404, "Event not found"); }
-
-  const payload = {
-    _meta: {
-      exported_at: new Date().toISOString(),
-      exported_by: authLabel(e),
-      ecs_version: "1.0",
-      event_id: eventId,
-      event_name: ev.name,
-    },
-    event: strip(ev),
-  };
-  EXPORT_MAP.forEach(([key, col]) => {
-    payload[key] = byEvent(col, eventId).map(strip);
-  });
-  // `documents.file` (PocketBase file field) is not portable; file_url/name are kept.
-  payload.documents = payload.documents.map((d) => { delete d.file; return d; });
-  return e.json(200, payload);
-}
-
-// -------------------------------------------------------------- importEventData
-
-function importEventData(e) {
-  const b = body(e);
-  const eventId = b.eventId;
-  const data = b.data;
-  if (!eventId) return err(e, 400, "eventId is required");
-  if (!data || typeof data !== "object") return err(e, 400, "data payload is required");
-  if (!canAccess(e, eventId)) return err(e, 403, "Forbidden");
-  try { $app.findRecordById("events", eventId); } catch (_) { return err(e, 404, "Event not found"); }
-
-  const results = {};
-  const errors = [];
-  EXPORT_MAP.forEach(([key, name]) => {
-    const records = data[key];
-    if (!Array.isArray(records) || records.length === 0) { results[key] = { created: 0 }; return; }
-    try {
-      $app.runInTransaction((tx) => {
-        const col = tx.findCollectionByNameOrId(name);
-        const known = col.fields.fieldNames();
-        records.forEach((src) => {
-          const rec = new Record(col);
-          Object.keys(src).forEach((k) => {
-            if (["id", "created_date", "updated_date", "created_by", "event_id", "file", "race_id", "current_stop_id", "stop_id", "stop_fixed", "client_id", "phone_id", "duplicate_of", "batch", "batch_at", "received_at", "device",
-              "last_sighting_type", "odd_id", "odd_flag", "missed_gates", "pace_mph", "clock_mile", "clock_start", "in_since", "check_at", "check_by", "check_comment"].concat(name === "participants" ? ["check_status", "check_until"] : []).indexOf(k) !== -1) return;
-            if (known.indexOf(k) === -1) return;
-            if (src[k] === null || src[k] === undefined) return;
-            rec.set(k, src[k]);
-          });
-          rec.set("event_id", eventId);
-          rec.set("created_by", authLabel(e));
-          tx.save(rec);
-        });
-      });
-      results[key] = { created: records.length };
-    } catch (ex) {
-      errors.push({ entity: key, error: String(ex) });
-      results[key] = { created: 0, error: String(ex) };
-    }
-  });
-  return e.json(200, { success: errors.length === 0, event_id: eventId, results, errors });
 }
 
 // ------------------------------------------------------------------ aprsFiTracker
@@ -394,6 +302,6 @@ function generatePrintableReport(e) {
 }
 
 module.exports = {
-  exportEventData, importEventData, sendICSEmail, aprsFiTracker, generatePrintableReport, reportKey,
+  sendICSEmail, aprsFiTracker, generatePrintableReport, reportKey,
   canAccess, plain,
 };

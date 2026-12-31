@@ -1,3 +1,4 @@
+import EventFile from "@/components/events/EventFile";
 import { suite } from "@/lib/site";
 import { withCopyright } from "@/lib/copyright";
 import { useEffect, useState } from "react";
@@ -535,6 +536,8 @@ export default function EventReport() {
           <h1 className="text-2xl font-bold text-white">Data Export</h1>
           <p className="text-gray-500 text-sm mt-1">{activeEvent?.name}</p>
         </div>
+
+        <EventFile />
 
         {loading ? (
           <div className="text-center text-gray-600 py-16">

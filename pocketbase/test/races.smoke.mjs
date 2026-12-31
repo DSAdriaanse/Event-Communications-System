@@ -49,9 +49,6 @@ const p = (await call("POST", rec("participants"), op, { event_id: ev.id, bib_nu
 check(p.s === 200 && p.j.race_id === race.id, "a bib can be put in a race");
 check((await call("POST", rec("participants"), admin, { event_id: ev.id, bib_number: "8", runner_name: "Made Up", race_id: far.id })).s === 400, "but not in another event's race");
 check((await call("PATCH", rec("participants", p.j.id), admin, { race_id: far.id })).s === 400, "nor be moved to one");
-const exp = (await call("POST", "/api/functions/exportEventData", admin, { eventId: ev.id })).j;
-const imp = await call("POST", "/api/functions/importEventData", admin, { eventId: other.id, data: exp });
-check(imp.j.success === true && imp.j.results.participants.created === 1, "export and import of an event with races still works");
 
 console.log("--- deleting");
 check((await call("DELETE", rec("aide_stations", B.id), admin)).s === 204 && (await stored()).length === 2, "deleting a station takes its stops off the course");
