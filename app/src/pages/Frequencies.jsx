@@ -1,3 +1,4 @@
+import { onResync } from "@/api/live";
 import { useList } from "@/lib/site";
 import ListSelect from "@/components/ListSelect";
 import { suite } from "@/lib/site";
@@ -85,7 +86,7 @@ export default function Frequencies() {
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, [activeEventId]);
+  useEffect(() => { load(); return onResync(load); }, [activeEventId]);
 
   const onDragEnd = async (result) => {
     if (!result.destination) return;

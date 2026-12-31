@@ -1,3 +1,4 @@
+import { onResync } from "@/api/live";
 import { useList } from "@/lib/site";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { db } from "@/api/ecs";
@@ -75,7 +76,9 @@ export default function EventSchedule() {
   };
 
   useEffect(() => {
-    if (activeEventId) load();
+    if (!activeEventId) return;
+    load();
+    return onResync(load);
   }, [activeEventId]);
 
   // Update current time every second for the "now" line

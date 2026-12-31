@@ -3,7 +3,8 @@
 //   callFunction(name, params)  -> POST /api/functions/<name>
 // Records are returned as plain objects with ISO "T...Z" timestamps.
 import pb from './pb';
-import { onResync } from './live';
+import { onResync, serverDown } from './live';
+import { countCopy, fromCopy, untilDown } from './copy';
 
 const COLLECTIONS = {
   events: 'events',
@@ -81,25 +82,37 @@ async function online(send, quiet) {
   }
 }
 
+/** Ask the server. When it does not answer, take what is kept on this device (api/copy.js), if that has it. */
+async function readOr(ask, local) {
+  let kept;
+  if (serverDown() && (kept = await local()) !== undefined) return kept;
+  const [down, stop] = untilDown();
+  try { return await Promise.race([ask(), down]); }
+  catch (err) {
+    if (!err?.status && (kept = await local()) !== undefined) return kept;
+    throw err;
+  } finally { stop(); }
+}
+
+/** Straight from the server, never from this device. */
+export async function fetchRows(col, query, sort, limit, fields) {
+  const opts = { sort: sort || SORT[col], filter: buildFilter(query) || undefined, ...(fields ? { fields } : {}) };
+  const rows = limit ? (await pb.collection(col).getList(1, limit, { ...opts, skipTotal: true })).items : await pb.collection(col).getFullList({ ...opts, batch: 500 });
+  return rows.map(norm);
+}
+
 function entity(name) {
   const col = COLLECTIONS[name];
   const c = () => pb.collection(col);
 
-  const fetchList = async (filter, sort, limit) => {
-    const opts = { sort: sort || SORT[col], filter: filter || undefined };
-    if (limit) {
-      const r = await c().getList(1, Number(limit), { ...opts, skipTotal: true });
-      return r.items.map(norm);
-    }
-    return (await c().getFullList({ ...opts, batch: 500 })).map(norm);
-  };
+  const fetchList = (query, sort, limit) => readOr(() => fetchRows(col, query, sort, Number(limit) || 0), () => fromCopy(col, query, sort || SORT[col], limit));
 
   return {
-    list: (sort, limit) => fetchList('', sort, limit),
-    filter: (query, sort, limit) => fetchList(buildFilter(query), sort, limit),
+    list: (sort, limit) => fetchList({}, sort, limit),
+    filter: (query, sort, limit) => fetchList(query, sort, limit),
     /** Number of matching records, without downloading them. */
-    count: async (query) => (await c().getList(1, 1, { filter: buildFilter(query), fields: 'id' })).totalItems,
-    get: async (id) => norm(await c().getOne(id)),
+    count: (query) => readOr(async () => (await c().getList(1, 1, { filter: buildFilter(query), fields: 'id' })).totalItems, () => countCopy(col, query)),
+    get: (id) => readOr(async () => norm(await c().getOne(id)), async () => (await fromCopy(col, { id }))?.[0]),
     create: async (data) => norm(await online((o) => c().create(cleanBody(data, true, col), o))),
     update: async (id, data, { quiet } = {}) => norm(await online((o) => c().update(id, cleanBody(data, false, col), o), quiet)),
     delete: async (id) => { await online((o) => c().delete(id, o)); return { success: true }; },

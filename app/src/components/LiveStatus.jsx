@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { WifiOff, Check } from "lucide-react";
+import { useCopyShown } from "@/api/copy";
 import { useLive } from "@/api/live";
+import { formatEventDate, formatEventDateTime, formatEventTime } from "@/lib/eventTime";
 import { useOutbox } from "@/lib/outbox";
 
 /** A red bar over every page while the server cannot be reached: what is on screen may be out of date. Not for blips under 2 s. */
 export default function LiveStatus() {
-  const live = useLive(), waiting = useOutbox().entries.length;
+  const live = useLive(), waiting = useOutbox().entries.length, copy = useCopyShown();
+  const today = copy && formatEventDate(copy.at, copy.tz) === formatEventDate(new Date().toISOString(), copy.tz);
   const [refused, setRefused] = useState(0);
   useEffect(() => { let t; const f = () => { setRefused(Date.now()); clearTimeout(t); t = setTimeout(() => setRefused(0), 10000); }; window.addEventListener("ecs-not-saved", f); return () => { clearTimeout(t); window.removeEventListener("ecs-not-saved", f); }; }, []);
   const [show, setShow] = useState(null);      // null | "lost" | "back"
@@ -30,7 +33,7 @@ export default function LiveStatus() {
   if (!show) return notSaved || null;
   if (lost) return (<>{notSaved}
     <div role="alert" data-live-status="lost" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }} className="fixed top-0 inset-x-0 z-[10001] h-[var(--bar)] flex items-center justify-center gap-2 px-3 bg-red-600 text-white text-sm sm:text-base font-bold whitespace-nowrap print:hidden">
-      <WifiOff className="w-5 h-5 flex-shrink-0" /> Network Problem: You are Offline!{waiting > 0 && <span className="hidden sm:inline font-normal">{waiting} waiting to be sent</span>}
+      <WifiOff className="w-5 h-5 flex-shrink-0" /> <span>{copy ? <><span className="hidden sm:inline">Network Problem: </span>You are Offline! <span data-as-of className="font-normal">As of {(today ? formatEventTime : formatEventDateTime)(copy.at, copy.tz, false)}</span></> : "Network Problem: You are Offline!"}</span>{waiting > 0 && <span className="hidden sm:inline font-normal">{waiting} waiting to be sent</span>}
     </div>
   </>);
   return (

@@ -1,3 +1,4 @@
+import { onResync } from "@/api/live";
 import { useList } from "@/lib/site";
 import ListSelect from "@/components/ListSelect";
 import { useEffect, useState } from "react";
@@ -50,7 +51,7 @@ export default function Assignments() {
     setStations(activeEventId ? s.filter(x => x.event_id === activeEventId) : s);
     setLoading(false);
   };
-  useEffect(() => { load(); }, [activeEventId]);
+  useEffect(() => { load(); return onResync(load); }, [activeEventId]);
 
   const tz = activeEvent?.timezone || "America/Phoenix";
 

@@ -1,3 +1,4 @@
+import { onResync } from "@/api/live";
 import EventClock from "@/components/EventClock";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
@@ -41,7 +42,8 @@ export default function BibMobile() {
       setStations(sts.filter(s => s.status !== "Closed"));
       setParticipants(ps);
     }).catch(() => {});
-  }, [activeEventId]);
+    return onResync(reload);
+  }, [activeEventId]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const matched = participants.find(p => p.bib_number === bib.trim());
 
