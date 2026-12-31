@@ -5,7 +5,7 @@ export const MODULES = [
   { page: "Communications", label: "Communications Log" },
   { page: "BulkEntry", label: "Bulk Entry" },
   { page: "StationUpdates", label: "Station Updates" },
-  { page: "OfflineStation", label: "Offline Station" },
+  { page: "OfflineStation", label: "Radio Exchange" },
   { page: "IncidentMap", label: "Event Map" },
   { page: "AideStations", label: "Positions" },
   { page: "Frequencies", label: "Frequencies" },

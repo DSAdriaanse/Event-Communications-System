@@ -6,7 +6,9 @@ import { setWorkOffline, useWorkOffline } from "@/api/workOffline";
 export default function WorkOffline({ eventId, small = false, className = "" }) {
   const on = useWorkOffline() === "on";
   const change = () => {
-    if (!on && copyInfo()?.eventId !== eventId && !confirm("This device has no copy of this event. Pages that you open while working offline stay empty, and ECS cannot be reopened. What you enter is still kept here and sent later.\n\nWork offline all the same?")) return;
+    const why = window.isSecureContext ? "The copy of this event for working offline is not ready on this device yet. Wait until the sidebar says \"Opens offline\", then try again."
+      : "This address is not https, so the browser does not let ECS keep a copy of this event on this device.";
+    if (!on && copyInfo()?.eventId !== eventId && !confirm(`${why}\n\nIf you go on without it: what you enter is kept here and sent later, but other pages can be empty, and after a reload you have to go online first.\n\nWork offline without a copy?`)) return;
     setWorkOffline(!on);
   };
   const title = on ? "Go online: send what is waiting" : "For a bad connection: nothing is sent or loaded until you go online again";

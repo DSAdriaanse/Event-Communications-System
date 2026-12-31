@@ -6,7 +6,7 @@ export const PAGES = {
   Frequencies: ["Frequencies", Zap], Operators: ["Operators", Users], Assignments: ["Assignments", ClipboardList], ResourceRequests: ["Resource Requests", PackageSearch],
   Races: ["Races", Flag], BibTracker: ["Bib Tracker", Hash], BibWatch: ["Race Timing", Timer], EventReport: ["Event Report", FileText], EventSchedule: ["Event Schedule", CalendarClock],
   Discussion: ["Briefing", MessageSquare], ConOps: ["ConOps", BookOpen], Documents: ["Documents", FolderOpen],
-  BulkEntry: ["Bulk Entry", Rows3], PaperForms: ["Paper Forms", Printer], Review: ["Review", GitCompareArrows], OfflineStation: ["Offline Station", RadioTower], StationUpdates: ["Station Updates", Send],
+  BulkEntry: ["Bulk Entry", Rows3], PaperForms: ["Paper Forms", Printer], Review: ["Review", GitCompareArrows], OfflineStation: ["Radio Exchange", RadioTower], StationUpdates: ["Station Updates", Send],
   Events: ["Events", CalendarDays], NetControl: ["NCO Task Assistant", ListChecks], Configuration: ["ECS Configuration", SlidersHorizontal],
   VolunteerMobile: ["Mobile Entry", Smartphone], APIInterface: ["API Interface", Terminal], Landing: ["About", Info],
 };

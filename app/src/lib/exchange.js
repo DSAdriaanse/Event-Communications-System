@@ -91,7 +91,7 @@ const HEAD = /(ECS(\d+) (\S+) ([0-9A-Z]{5}) (\d{2}[A-Z]{3}) (\d{4}) (\d{1,3}) LI
  */
 export function readMessage(raw, { eventId, tz, now }) {
   const text = flat(String(raw || "").split(/\r?\n/).map((l) => l.replace(/^[>\s]+/, "")).join(" ")), starts = [...text.matchAll(/(?<![^ ])ECS\d+ /gi)].map((m) => m.index);
-  if (!starts.length) return { error: /(?<![^ ])ECSU\d+ /i.test(text) ? "This is an update from net control to a station. A station loads it on its Offline Station page." : "There is no ECS message in this text." };
+  if (!starts.length) return { error: /(?<![^ ])ECSU\d+ /i.test(text) ? "This is an update from net control to a station. A station loads it on its Radio Exchange page." : "There is no ECS message in this text." };
   const codes = new Set(starts.map((i) => (text.slice(i).split(" ")[1] || "").toUpperCase()));
   if (starts.length > 1 && codes.size > 1) return { error: `There are ${codes.size} messages in this text. Load them one at a time.` };
   const end = text.slice(starts[0]).search(/ \*[0-9A-Z]{3}(?![^ ])/i), h = HEAD.exec(text.slice(starts[0], starts[0] + end + 5));
