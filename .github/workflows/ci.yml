@@ -98,12 +98,14 @@ jobs:
         run: |
           PB_URL=http://127.0.0.1:8090 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234 ECS_ADMIN_PIN=246810 \
             node pocketbase/test/access.smoke.mjs
-      - name: A whole event to a file and back, and on paper
+      - name: A whole event to a file and back, on paper, and for an AI assistant
         run: |
           PB_URL=http://127.0.0.1:8090 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234 ECS_ADMIN_PIN=246810 \
             node pocketbase/test/transfer.smoke.mjs
           PB_URL=http://127.0.0.1:8090 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234 ECS_ADMIN_PIN=246810 \
             node pocketbase/test/everything.smoke.mjs
+          PB_URL=http://127.0.0.1:8090 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234 ECS_ADMIN_PIN=246810 \
+            node pocketbase/test/mcp.smoke.mjs
       - name: Races and courses
         run: PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/races.smoke.mjs
       - name: Runner tracking
@@ -133,6 +135,5 @@ jobs:
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/links.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/modes.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/ics.smoke.mjs
-          PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/mcp.smoke.mjs
       - if: failure()
         run: cat serve.log
