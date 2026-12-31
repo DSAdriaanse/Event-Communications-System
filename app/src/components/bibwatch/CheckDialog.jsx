@@ -1,3 +1,4 @@
+import { setWho, who } from "@/lib/who";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { enterOther } from "@/lib/sightings";
@@ -27,7 +28,7 @@ export default function CheckDialog({ row, eventId, tz, operators, onClose, onSa
   const [comment, setComment] = useState("");
   const [mile, setMile] = useState("");
   const [seenAt, setSeenAt] = useState("");
-  const [callsign, setCallsign] = useState(() => localStorage.getItem("ecs_nco_callsign") || "");
+  const [callsign, setCallsign] = useState(() => who().callsign);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -42,7 +43,7 @@ export default function CheckDialog({ row, eventId, tz, operators, onClose, onSa
 
   const save = async () => {
     setBusy(true); setError("");
-    localStorage.setItem("ecs_nco_callsign", callsign.trim());
+    setWho({ callsign });
     const r = await enterOther("check", eventId, {
         participantId: p.id, bib: p.bib_number, status, comment,
         until: timed ? new Date(now().getTime() + minutes * 60000).toISOString() : undefined,

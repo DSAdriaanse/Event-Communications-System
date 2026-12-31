@@ -1,3 +1,4 @@
+import { setWho, stationIn, who as thisDevice } from "@/lib/who";
 import Logo from "@/components/Logo";
 import { useSite } from "@/lib/site";
 import Copyright from "@/components/Copyright";
@@ -118,12 +119,9 @@ function LoginScreen({ events, onAuth, notice }) {
   };
 
   const proceed = () => {
-    if (stationId) {
-      localStorage.setItem("ecs_bib_station", stationId);
-      const st = stations.find(s => s.id === stationId);
-      if (st) localStorage.setItem("ecs_station_name", st.name);
-    }
-    if (callsign) { localStorage.setItem("ecs_callsign", callsign); localStorage.setItem("ecs_nco_callsign", callsign); }
+    // left empty: what this device had stays, and the sidebar shows it
+    const st = stations.find(s => s.id === stationId);
+    setWho({ ...(callsign ? { callsign } : {}), ...(st ? { station: st } : {}) });
     onAuth({ role: "user", eventId: selectedEventId }, selectedEventId, stationId, callsign);
   };
 
@@ -349,9 +347,9 @@ export function PinGateProvider({ children }) {
         if (!tables) return;
         const d = phoneData(tables);
         if (gone || !pb.authStore.isValid || (auth.role === "admin" && old?.token)) return;      // a station's sign-in stays
-        const st = d.stations.find((s) => s.id === localStorage.getItem("ecs_bib_station"));
+        const st = stationIn(d.stations, thisDevice()) || d.stations.find((s) => s.id === localStorage.getItem("ecs_bib_station"));
         if (st) preparePrefix(eventId, st, fetchPrefix);           // for the codes of its sheets, when it is offline
-        if (await keepPhoneData(eventId, d) && !gone) savePhone({ eventId, eventName: d.event.name, stationId: st?.id || null, stationName: st?.name || null, callsign: localStorage.getItem("ecs_callsign") || null }, auth.role === "admin" ? "" : pb.authStore.token);
+        if (await keepPhoneData(eventId, d) && !gone) savePhone({ eventId, eventName: d.event.name, stationId: st?.id || null, stationName: st?.name || null, callsign: thisDevice().callsign || null }, auth.role === "admin" ? "" : pb.authStore.token);
       } catch { /* next time */ }
     };
     const t = setTimeout(take, 3000), i = setInterval(take, 5 * 60 * 1000);

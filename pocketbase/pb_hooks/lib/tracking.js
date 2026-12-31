@@ -282,7 +282,7 @@ function record(tx, c, e) {
   if (TYPES.indexOf(type) < 0) throw new BadRequestError("Unknown entry type.");
   if ((type === "In" || type === "Out") && !station) throw new BadRequestError("Choose a station for in and out times.");
   const entries = require(`${__hooks}/lib/entries.js`), review = require(`${__hooks}/lib/review.js`);
-  const place = station ? station.getString("name") : "", stationId = station ? station.id : "", sheet = c.sheet || "", waited = c.held > entries.LATE_MS;
+  const place = station ? station.getString("name") : "", stationId = station ? station.id : "", sheet = c.sheet || "", waited = c.held > entries.LATE_MS || (!!sheet && !form);      // on a sheet: net control may have it already, however short it waited
   const same = c.decided ? null : review.seen(tx, eventId, clientId);
   if (same) {
     const u = findOrNull(tx, "participant_status_updates", same.getString("record_id")), who = u && findOrNull(tx, "participants", u.getString("participant_id"));

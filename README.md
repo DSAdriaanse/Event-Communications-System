@@ -167,6 +167,28 @@ END 02-A7
 - Runners are bib numbers only. The page warns when a comment or message has a runner's name in it. The text is not encrypted.
 - Emergencies: call them in by voice.
 
+### Station Updates: the way back
+
+**Station Updates** (at net control) makes a text for one station: runners due there with the times from Race Timing, also those who will get there after it closes; runners who are late at the station before and may have been missed there ("maybe on the way"); messages to that station or ALL NET from the last 12 hours; the state of its requests; closing times, assignments and frequencies; and the confirmation codes of its messages that arrived completely. The last known position of every runner is an option. The station loads it on **Offline Station > From net control**.
+
+```
+ECSU1 02-U5 K7QXP FROM 4 31DEC 2330 4 LINES FOR CASA BLANCA BY N0CALL *7AM
+1 REQ En Route | Water: 20 gallons | 31DEC 2240 *9RC
+2 DUE 01JAN 77/0159 *JT7
+3 GONE 42 *RD4
+4 ASG NONE *NFB
+END 02-U5
+```
+
+- Updates are numbered for each station. "Only what changed since update 4" is taken from what was in update 4, which the server keeps. The station's next message says which update it has (`HAVE 5`), and net control's page then starts from that one. When in doubt, send everything: that works from any state.
+- An update counts only when all its lines are in. One for another station or event, an older one, or one that skips an update is refused, with the reason.
+- At the station it is only to look at. It changes nothing that was entered there, and is never sent back. A confirmation code in it confirms the station's message by itself.
+- The text is not encrypted, and nothing in it proves who sent it. When in doubt, ask by voice.
+
+### Operator and station
+
+Asked at sign-in, and shown in the sidebar, where both can be changed at any time, also without a connection. They fill in the forms on this device and go with what is entered here. They are labels, not a sign-in: they give no rights.
+
 ### Review
 
 What a station reads over the radio also arrives from the phone, once that has a connection again. Copies that agree are joined without asking. **Review** has the few that do not, with both versions next to each other:

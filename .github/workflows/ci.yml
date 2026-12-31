@@ -111,6 +111,7 @@ jobs:
           node pocketbase/test/steady.test.mjs
           node pocketbase/test/local-query.test.mjs
           node pocketbase/test/exchange.test.mjs
+          node pocketbase/test/update.test.mjs
           node pocketbase/test/sidebar.test.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/tracking.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/nco.smoke.mjs
@@ -119,5 +120,6 @@ jobs:
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/lists.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/relay.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/review.smoke.mjs
+          PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/updates.smoke.mjs
       - if: failure()
         run: cat serve.log

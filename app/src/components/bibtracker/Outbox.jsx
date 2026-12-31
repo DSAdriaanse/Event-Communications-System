@@ -1,3 +1,4 @@
+import { stationIn, useWho } from "@/lib/who";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { AlertTriangle, CloudOff, FileText, Radio, RefreshCw } from "lucide-react";
@@ -41,10 +42,11 @@ export default function Outbox({ tz, event, stations, stationId, sheet = false, 
   const [reading, setReading] = useState(false);
   const [t, setT] = useState(Date.now);
   const offline = useOffline(), opened = useRef(""), here = useLocation().pathname;
+  const me = useWho();
   const zone = tz || event?.timezone;
   useEffect(() => { if (!entries.length) return; setT(Date.now()); const i = setInterval(() => setT(Date.now()), 15000); return () => clearInterval(i); }, [entries.length]);
   // the code for the sheet is handed out while there is a connection
-  const mine = sheet && stations?.find((s) => (stationId ? s.id === stationId : s.name === localStorage.getItem("ecs_station_name") || s.id === localStorage.getItem("ecs_bib_station")));
+  const mine = sheet && stations?.find((s) => s.id === (stationId || stationIn(stations, me)?.id || localStorage.getItem("ecs_bib_station")));
   useEffect(() => { if (mine && event?.id) preparePrefix(event.id, mine, fetchPrefix); }, [event?.id, mine?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const level = sheet ? offlineLevel(entries, event, t) : 0, left = toRelay(entries), handed = entries.filter((e) => e.handed && !e.relayed);
   // the last warning opens the sheet by itself, once for each batch

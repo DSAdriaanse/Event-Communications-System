@@ -10,6 +10,7 @@ import { useState, useEffect } from "react";
 import { db, reconcileRequest } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { Plus, Loader2, X, ListChecks } from "lucide-react";
+import { useWho, useWhoChange, who } from "@/lib/who";
 import { formatEventDateTime, formatEventTime } from "@/lib/eventTime";
 
 // small dark check mark drawn inside the selected checkbox
@@ -139,7 +140,9 @@ export default function ResourceRequests() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkMsg, setBulkMsg] = useState(null);
   // Always a dropdown; defaults to login station if set, else ""
-  const [stationFilter, setStationFilter] = useState(() => localStorage.getItem("ecs_station_name") || "");
+  const [stationFilter, setStationFilter] = useState(() => who().stationName);
+  const me = useWho();
+  useWhoChange((w, old) => { if (w.stationName !== old.stationName) setStationFilter(w.stationName); });
 
   const load = async (silent = false) => {
     if (!activeEventId) { setLoading(false); return; }
@@ -186,8 +189,8 @@ export default function ResourceRequests() {
     setForm({
       ...EMPTY, type: types[0] || "",
       event_id: activeEventId,
-      station_name: localStorage.getItem("ecs_station_name") || "",
-      requested_by: localStorage.getItem("ecs_callsign") || "",
+      station_name: me.stationName,
+      requested_by: me.callsign,
     });
     setError(""); setShowForm(true);
   };
@@ -336,7 +339,7 @@ export default function ResourceRequests() {
           </div>
         </div>
 
-        <Outbox event={activeEvent} stations={stations} sheet={!!localStorage.getItem("ecs_station_name")} />
+        <Outbox event={activeEvent} stations={stations} sheet={!!me.stationName} />
         {fresh.length > 0 && !bulk && (
           <div data-new-requests className="flex flex-wrap items-center gap-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm text-red-400"><span className="new-dot w-2.5 h-2.5 rounded-full bg-red-500" /><b className="flex-1">{fresh.length} new {fresh.length === 1 ? "request" : "requests"}</b>
             {fresh.length > 1 && <button onClick={() => { if (confirm(`Acknowledge all ${fresh.length} new requests?`)) ack(fresh); }} className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-red-500/50 hover:bg-red-500/20">ACK all</button>}</div>)}

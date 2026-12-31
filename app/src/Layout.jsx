@@ -1,6 +1,7 @@
 import { steady } from "@/lib/steady";
 import Logo from "@/components/Logo";
 import { ADMIN_PAGES, DEFAULT_SECTIONS, ONLINE_PAGES, TIMING_PAGE, withPages } from "@/lib/nav";
+import WhoAndWhere from "@/components/WhoAndWhere";
 import OfflineReady from "@/components/OfflineReady";
 import { useOffline } from "@/api/live";
 import { arrange } from "@/lib/sidebar";
@@ -272,6 +273,8 @@ function LayoutInner({ children, currentPageName }) {
           </div>
         )}
 
+        {!sidebarCollapsed && activeEventId && <WhoAndWhere key={activeEventId} eventId={activeEventId} />}
+
         <nav className="flex-1 px-2 py-4 overflow-y-auto space-y-0.5">
           {sidebarCollapsed ? (
             visibleGroups.flatMap(g => g.items).map(({ page, icon: Icon, label }) => {
@@ -374,6 +377,7 @@ function LayoutInner({ children, currentPageName }) {
                 </div>
               )}
             </div>
+            {activeEventId && <WhoAndWhere key={activeEventId} eventId={activeEventId} className="px-6" />}
             <div className="px-3 py-2 space-y-0.5">
               <NavItems activeEventId={activeEventId} currentPageName={currentPageName} onNavigate={() => setMobileOpen(false)} dots={dots} editMode={false} navGroups={visibleGroups} offPages={isAdmin ? off : null} onDragEnd={handleDragEnd} offline={offline} />
             </div>

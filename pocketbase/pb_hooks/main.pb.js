@@ -175,6 +175,7 @@ routerAdd("POST", "/api/ecs/reconcile", (e) => require(`${__hooks}/lib/entries.j
 routerAdd("GET", "/api/ecs/reviews", (e) => require(`${__hooks}/lib/review.js`).list(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/review", (e) => require(`${__hooks}/lib/review.js`).decide(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/relay-form", (e) => require(`${__hooks}/lib/entries.js`).relayForm(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/station-update", (e) => require(`${__hooks}/lib/updates.js`).create(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/relay-prefix", (e) => require(`${__hooks}/lib/entries.js`).relayPrefix(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/station-reports", (e) => require(`${__hooks}/lib/entries.js`).stationReports(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/check", (e) => require(`${__hooks}/lib/tracking.js`).check(e), REQUIRE_AUTH);

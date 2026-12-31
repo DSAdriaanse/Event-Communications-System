@@ -119,8 +119,8 @@ function Sheet({ event }) {
   };
   const skipped = open.filter((r) => r.leave || (check(r)?.skip && !r.anyway)), bad = open.filter((r) => check(r)?.stop), ready = open.filter((r) => !skipped.includes(r) && !bad.includes(r));
 
-  // lines of the message that are not here, unless this sheet was entered before: then these are the ones that were asked for again
-  const before = loaded && data.forms.some((x) => x.sheet === loaded.sheet), missing = loaded && !before ? Array.from({ length: loaded.total }, (_, i) => i + 1).filter((n) => !loaded.got.includes(n)) : [];
+  // lines of the message that are not here. When this sheet was entered before: those that were not there then either
+  const before = loaded && data.forms.find((x) => x.sheet === loaded.sheet), missing = !loaded ? [] : (before ? String(before.missing || "").split(",").map(Number).filter(Boolean) : Array.from({ length: loaded.total }, (_, i) => i + 1)).filter((n) => !loaded.got.includes(n));
   const say = (list) => `${list.length === 1 ? "line" : "lines"} ${list.join(", ")}`;
 
   /** A message from a station's Offline Station page: its lines become rows, to look through and save like any other form. */
@@ -134,7 +134,7 @@ function Sheet({ event }) {
     setSheet((s) => {
       const base = more ? s : fresh(), kept = base.rows.filter((x) => !isEmpty(x));
       const next = ["request", "bib", "message"].flatMap((k) => { const mine = [...kept, ...fill].filter((x) => x.kind === k); return [...mine, blank(k, k === "message" ? null : mine[mine.length - 1], inOut)]; });
-      return { ...base, last: null, rows: next, stationId: st?.id || (more ? base.stationId : ""), from: m.by || base.from, code: m.sheet, loaded: { sheet: m.sheet, total: m.total, removed: more ? loaded.removed : [], got: [...got, ...m.got].sort((a, b) => a - b) } };
+      return { ...base, last: null, rows: next, stationId: st?.id || (more ? base.stationId : ""), from: m.by || base.from, code: m.sheet, loaded: { sheet: m.sheet, total: m.total, have: m.have, removed: more ? loaded.removed : [], got: [...got, ...m.got].sort((a, b) => a - b) } };
     });
     setRaw(""); setLoading(false);
     setMessage(st ? "" : `The message is from "${m.station}", which is not a station of this event. Choose the station.`);
@@ -150,7 +150,7 @@ function Sheet({ event }) {
     setBusy(true); setMessage("");
     let out;
     try {
-      out = await saveRelayForm({ clientId: sheet.formId, eventId: event.id, stationId, readBy: from.trim(), callsign: myCallsign(), sheet: code.trim(), again: again === true || (!!before && code.trim() === loaded.sheet),
+      out = await saveRelayForm({ clientId: sheet.formId, eventId: event.id, stationId, readBy: from.trim(), callsign: myCallsign(), sheet: code.trim(), missing, have: loaded?.have || 0, again: again === true || (!!before && code.trim() === loaded.sheet),
         removed: (loaded?.removed || []).map((r) => ({ kind: r.kind, id: r.id, original: original(r) })),
         rows: ready.map((r) => ({ ...(changed(r) ? { original: original(r) } : {}), id: r.id, kind: r.kind, at: new Date(at(r)).toISOString(), ...(r.kind === "request" ? { type: r.type, item: r.item.trim(), priority: r.priority, notes: r.notes.trim() } : r.kind === "bib" ? { bib: r.bib.trim(), type: r.type, comment: r.comment.trim(), anyway: !!r.anyway } : { content: r.text.trim(), priority: r.priority }) })) });
     } catch (e) {
@@ -167,7 +167,7 @@ function Sheet({ event }) {
       else setMessage(`Not saved. Sheet ${o.sheet} is here already: read back confirmation code ${o.code}.`);
       return;
     }
-    setSheet({ ...fresh(), last: { station: station.name, code: out.code, summary: out.summary, skipped: skipped.length, review: out.review || 0, missing: missing.length ? say(missing) : "", sheet: loaded?.sheet } });
+    setSheet({ ...fresh(), last: { station: station.name, stationId, code: out.code, summary: out.summary, skipped: skipped.length, review: out.review || 0, missing: missing.length ? say(missing) : "", sheet: loaded?.sheet } });
     box.current?.scrollTo?.(0, 0); window.scrollTo(0, 0);
   };
   const clear = () => {
@@ -220,7 +220,7 @@ function Sheet({ event }) {
         {last && !last.missing && (
           <div role="status" data-confirmation={last.code} className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-5 py-4">
             <div><p className="text-xs text-emerald-400">Read back: confirmation code</p><p className="font-mono text-4xl font-bold text-white tracking-widest">{last.code}</p></div>
-            <p className="flex-1 min-w-[12rem] text-sm text-gray-300"><Check className="inline w-4 h-4 text-emerald-400" /> <b className="text-white">{last.station}</b>: {last.summary} saved.{last.skipped ? ` ${last.skipped} left out, here already.` : ""}{last.review ? <> <Link to="/Review" className="font-semibold text-amber-400 underline">{last.review} to review</Link></> : null}<span className="block text-xs text-gray-500">The station writes the code on its form, or enters it on the phone. Ready for the next form.</span></p>
+            <p className="flex-1 min-w-[12rem] text-sm text-gray-300"><Check className="inline w-4 h-4 text-emerald-400" /> <b className="text-white">{last.station}</b>: {last.summary} saved.{last.skipped ? ` ${last.skipped} left out, here already.` : ""}{last.review ? <> <Link to="/Review" className="font-semibold text-amber-400 underline">{last.review} to review</Link></> : null}<span className="block text-xs text-gray-500">The station writes the code on its form, or enters it on the phone. Ready for the next form.{last.sheet ? <> No internet there? <Link to={`/StationUpdates?station=${last.stationId}`} className="underline text-cyan-400">Make an update</Link> to send back: it has the code in it.</> : null}</span></p>
             <button type="button" onClick={() => setSheet((s) => ({ ...s, last: null }))} title="Hide" className="p-1.5 text-gray-500 hover:text-white"><X className="w-4 h-4" /></button>
           </div>
         )}
@@ -250,7 +250,7 @@ function Sheet({ event }) {
           <section data-section="Received" className="bg-gray-900 border border-gray-800 rounded-xl py-3">
             <h2 className="px-4 pb-2 text-sm font-semibold text-white">Received forms{data.forms.length === 50 ? " (latest 50)" : ""}</h2>
             <div className="overflow-x-auto"><table className="w-full text-sm text-left text-gray-300"><thead className="text-xs text-gray-500"><tr>{["Code", "Station", "Received", "Read by", "Entered by", "Sheet", "On it"].map((h) => <th key={h} className="font-normal px-4 py-1 whitespace-nowrap">{h}</th>)}</tr></thead>
-              <tbody>{data.forms.map((x) => <tr key={x.id} data-form={x.code} className="border-t border-gray-800/60"><td className="px-4 py-2 font-mono font-bold text-white">{x.code}</td><td className="px-4 py-2">{x.station_name}</td><td className="px-4 py-2 whitespace-nowrap">{formatEventDateTime(x.at, tz, false)}</td><td className="px-4 py-2">{x.read_by}</td><td className="px-4 py-2">{x.entered_by}</td><td className="px-4 py-2 font-mono whitespace-nowrap">{x.sheet}</td><td className="px-4 py-2">{x.summary}</td></tr>)}</tbody></table></div>
+              <tbody>{data.forms.map((x) => <tr key={x.id} data-form={x.code} className="border-t border-gray-800/60"><td className="px-4 py-2 font-mono font-bold text-white">{x.code}</td><td className="px-4 py-2">{x.station_name}</td><td className="px-4 py-2 whitespace-nowrap">{formatEventDateTime(x.at, tz, false)}</td><td className="px-4 py-2">{x.read_by}</td><td className="px-4 py-2">{x.entered_by}</td><td className="px-4 py-2 font-mono whitespace-nowrap">{x.sheet}</td><td className="px-4 py-2">{x.summary}{x.missing && data.forms.find((y) => y.sheet === x.sheet) === x ? <span className="text-amber-400">, {say(x.missing.split(","))} missing</span> : null}</td></tr>)}</tbody></table></div>
           </section>)}
       </div>
     </div>
