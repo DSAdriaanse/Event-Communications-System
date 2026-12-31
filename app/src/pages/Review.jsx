@@ -54,7 +54,7 @@ function List({ event }) {
   };
 
   const time = (v) => (v ? formatEventDateTime(v, tz, false) : "");
-  const button = (id, label, fn, main) => <button key={label} type="button" disabled={!!busy} onClick={() => act(id, fn)} className={`px-3 py-2 rounded-lg text-sm font-semibold disabled:opacity-50 ${main ? "bg-cyan-500 hover:bg-cyan-400 text-gray-950" : "bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700"}`}>{label}</button>;
+  const button = (id, label, fn, main) => <button key={label} type="button" disabled={!!busy} onClick={() => act(id, fn)} className={`edit-only px-3 py-2 rounded-lg text-sm font-semibold disabled:opacity-50 ${main ? "bg-cyan-500 hover:bg-cyan-400 text-gray-950" : "bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700"}`}>{label}</button>;
 
   /** One version. Values that differ from the other one are marked. */
   const version = (title, v, other, kind) => {

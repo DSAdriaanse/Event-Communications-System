@@ -172,7 +172,7 @@ export default function Communications() {
 
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
           <Link to={createPageUrl("IssueBulletin")}
-            aria-label="Issue General Bulletin" className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-500/15 hover:bg-violet-500/25 text-violet-400 border border-violet-500/30 rounded-lg text-xs font-semibold transition-all">
+            aria-label="Issue General Bulletin" className="edit-only flex items-center gap-1.5 px-3 py-1.5 bg-violet-500/15 hover:bg-violet-500/25 text-violet-400 border border-violet-500/30 rounded-lg text-xs font-semibold transition-all">
             <FileText className="w-3.5 h-3.5" /> <span><span className="hidden sm:inline">Issue General </span>Bulletin</span>
           </Link>
           {isAdmin && <button onClick={() => setShowChanges(true)} title="Entries that were edited or deleted" className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-xs font-semibold"><History className="w-3.5 h-3.5" /> Changes</button>}
@@ -220,7 +220,7 @@ export default function Communications() {
                       <span className="text-xs font-semibold text-yellow-400">NCO NOTE</span>
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
-                      {entry.waiting ? <Waiting row={entry} /> : <button onClick={() => setEditingEntry(entry)} className="text-gray-600 hover:text-yellow-400 transition-colors p-0.5" title="Edit note">
+                      {entry.waiting ? <Waiting row={entry} /> : <button onClick={() => setEditingEntry(entry)} className="edit-only text-gray-600 hover:text-yellow-400 transition-colors p-0.5" title="Edit note">
                         <Pencil className="w-3 h-3" />
                       </button>}
                       <span className="text-xs text-gray-600">{when(entry)}</span>
@@ -289,9 +289,9 @@ export default function Communications() {
                     {entry.waiting ? <Waiting row={entry} /> : entry.acknowledged ? (
                       <span className="flex items-center gap-1 text-xs text-emerald-400"><CheckCheck className="w-3 h-3" /> ACK</span>
                     ) : (
-                      <button onClick={() => ack(entry)} className="text-xs text-gray-500 hover:text-cyan-400 border border-gray-700 hover:border-cyan-500/40 px-2 py-0.5 rounded transition-all">ACK</button>
+                      <button onClick={() => ack(entry)} className="edit-only text-xs text-gray-500 hover:text-cyan-400 border border-gray-700 hover:border-cyan-500/40 px-2 py-0.5 rounded transition-all">ACK</button>
                     )}
-                    {entry.from_net ? <FromNet row={entry} tz={activeEvent?.timezone} /> : !entry.waiting && <button onClick={() => setEditingEntry(entry)} className="text-gray-600 hover:text-cyan-400 transition-colors p-0.5" title="Edit entry">
+                    {entry.from_net ? <FromNet row={entry} tz={activeEvent?.timezone} /> : !entry.waiting && <button onClick={() => setEditingEntry(entry)} className="edit-only text-gray-600 hover:text-cyan-400 transition-colors p-0.5" title="Edit entry">
                       <Pencil className="w-3 h-3" />
                     </button>}
                     <span className="text-xs text-gray-600">{when(entry)}</span>
@@ -322,7 +322,7 @@ export default function Communications() {
           <Outbox event={activeEvent} sheet={!!me.stationName} stations={stations} />
           {failed && <p role="alert" className="text-sm text-red-400">{failed}</p>}
           {/* Mode toggle */}
-          <div className="flex items-center gap-2">
+          <div className="edit-only flex items-center gap-2">
             <span className="self-center mr-2 text-xs text-gray-500">New entry</span>
             <div className="flex items-center gap-1 bg-gray-800 rounded-lg p-1">
               <button onClick={() => setComposeMode("communication")}
@@ -336,7 +336,7 @@ export default function Communications() {
             </div>
           </div>
 
-          {composeMode === "note" ? (
+          <div className="edit-only space-y-2 sm:space-y-3">{composeMode === "note" ? (
             <div className="flex gap-3 items-end">
               <textarea
                 value={noteContent}
@@ -419,7 +419,7 @@ export default function Communications() {
                 </button>
               </div>
             </>
-          )}
+          )}</div>
         </div>
       </div>
     </div>

@@ -1,3 +1,8 @@
+import { useEvent } from "@/components/EventContext";
+import { useMode } from "@/lib/mode";
+import { accessOf, MODULE_LABELS } from "@/lib/modules";
+import { DEFAULT_SECTIONS } from "@/lib/nav";
+import { arrange } from "@/lib/sidebar";
 import { useSite } from "@/lib/site";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect } from "react";
@@ -5,17 +10,20 @@ import { createPageUrl } from "@/utils";
 import { Radio, Users, MapPin, MessageSquare, Zap, ClipboardList, FileText, Shield } from "lucide-react";
 
 const features = [
-  { icon: Radio, label: "Frequencies", desc: "Manage radio channels, tones & modes", page: "Frequencies" },
-  { icon: MapPin, label: "Incident Map", desc: "Live GPS map of all stations", page: "IncidentMap" },
-  { icon: Users, label: "Operators", desc: "Track ham operators & license classes", page: "Operators" },
-  { icon: MessageSquare, label: "Communications", desc: "Net traffic log with priority tiers", page: "Communications" },
-  { icon: ClipboardList, label: "Assignments", desc: "Assign operators to stations & roles", page: "Assignments" },
-  { icon: FileText, label: "ICS Reports", desc: "Export ICS 201/204/205A/213/309", page: "EventReport" },
+  { icon: Radio, label: "Radio Frequencies", desc: "Manage radio channels, tones & modes", page: "Frequencies" },
+  { icon: MapPin, label: "Map", desc: "Live GPS map of all stations", page: "IncidentMap" },
+  { icon: Users, label: "Personnel", desc: "Track ham operators & license classes", page: "Operators" },
+  { icon: MessageSquare, label: "Communications Log", desc: "Net traffic log with priority tiers", page: "Communications" },
+  { icon: ClipboardList, label: "Personnel Assignments", desc: "Assign operators to stations & roles", page: "Assignments" },
+  { icon: FileText, label: "Data Export", desc: "Export ICS 201/204/205A/213/309", page: "EventReport" },
 ];
 
 export default function Landing() {
   const brand = useSite().branding;
   const navigate = useNavigate();
+  const { activeEvent } = useEvent(), mode = useMode(), { sidebar } = useSite();
+  const can = (page) => accessOf(activeEvent, page, mode) !== "off";
+  const start = can("Dashboard") ? "Dashboard" : arrange(DEFAULT_SECTIONS, sidebar).flatMap((g) => g.items).find((x) => MODULE_LABELS[x] && can(x)) || "Dashboard";
 
   useEffect(() => {
     // When running as an installed PWA (standalone), redirect to the mobile volunteer entry
@@ -65,18 +73,18 @@ export default function Landing() {
         {/* CTA */}
         <div className="flex flex-col sm:flex-row items-center gap-4 mt-10">
           <Link
-            to={createPageUrl("Dashboard")}
+            to={createPageUrl(start)}
             className="flex items-center gap-2 px-8 py-3.5 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-bold rounded-xl text-sm transition-all shadow-lg shadow-cyan-500/20 hover:shadow-cyan-400/30 hover:scale-105"
           >
             <Shield className="w-4 h-4" />
-            Enter Operations Dashboard
+            {start === "Dashboard" ? "Enter Operations Dashboard" : `Go to ${MODULE_LABELS[start]}`}
           </Link>
-          <Link
+          {can("Events") && <Link
             to={createPageUrl("Events")}
             className="flex items-center gap-2 px-8 py-3.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white font-semibold rounded-xl text-sm transition-all"
           >
             Manage Events
-          </Link>
+          </Link>}
         </div>
 
         {/* Signal bars decoration */}
@@ -92,7 +100,7 @@ export default function Landing() {
         <div className="max-w-5xl mx-auto">
           <h2 className="text-center text-white font-semibold text-lg mb-10">Everything you need for event comms</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            {features.map(({ icon: Icon, label, desc, page }) => (
+            {features.filter((f) => can(f.page)).map(({ icon: Icon, label, desc, page }) => (
               <Link
                 key={page}
                 to={createPageUrl(page)}

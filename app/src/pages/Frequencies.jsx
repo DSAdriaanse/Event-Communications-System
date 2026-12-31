@@ -1,3 +1,4 @@
+import { useAccess } from "@/lib/mode";
 import NetNote, { FromNet } from "@/components/NetNote";
 import { onResync } from "@/api/live";
 import { useList } from "@/lib/site";
@@ -76,7 +77,7 @@ export default function Frequencies() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(empty);
   const [loading, setLoading] = useState(true);
-  const { activeEventId, activeEvent } = useEvent();
+  const { activeEventId, activeEvent } = useEvent(), { canEdit } = useAccess();
 
   const load = async () => {
     setLoading(true);
@@ -126,7 +127,7 @@ export default function Frequencies() {
                 <Download className="w-4 h-4" /> ICS-205A
               </button>
             )}
-            <button onClick={openNew} className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
+            <button onClick={openNew} className="edit-only flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
               <Plus className="w-4 h-4" /> Add Frequency
             </button>
           </div>
@@ -135,7 +136,7 @@ export default function Frequencies() {
         <NetNote col="frequencies" event={activeEvent} />
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
           <div className="hidden md:grid grid-cols-[24px_1fr_1fr_1fr_1fr_1fr_auto] px-4 py-3 border-b border-gray-800 text-xs text-gray-500 font-medium uppercase tracking-wider gap-3">
-            <span></span><span>Name</span><span>Freq (MHz)</span><span>Tone</span><span>Mode</span><span>Use</span><span className="text-right">Actions</span>
+            <span></span><span>Name</span><span>Freq (MHz)</span><span>Tone</span><span>Mode</span><span>Use</span><span className="edit-grip text-right">Actions</span>
           </div>
           {loading ? (
             <div className="p-8 text-center text-gray-600">Loading...</div>
@@ -147,14 +148,14 @@ export default function Frequencies() {
                 {(provided) => (
                   <div ref={provided.innerRef} {...provided.droppableProps}>
                     {freqs.map((f, index) => (
-                      <Draggable key={f.id} draggableId={f.id} index={index}>
+                      <Draggable key={f.id} draggableId={f.id} index={index} isDragDisabled={!canEdit}>
                         {(provided, snapshot) => (
                           <div
                             ref={provided.innerRef}
                             {...provided.draggableProps}
                             className={`grid grid-cols-[16px_minmax(0,1fr)_auto] md:grid-cols-[24px_1fr_1fr_1fr_1fr_1fr_auto] px-4 py-3.5 border-b border-gray-800/50 items-center gap-3 transition-colors ${snapshot.isDragging ? "bg-gray-700" : "hover:bg-gray-800/40"}`}
                           >
-                            <div {...provided.dragHandleProps} className="text-gray-600 hover:text-gray-400 cursor-grab active:cursor-grabbing">
+                            <div {...provided.dragHandleProps} className="edit-grip text-gray-600 hover:text-gray-400 cursor-grab active:cursor-grabbing">
                               <GripVertical className="w-4 h-4" />
                             </div>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 md:contents">
@@ -167,8 +168,8 @@ export default function Frequencies() {
                             {f.from_net && <span className="md:col-start-2 md:col-span-5 md:row-start-2"><FromNet row={f} tz={activeEvent?.timezone} /></span>}
                             </div>
                             <div className="flex items-center justify-end gap-2">
-                              <button onClick={() => openEdit(f)} className="p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>
-                              <button onClick={() => del(f.id)} className="p-1.5 text-gray-500 hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
+                              <button onClick={() => openEdit(f)} className="edit-only p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>
+                              <button onClick={() => del(f.id)} className="edit-only p-1.5 text-gray-500 hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
                             </div>
                           </div>
                         )}

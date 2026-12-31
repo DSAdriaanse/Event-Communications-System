@@ -102,20 +102,20 @@ function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz, b
           {twin && !bulk && (
             <div data-double className="mt-2 rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-xs text-amber-400">
               May be the same as: <b>{twin.type}, {twin.item}</b>, {formatEventTime(twin.made_at || twin.created_date, tz, false)}, {twin.status}
-              <span className="flex gap-2 mt-2"><button onClick={() => onSame(req, true)} className="px-3 py-1.5 rounded-lg font-semibold bg-amber-400 text-gray-950">Same request</button><button onClick={() => onSame(req, false)} className="px-3 py-1.5 rounded-lg font-semibold bg-gray-800 text-gray-200">Keep both</button></span>
+              <span className="edit-only flex gap-2 mt-2"><button onClick={() => onSame(req, true)} className="px-3 py-1.5 rounded-lg font-semibold bg-amber-400 text-gray-950">Same request</button><button onClick={() => onSame(req, false)} className="px-3 py-1.5 rounded-lg font-semibold bg-gray-800 text-gray-200">Keep both</button></span>
             </div>)}
         </div>
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
         <span className={`text-xs font-semibold ${STATUS_COLORS[req.status]}`}>{STATUS_ICONS[req.status]} {req.status}</span>
         {!bulk && !isNetRow(req.id) && <>
-        {!req.acknowledged && <button onClick={() => onAck([req])} className="text-xs font-semibold text-red-400 hover:text-white border border-red-500/50 hover:bg-red-500/20 px-2 py-1 rounded">ACK</button>}
+        {!req.acknowledged && <button onClick={() => onAck([req])} className="edit-only text-xs font-semibold text-red-400 hover:text-white border border-red-500/50 hover:bg-red-500/20 px-2 py-1 rounded">ACK</button>}
         <select value={req.status} onChange={e => updateStatus(req, e.target.value)}
           className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-xs text-gray-300 focus:outline-none focus:border-cyan-500/50">
           {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
-        <button onClick={() => openEdit(req)} className="text-gray-600 hover:text-cyan-400 transition-colors text-xs px-2 py-1 bg-gray-800 rounded">Edit</button>
-        <button onClick={() => deleteReq(req.id)} title="Delete request" aria-label="Delete request" className="text-gray-600 hover:text-red-400 transition-colors"><X className="w-4 h-4" /></button>
+        <button onClick={() => openEdit(req)} className="edit-only text-gray-600 hover:text-cyan-400 transition-colors text-xs px-2 py-1 bg-gray-800 rounded">Edit</button>
+        <button onClick={() => deleteReq(req.id)} title="Delete request" aria-label="Delete request" className="edit-only text-gray-600 hover:text-red-400 transition-colors"><X className="w-4 h-4" /></button>
         </>}
       </div>
     </div>
@@ -335,11 +335,11 @@ export default function ResourceRequests() {
           </div>
           <div className="flex items-center gap-2">
             <button onClick={() => bulk ? exitBulk() : setBulk(true)} data-bulk-toggle
-              className={`flex items-center gap-2 whitespace-nowrap px-4 py-2 font-semibold rounded-lg text-sm transition-all border ${bulk ? "bg-cyan-500/15 border-cyan-400 text-cyan-300" : "bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700"}`}>
+              className={`edit-only flex items-center gap-2 whitespace-nowrap px-4 py-2 font-semibold rounded-lg text-sm transition-all border ${bulk ? "bg-cyan-500/15 border-cyan-400 text-cyan-300" : "bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700"}`}>
               <ListChecks className="w-4 h-4" /> {bulk ? "Done" : "Bulk edit"}
             </button>
             <button onClick={openNew}
-              className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
+              className="edit-only flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
               <Plus className="w-4 h-4" /> New Request
             </button>
           </div>
@@ -348,7 +348,7 @@ export default function ResourceRequests() {
         <Outbox event={activeEvent} stations={stations} sheet={!!me.stationName} />
         {fresh.length > 0 && !bulk && (
           <div data-new-requests className="flex flex-wrap items-center gap-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm text-red-400"><span className="new-dot w-2.5 h-2.5 rounded-full bg-red-500" /><b className="flex-1">{fresh.length} new {fresh.length === 1 ? "request" : "requests"}</b>
-            {fresh.length > 1 && <button onClick={() => { if (confirm(`Acknowledge all ${fresh.length} new requests?`)) ack(fresh); }} className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-red-500/50 hover:bg-red-500/20">ACK all</button>}</div>)}
+            {fresh.length > 1 && <button onClick={() => { if (confirm(`Acknowledge all ${fresh.length} new requests?`)) ack(fresh); }} className="edit-only px-3 py-1.5 rounded-lg text-xs font-semibold border border-red-500/50 hover:bg-red-500/20">ACK all</button>}</div>)}
 
         {/* Bulk edit bar */}
         {bulk && (

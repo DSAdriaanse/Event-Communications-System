@@ -92,7 +92,7 @@ function Updates({ event, races }) {
   return (
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-3xl mx-auto space-y-5">
-        <div><h1 className="text-2xl font-bold text-white">Station Data Update (radio)</h1><p className="text-gray-500 text-sm mt-1">For a station without internet: what it needs to know, as text or a file to send over the radio. The station loads it on its Data Transmit page.</p></div>
+        <div><h1 className="text-2xl font-bold text-white">Station Data Update (radio)</h1><p className="text-gray-500 text-sm mt-1">For a station without internet: what it needs to know, as text or a file to send over the radio. The station loads it on its Data Exchange page.</p></div>
         {error && <p role="alert" className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3">{error}</p>}
         <section className={card}>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-gray-400">

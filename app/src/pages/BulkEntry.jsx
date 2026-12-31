@@ -123,7 +123,7 @@ function Sheet({ event }) {
   const before = loaded && data.forms.find((x) => x.sheet === loaded.sheet), missing = !loaded ? [] : (before ? String(before.missing || "").split(",").map(Number).filter(Boolean) : Array.from({ length: loaded.total }, (_, i) => i + 1)).filter((n) => !loaded.got.includes(n));
   const say = (list) => `${list.length === 1 ? "line" : "lines"} ${list.join(", ")}`;
 
-  /** A message from a station's Data Transmit page: its lines become rows, to look through and save like any other form. */
+  /** A message from a station's Data Exchange page: its lines become rows, to look through and save like any other form. */
   const load = (text) => {
     const m = readMessage(text, { eventId: event.id, tz, now: t });
     if (m.error) { setMessage(m.error); return; }
@@ -226,7 +226,7 @@ function Sheet({ event }) {
         )}
         {loading && (
           <div data-load className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); }}>
-            <p className="text-sm text-gray-400">A message from a station&apos;s Data Transmit page. Paste everything you received, or drop the file here. Text around it does not matter.</p>
+            <p className="text-sm text-gray-400">A message from a station&apos;s Data Exchange page. Paste everything you received, or drop the file here. Text around it does not matter.</p>
             <textarea aria-label="Received message" value={raw} rows={7} autoFocus spellCheck={false} onChange={(e) => setRaw(e.target.value)} placeholder="ECS1 02-A7 ..." className={`${field} w-full font-mono text-xs`} />
             <div className="flex flex-wrap items-center gap-3"><button type="button" disabled={!raw.trim()} onClick={() => load(raw)} className="px-4 py-2 rounded-lg text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-gray-950">Load</button><input type="file" aria-label="Message file" accept=".txt,text/plain" onChange={(e) => { loadFile(e.target.files[0]); e.target.value = ""; }} className="text-sm text-gray-400" /></div>
           </div>)}

@@ -1,3 +1,4 @@
+import { useMode } from "@/lib/mode";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlarmClock, AlertTriangle, Clock, Volume2, VolumeX, X } from "lucide-react";
@@ -18,7 +19,7 @@ const AGAIN_MS = 5 * 60 * 1000;
 
 /** Cards in the corner of every page, for whoever is net control: 5 minutes before a task, when it is due, and when it is overdue. */
 export default function TaskAlerts({ event }) {
-  const { isAdmin } = useAuth();
+  const { isAdmin } = useAuth(), as = useMode();
   const { mode, sound } = useAlertPrefs();
   const [test, setTest] = useState(false);
   useEffect(() => onTestAlert(() => { setTest(true); chime(true); }), []);
@@ -28,7 +29,7 @@ export default function TaskAlerts({ event }) {
   const [error, setError] = useState("");
   const rung = useRef(null);
 
-  const mine = mode === "on" || (mode === "auto" && (isAdmin || isNetControl(myCallsign(), event, assignments, t, operators)));
+  const mine = mode === "on" || (mode === "auto" && (isAdmin || as === "nco" || isNetControl(myCallsign(), event, assignments, t, operators)));
   const on = !!event && event.status === "Active" && isModuleEnabled(event, "NetControl") && mine;
   const key = (x) => `${x.state.due}:${x.state.level}`;
   const cards = !on || !tasks ? [] : tasks.filter((x) => x.state.level !== "ok" && !(closed[x.id]?.key === key(x) && (x.state.level !== "overdue" || t - closed[x.id].at < AGAIN_MS)));

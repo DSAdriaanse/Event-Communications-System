@@ -76,13 +76,13 @@ station has **Select group**. Applying asks first, skips requests that already h
 Requests hidden by a filter are never changed. **Done** leaves bulk mode.
 
 ### Races and courses
-Optional. On the **Races** page an admin adds a race for each distance or start in the event, with a name, a short label, a color and a start
+Optional. On the **Races** page net control or an admin adds a race for each distance or start in the event, with a name, a short label, a color and a start
 time. Each race has a **course**: its stops in order, with a mile and an optional cutoff. A stop is one visit, so a station that is passed
 several times is listed several times ("visit 2 of 3"). **Repeat a section** adds laps. **Draft from a track** fills a course in
 from a GPX or KML file on the Map: it finds the stations the track passes, in order, with their miles, and can add positions for
 waypoints that have none. A course is saved as a whole.
 Bibs are put in a race one by one or with the CSV import (a `race` column with the race's name or label, or one race for the whole file). With two
-or more races, bibs show the race's label. Operators can see courses but not change them. Duplicating an event copies races and courses
+or more races, bibs show the race's label. A Station Operator can see courses but not change them. Duplicating an event copies races and courses
 without their dates. The JSON export does not contain races yet.
 
 ### Bib tracking: seen only, or in and out
@@ -150,9 +150,9 @@ form or enters it on the phone. Requests, bibs and messages keep the code, and t
 - The page always has the same parts as the paper form. If Resource Requests, Bib Entry or the Communications Log is switched off for the event, a note says so; entries are still saved.
 - A bib that is here already is left out unless asked. A request that looks like another one is saved and marked, never dropped.
 
-### Data Transmit: entries as text or a file
+### Data Exchange: entries as text or a file
 
-For a station whose laptop has no internet, but has a radio program. **Data Transmit** turns what is waiting on the device into a message, to copy as text or save as a file: Winlink, VARA, fldigi, a USB stick. ECS does not control the radio.
+For a station whose laptop has no internet, but has a radio program. **Data Exchange** turns what is waiting on the device into a message, to copy as text or save as a file: Winlink, VARA, fldigi, a USB stick. ECS does not control the radio.
 
 ```
 ECS1 02-A7 K7QXP 31DEC 1425 2 LINES FROM CASA BLANCA BY N0CALL *N10
@@ -170,7 +170,7 @@ END 02-A7
 
 ### Station Data Update: the way back
 
-**Station Data Update** (at net control) makes a text for one station: runners due there with the times from Timing, also those who will get there after it closes; runners who are late at the station before and may have been missed there ("maybe on the way"); messages to that station or ALL NET from the last 12 hours; the state of its requests; closing times, assignments and frequencies; and the confirmation codes of its messages that arrived completely. The last known position of every runner is an option. The station loads it on **Data Transmit > From net control**.
+**Station Data Update** (at net control) makes a text for one station: runners due there with the times from Timing, also those who will get there after it closes; runners who are late at the station before and may have been missed there ("maybe on the way"); messages to that station or ALL NET from the last 12 hours; the state of its requests; closing times, assignments and frequencies; and the confirmation codes of its messages that arrived completely. The last known position of every runner is an option. The station loads it on **Data Exchange > From net control**.
 
 ```
 ECSU1 02-U5 K7QXP FROM 4 31DEC 2330 4 LINES FOR CASA BLANCA BY N0CALL *7AM
@@ -204,13 +204,24 @@ The Communications Log, Resource Requests and Bib Entry show an entry in their l
 
 Somebody who is signed in to full ECS goes on in Mobile Entry as the operator and station in the sidebar, also offline, with **Full ECS** to go back. On a phone that signed in to Mobile Entry itself, **Leave** signs out, and asks first when there is no connection to sign in again.
 
+### Modes
+
+Under **Operator** and **Station** in the sidebar is the **Mode**: **Net Control**, **Station Operator** or **Station Crew** (a volunteer without a radio). It decides which pages are in the sidebar and which of them can be changed. Anybody can switch at any time, also without a connection and without a PIN, so nobody is locked out when a station has to take over the net. A page that is only to read has a button to switch.
+
+- **Pages by mode** in Events > Edit (admins) has every page with **Off**, **Read** or **Modify** for each mode, per event. It is in the order and the sections of the sidebar, which are set in ECS Configuration. **Reset to standard** brings back the table that a new event starts with. Pages that are only for entering (Mobile Entry, Data Exchange, Station Data Entry, Station Data Update) have no Read. An event from before there were modes keeps its switched-off modules off for everybody.
+- **Mode at sign-in** on the Personnel page is what somebody starts with who chooses that callsign, at sign-in or in the sidebar. Without one it is Station Operator.
+- **Net Control** also turns on the alerts of the NCO Task Assistant.
+- An admin has every page, and can choose a mode to see what it looks like. Pages that are off for everybody are dimmed.
+
+Modes arrange the pages. They are not a data-access rule: whoever has the event PIN can change everything in the event, except its name, PIN, status and this table.
+
 ### Station Connectivity
 
 A page to look at, with every station of the event:
 
 - **Internet**: **Live** (since when), **Intermittent** (the connection was lost three times or more in the last hour), **Dead for 12 min**, or **Never connected**. A station is connected while a device with that station in its sidebar, or on Mobile Entry, has ECS open; it reports every minute. A phone with its screen off, or somebody who works offline by choice, shows as dead.
 - **Signed in there**: the callsigns that were at that station's devices, since when, or until when.
-- **Last heard**: the latest of the internet and the radio. Radio is what net control wrote down for the station: a form, a message from Data Transmit or a log entry from that station.
+- **Last heard**: the latest of the internet and the radio. Radio is what net control wrote down for the station: a form, a message from Data Exchange or a log entry from that station.
 
 **Positions / Stations** has the same in short: Online, Offline for 12 min, Radio, or No contact yet.
 
@@ -276,7 +287,7 @@ pressed Done: either every so often (every 2 hours, counted from 00:15) or at se
 tasks, spread over the hour. **Done** covers everything up to now, or the next time if nothing is open, and is written to the event log.
 
 Whoever is net control gets a card at the bottom right of every page 5 minutes before a task, when it is due, and when it is 5 minutes overdue, with a sound for
-the last two. Net control is everybody signed in with the admin PIN, the event's net control callsign, or an operator with the
+the last two. Net control is everybody in the mode Net Control or signed in with the admin PIN, the event's net control callsign, or an operator with the
 role **Net Control Operator**: on an assignment during its times, or on the operator if there is no such assignment.
 Under **Alerts on this device** it can also be always on or off. The page says why there are no alerts, and **Test alert** shows one. Cards only appear while the event is **Active**, and need ECS to be open in the browser.
 
@@ -361,7 +372,6 @@ Tucson GMRS Association, Inc. use it free of charge under a grant from the autho
 
 ## Notes
 
-* **Module switches:** in Events > Edit, an admin can switch each module on or off per event. Operators of that event no longer see disabled modules in the sidebar (or on the mobile entry tabs) and get a notice if they open the URL; admins see everything, with disabled modules dimmed. This is a UI-level switch, not a data-access rule.
 * Access is PIN based (admin PIN, per-event PIN); there are no individual user accounts.
 * Documents are links to files hosted elsewhere.
 * E-mail goes through your own SMTP server.

@@ -1,3 +1,4 @@
+import { useAccess } from "@/lib/mode";
 import StationLink, { useStationLinks } from "@/components/StationLink";
 import { onResync } from "@/api/live";
 import ListSelect from "@/components/ListSelect";
@@ -38,7 +39,7 @@ export default function AideStations() {
   const [assetInput, setAssetInput] = useState("");
   const [loading, setLoading] = useState(true);
   const [copyTimes, setCopyTimes] = useState(false);
-  const { activeEventId, activeEvent } = useEvent();
+  const { activeEventId, activeEvent } = useEvent(), { canEdit } = useAccess();
   const links = useStationLinks(activeEventId);
   const tz = activeEvent?.timezone || "America/Phoenix";
 
@@ -144,14 +145,14 @@ export default function AideStations() {
             <h1 className="text-2xl font-bold text-white">Positions / Stations</h1>
             <p className="text-gray-500 text-sm mt-1">{stations.length} positions configured{activeEvent ? ` · ${activeEvent.name}` : ""}</p>
           </div>
-          <button onClick={openNew} className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
+          <button onClick={openNew} className="edit-only flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
             <Plus className="w-4 h-4" /> Add Position
           </button>
         </div>
 
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
           <div className="hidden md:grid grid-cols-[24px_auto_1fr_1fr_8rem_9rem_auto] px-4 py-3 border-b border-gray-800 text-xs text-gray-500 font-medium uppercase tracking-wider gap-3">
-            <span></span><span>ID</span><span>Name / Type</span><span>Frequencies</span><span>Status</span><span>Contact</span><span className="text-right">Actions</span>
+            <span></span><span>ID</span><span>Name / Type</span><span>Frequencies</span><span>Status</span><span>Contact</span><span className="edit-grip text-right">Actions</span>
           </div>
           {loading ? (
             <div className="p-8 text-center text-gray-600">Loading...</div>
@@ -163,14 +164,14 @@ export default function AideStations() {
                 {(provided) => (
                   <div ref={provided.innerRef} {...provided.droppableProps}>
                     {stations.map((st, index) => (
-                      <Draggable key={st.id} draggableId={st.id} index={index}>
+                      <Draggable key={st.id} draggableId={st.id} index={index} isDragDisabled={!canEdit}>
                         {(provided, snapshot) => (
                           <div
                             ref={provided.innerRef}
                             {...provided.draggableProps}
                             className={`grid grid-cols-[16px_minmax(0,1fr)_auto] md:grid-cols-[24px_auto_1fr_1fr_8rem_9rem_auto] px-4 py-3.5 border-b border-gray-800/50 items-center gap-3 transition-colors ${snapshot.isDragging ? "bg-gray-700" : "hover:bg-gray-800/40"}`}
                           >
-                            <div {...provided.dragHandleProps} className="text-gray-600 hover:text-gray-400 cursor-grab active:cursor-grabbing">
+                            <div {...provided.dragHandleProps} className="edit-grip text-gray-600 hover:text-gray-400 cursor-grab active:cursor-grabbing">
                               <GripVertical className="w-4 h-4" />
                             </div>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 md:contents">
@@ -199,8 +200,8 @@ export default function AideStations() {
                             <span className="order-3 md:order-none">{links && <StationLink link={links[st.id]} />}</span>
                             </div>
                             <div className="flex items-center justify-end gap-2">
-                              <button onClick={() => openEdit(st)} className="p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>
-                              <button onClick={() => del(st.id)} className="p-1.5 text-gray-500 hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
+                              <button onClick={() => openEdit(st)} className="edit-only p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>
+                              <button onClick={() => del(st.id)} className="edit-only p-1.5 text-gray-500 hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
                             </div>
                           </div>
                         )}

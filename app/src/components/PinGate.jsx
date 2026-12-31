@@ -1,3 +1,4 @@
+import { forgetMode, setMode as setDeviceMode } from "@/lib/mode";
 import { setWho, stationIn, who as thisDevice } from "@/lib/who";
 import Logo from "@/components/Logo";
 import { useSite } from "@/lib/site";
@@ -123,6 +124,7 @@ function LoginScreen({ events, onAuth, notice }) {
     // left empty: what this device had stays, and the sidebar shows it
     const st = stations.find(s => s.id === stationId);
     setWho({ ...(callsign ? { callsign } : {}), ...(st ? { station: st } : {}) });
+    if (callsign) setDeviceMode(operators.find(o => o.callsign === callsign)?.default_mode || "");      // none set: Station Operator
     onAuth({ role: "user", eventId: selectedEventId }, selectedEventId, stationId, callsign);
   };
 
@@ -358,6 +360,7 @@ export function PinGateProvider({ children }) {
   }, [auth, eventId]);
 
   const logout = () => {
+    forgetMode();
     setWorkOffline(false);         // the next one here signs in, which needs the server
     clearSession();       // first, so this is not mistaken for a cancelled session
     pb.authStore.clear();

@@ -1,5 +1,5 @@
 import { useEvent } from "@/components/EventContext";
-import { useAuth } from "@/components/PinGate";
+import { useAccess } from "@/lib/mode";
 import { BookOpen } from "lucide-react";
 import RichText, { RichView } from "@/components/RichText";
 import { SaveButton, SharedTextNotice } from "@/components/SharedTextStatus";
@@ -29,7 +29,7 @@ function RichSection({ title, description, text, canEdit }) {
 
 export default function ConOps() {
   const { activeEvent, activeEventId } = useEvent();
-  const { canEdit } = useAuth();
+  const { canEdit } = useAccess();
 
   const text = useSharedText("conops_comms");
 
