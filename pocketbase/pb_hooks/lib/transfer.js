@@ -103,7 +103,12 @@ function insert(tx, col, r) {
   // the bib may have been changed in the file. "" marks a double from before there was one record for a bib
   if (col.name === "participants" && r.bib_key !== "") rec.set("bib_key", `${r.event_id}:${String(r.bib_number || "").trim().toUpperCase()}`);
   files.forEach(([k, v]) => rec.set(k, $filesystem.fileFromBytes(Buffer.from(v.base64, "base64"), v.name)));
-  if (files.length) { tx.save(rec); return; }                       // the file has to be stored too
+  if (files.length) {                                               // the file has to be stored too
+    // with a new id: the files of a record that made way are deleted by its id, after this. Nothing points at a document
+    rec.set("id", $security.randomStringWithAlphabet(15, "abcdefghijklmnopqrstuvwxyz0123456789"));
+    tx.save(rec);
+    return;
+  }
   try { tx.validate(rec); } catch (err) { throw wrong(col.name, r, String((err && err.message) || err)); }
   try { tx.db().insert(col.name, rec.dbExport(tx)).execute(); } catch (err) { throw wrong(col.name, r, /UNIQUE/i.test(String(err)) ? "it is in the file twice, or on this server already" : String(err)); }
 }
