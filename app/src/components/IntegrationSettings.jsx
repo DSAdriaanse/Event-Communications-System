@@ -130,7 +130,7 @@ export default function IntegrationSettings() {
           <h2 className="text-sm font-semibold text-white">Map tile server</h2>
         </div>
         <p className="text-xs text-gray-500 mb-3">
-          Where the Event Map gets its background tiles. Leave the URL empty for the default (OpenStreetMap, no key). Use
+          Where the Map gets its background tiles. Leave the URL empty for the default (OpenStreetMap, no key). Use
           <code className="mx-1 text-cyan-300">{"{key}"}</code> in the URL where the provider wants the API key.
           Every logged-in browser loads the tiles itself, so this key is visible to your operators (use a provider's
           domain restriction if you can).

@@ -12,7 +12,7 @@
 // 02-U5 is the 5th update for station 02. FROM 4: it has only what changed since the 4th; FROM 0: it has everything. The server keeps what
 // was in each update, so a difference is taken from what the station has, not from what net control thinks it has.
 //
-//   DUE   bibs expected at this station, with the time (the same as on Race Timing)     NEXT  expected next, no time yet: still at the station before, or no pace known
+//   DUE   bibs expected at this station, with the time (the same as on Timing)     NEXT  expected next, no time yet: still at the station before, or no pace known
 //   MAYBE should have been reported at the station before by now, but was not: may be on the way here all the same, with the time that would be
 //   GONE  no longer expected here     POS   last known: station code, entry, day, bib/time     NOPOS  not known anymore
 //   CUT closing times, REQ this station's requests, ASG who is assigned, FRQ frequencies: always the whole list, "NONE" when it is empty
@@ -43,7 +43,7 @@ export function stateFor({ station, stations, rows, participants, races, stops, 
   rows.forEach(({ p, race, w }) => {
     if (w.level === "waiting") return;
     const reach = (s) => w.from + ((s.mile - w.mile) / w.pace) * 60 * MIN;
-    // Race Timing looks for somebody who would get here after it closed at the next station, but this is where they come first
+    // Timing looks for somebody who would get here after it closed at the next station, but this is where they come first
     const late = w.skipped?.[0]?.station_id === station.id ? w.skipped[0] : null;
     if (late) due[bibOut(p.bib_number)] = minute(reach(late));
     else if (w.next?.station_id === station.id) due[bibOut(p.bib_number)] = w.due && w.level !== "in" ? minute(w.due) : 0;
@@ -107,7 +107,7 @@ const LINE = /(?<![^ ])(\d{1,3}) ((?:MSG|GOT|REQ|DUE|MAYBE|NEXT|GONE|CUT|ASG|FRQ
 /** { error } or { ref, number, base, sentAt (ms), station, by, total, lines: { n: text }, missing: [n] }. Text around it is ignored. */
 export function readUpdate(raw, { eventId, tz, now }) {
   const text = flat(String(raw || "").split(/\r?\n/).map((l) => l.replace(/^[>\s]+/, "")).join(" ")), starts = [...text.matchAll(/(?<![^ ])ECSU\d+ /gi)].map((m) => m.index);
-  if (!starts.length) return { error: /(?<![^ ])ECS\d+ /i.test(text) ? "This is a message from a station to net control, not an update. Net control loads it on Bulk Entry." : "There is no update from net control in this text." };
+  if (!starts.length) return { error: /(?<![^ ])ECS\d+ /i.test(text) ? "This is a message from a station to net control, not an update. Net control loads it on Station Data Entry." : "There is no update from net control in this text." };
   const refs = new Set(starts.map((i) => (text.slice(i).split(" ")[1] || "").toUpperCase()));
   if (refs.size > 1) return { error: `There are ${refs.size} updates in this text. Load them one at a time.` };
   const end = text.slice(starts[0]).search(/ \*[0-9A-Z]{3}(?![^ ])/i), h = HEAD.exec(text.slice(starts[0], starts[0] + end + 5));

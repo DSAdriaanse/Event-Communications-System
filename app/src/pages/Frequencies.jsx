@@ -116,7 +116,7 @@ export default function Frequencies() {
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex-1 min-w-[11rem]">
-            <h1 className="text-2xl font-bold text-white">Frequencies</h1>
+            <h1 className="text-2xl font-bold text-white">Radio Frequencies</h1>
             <p className="text-gray-500 text-sm mt-1">{freqs.length} frequencies configured{activeEvent ? ` · ${activeEvent.name}` : ""}</p>
           </div>
           <div className="flex items-center gap-2">

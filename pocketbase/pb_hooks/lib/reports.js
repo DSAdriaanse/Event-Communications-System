@@ -116,7 +116,7 @@ function buildICS201Html({ event, stations, assignments, operators, frequencies,
     </tr>`).join('')}</tbody></table>`}
 </div>
 <div class="section">
-  <div class="section-title">6. Bib Tracker Snapshot (${sortedBibsList.length} participants)</div>
+  <div class="section-title">6. Bib Snapshot (${sortedBibsList.length} participants)</div>
   ${sortedBibsList.length === 0 ? '<p style="color:#aaa;font-style:italic">No participants tracked.</p>' :
     `<table><thead><tr><th>Bib #</th><th>Name</th><th>Status</th><th>Last Seen At</th><th>Last Update</th></tr></thead>
     <tbody>${sortedBibsList.map(p => `<tr>
@@ -393,7 +393,7 @@ ${cards}
 </body></html>`;
 }
 
-// ── Bib Tracker Report ────────────────────────────────────────────────────────
+// ── Bib Report ────────────────────────────────────────────────────────
 function buildBibReportHtml({ event, participants, bibUpdates }) {
   const incidentName = event?.incident_name || event?.name || 'Unknown';
   const date = event?.date || new Date().toISOString().split('T')[0];
@@ -452,7 +452,7 @@ function buildBibReportHtml({ event, participants, bibUpdates }) {
   .footer { margin-top: 20px; font-size: 9pt; color: #999; text-align: right; border-top: 1px solid #ddd; padding-top: 8px; }
   @media print { body { margin: 10mm; } }
 </style></head><body>
-<h2>Bib Tracker Report</h2>
+<h2>Bib Report</h2>
 <div class="subtitle">${brand.suite()}</div>
 <div class="meta">${incidentName} · ${event?.name || ''} · ${date}</div>
 <div class="stats">
@@ -749,11 +749,11 @@ function buildFullReportHtml({ event, messages, allLogs, stations, assignments, 
   <table><thead><tr><th>Opened</th><th>Closed</th><th>Duration</th><th>Station</th><th>Type</th><th>Item</th><th>Qty</th><th>Priority</th><th>Status</th><th>Req By</th><th>Fulfilled By</th><th>Notes</th></tr></thead>
   <tbody>${resourceRows || "<tr><td colspan='12' style='color:#aaa;font-style:italic'>No resource requests</td></tr>"}</tbody></table>
 </div>
-<div class="section"><div class="section-title">🏃 Bib Tracker — Participant List (${participants.length} bibs)</div>
+<div class="section"><div class="section-title">🏃 Bibs — Participant List (${participants.length} bibs)</div>
   <table><thead><tr><th>Bib #</th><th>Name</th><th>Status</th><th>Last Location</th><th>Last Update</th><th>Notes</th></tr></thead>
   <tbody>${bibListRows || "<tr><td colspan='6' style='color:#aaa;font-style:italic'>No participants</td></tr>"}</tbody></table>
 </div>
-<div class="section"><div class="section-title">🏃 Bib Tracker — Activity Log</div>
+<div class="section"><div class="section-title">🏃 Bibs — Activity Log</div>
   ${bibDetailSections || "<p style='color:#aaa;font-style:italic'>No participants.</p>"}
 </div>
 <div class="footer">${brand.suite()} · Generated ${nowTz(tz)} · ${event?.name || ''}</div>

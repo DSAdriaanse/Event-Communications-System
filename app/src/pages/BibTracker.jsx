@@ -120,7 +120,7 @@ export default function BibTracker() {
       <div className="min-h-screen bg-gray-950 flex items-center justify-center">
         <div className="text-center text-gray-500">
           <Users className="w-12 h-12 mx-auto mb-3 opacity-30" />
-          <p>Select an event to use the Bib Tracker.</p>
+          <p>Select an event to use Bib Entry.</p>
         </div>
       </div>
     );
@@ -132,7 +132,7 @@ export default function BibTracker() {
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex-1 min-w-[11rem]">
-            <h1 className="text-2xl font-bold text-white">Bib Tracker</h1>
+            <h1 className="text-2xl font-bold text-white">Bib Entry</h1>
             <p className="text-gray-500 text-sm mt-1">{activeEvent?.name}</p>
           </div>
           <div className="flex gap-2">

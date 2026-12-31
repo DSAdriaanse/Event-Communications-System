@@ -10,7 +10,7 @@ const LISTS = {
     items: ["Standby", "Active", "Closed", "Requested"] },
   license_class: { title: "License classes", about: "", at: [["operators", "license_class"]], fixed: [], items: ["General", "Technician", "Amateur Extra", "GMRS", "Other"] },
   operator_status: { title: "Operator status", about: "The dashboard counts Assigned. Off Duty can be hidden from the roster.", at: [["operators", "status"]], fixed: ["Assigned", "Off Duty"], items: ["Available", "Assigned", "En Route", "Off Duty", "Standby"] },
-  request_type: { title: "Resource request types", about: "Race Timing asks for Medical when a bib needs help.", at: [["resource_requests", "type"]], fixed: ["Medical"],
+  request_type: { title: "Resource request types", about: "Timing asks for Medical when a bib needs help.", at: [["resource_requests", "type"]], fixed: ["Medical"],
     items: ["SAG", "Food", "Water", "Medical", "Logistics", "Personnel", "Equipment", "Information", "Other"] },
   message_type: { title: "Message types", about: "For radio traffic in the log.", at: [["event_logs", "message_type"]], fixed: ["General", "Resource Request"],
     items: ["General", "Net Check-in", "Situation Report", "Resource Request", "Medical", "Alert"] },

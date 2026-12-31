@@ -53,7 +53,7 @@ export default function TimingReport() {
   return (
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-7xl mx-auto space-y-5">
-        <Link to="/BibWatch" className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-white"><ArrowLeft className="w-3.5 h-3.5" /> Race Timing</Link>
+        <Link to="/BibWatch" className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-white"><ArrowLeft className="w-3.5 h-3.5" /> Timing</Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex-1 min-w-[13rem]"><h1 className="text-2xl font-bold text-white">Timing Report</h1><p className="text-gray-500 text-sm mt-1">{activeEvent?.name} · as of {asOf}</p></div>
           {races.length > 1 && <select aria-label="Race" value={raceId} onChange={(e) => setRaceId(e.target.value)} className={control}><option value="">All races</option>{races.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}

@@ -112,7 +112,7 @@ ${issuedBy}
     </tr>`).join('')}</tbody></table>`}
 </div>
 <div class="section">
-  <div class="section-title">6. Bib Tracker Snapshot (${sortedBibs.length} participants)</div>
+  <div class="section-title">6. Bib Snapshot (${sortedBibs.length} participants)</div>
   ${sortedBibs.length === 0 ? '<p style="color:#aaa;font-style:italic">No participants tracked.</p>' :
     `<table><thead><tr><th>Bib #</th><th>Name</th><th>Status</th><th>Last Seen At</th><th>Last Update</th></tr></thead>
     <tbody>${sortedBibs.map(p => `<tr>

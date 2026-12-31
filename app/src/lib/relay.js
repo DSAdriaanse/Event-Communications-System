@@ -8,7 +8,7 @@ export const isEmergency = (e) => (e.kind === "request" || e.kind === "log") && 
 /** A request this old may be settled by now, so a person says if it is still needed. Not for what was read out already, or an emergency. */
 export const mustAsk = (e, t) => e.kind === "request" && !e.confirmed && !e.relayed && !isEmergency(e) && t - Date.parse(e.at) > STALE_MIN * MIN;
 
-/** What belongs on the sheet for the radio operator, in the order of the paper form and Bulk Entry: { requests, bibs, messages }. */
+/** What belongs on the sheet for the radio operator, in the order of the paper form and Station Data Entry: { requests, bibs, messages }. */
 export function relayList(entries) {
   const by = (a, b) => isEmergency(b) - isEmergency(a) || Date.parse(a.at) - Date.parse(b.at), e = entries.filter((x) => !x.refused);
   return { requests: e.filter((x) => x.kind === "request").sort(by), bibs: e.filter((x) => !x.kind).sort(by), messages: e.filter((x) => x.kind === "log" && x.data.type !== "note").sort(by) };

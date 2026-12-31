@@ -10,7 +10,7 @@ const Part = ({ title, hint, children }) => <div data-part={title} className="bo
 const Lines = ({ list }) => <ul className="text-sm text-gray-300 space-y-1">{list.map((x) => <li key={x}>{x.split(" | ").map((p, i) => <span key={i} className={i ? "before:content-['·'] before:mx-1.5 before:text-gray-600" : "text-white font-medium"}>{p}</span>)}</li>)}</ul>;
 const SAY = { IN: "in", OUT: "out", SEEN: "seen", DNF: "DNF", DNS: "DNS", FINISH: "finished", WITHDRAWN: "withdrawn" };
 
-/** On the Radio Exchange page: load an update from net control, and what this station knows from it. logged: bibs entered here since. */
+/** On the Data Transmit page: load an update from net control, and what this station knows from it. logged: bibs entered here since. */
 export default function FromNetControl({ event, station, stations, update, logged, onChange }) {
   const tz = event.timezone || "America/Phoenix";
   const [said, setSaid] = useState(null);
@@ -27,7 +27,7 @@ export default function FromNetControl({ event, station, stations, update, logge
   return (
     <section data-from-net className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-semibold text-white">From net control</h2>{s && <p data-have={update.have} className="text-xs text-gray-400">Update <b className="font-mono text-cyan-400">{update.have}</b>, as of {time(update.at)}{update.by ? `, by ${update.by}` : ""}</p>}</div>
-      <LoadText label="Update from net control" placeholder="ECSU1 02-U5 ..." onLoad={load} onError={(error) => setSaid({ error })} hint="Paste an update that you received over the radio, or drop the file here. Resource Requests, Bib Tracker and the Communications Log show it too while you are offline. It is only to look at, and is never sent back." />
+      <LoadText label="Update from net control" placeholder="ECSU1 02-U5 ..." onLoad={load} onError={(error) => setSaid({ error })} hint="Paste an update that you received over the radio, or drop the file here. Resource Requests, Bib Entry and the Communications Log show it too while you are offline. It is only to look at, and is never sent back." />
       {said?.error && <p role="alert" className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3">{said.error}</p>}
       {said && !said.error && !said.missing.length && <p role="status" data-taken className="text-sm text-emerald-400">{said.again ? `You have update ${said.number} already.` : `Update ${said.number} is complete.`}{said.confirmed.length ? ` Net control has ${said.confirmed.join(", ")}.` : ""}</p>}
       {p && <p data-pending className="flex items-start gap-2 text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3"><AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" /><span>{p.missing.length === 1 ? "Line" : "Lines"} {p.missing.join(", ")} of {p.ref} did not arrive or {p.missing.length === 1 ? "is" : "are"} damaged. Ask: &quot;{p.ref}, {p.missing.length === 1 ? "line" : "lines"} {p.missing.join(", ")} again&quot;, and load the answer here.{s ? " Until then you see the update before." : ""}</span></p>}

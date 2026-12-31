@@ -20,7 +20,7 @@ const field = "bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm t
 const main = "inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-gray-950";
 const other = "inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700";
 
-/** "Radio Exchange" (it was called Offline Station; the address stays the same). For a station without internet: what is waiting here as a text or a file for net control, to send over the radio. */
+/** "Data Transmit" (it was called Offline Station; the address stays the same). For a station without internet: what is waiting here as a text or a file for net control, to send over the radio. */
 export default function OfflineStation() {
   const { activeEvent, activeEventId } = useEvent();
   return activeEvent ? <Station key={activeEventId} event={activeEvent} /> : <div className="min-h-screen bg-gray-950 flex items-center justify-center text-sm text-gray-500">Select an event first.</div>;
@@ -63,7 +63,7 @@ function Station({ event }) {
   return (
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-3xl mx-auto space-y-5">
-        <div><h1 className="text-2xl font-bold text-white">Radio Exchange</h1><p className="text-gray-500 text-sm mt-1">No internet at your station? Send what you logged to net control over the radio, and load what comes back, as text or as a file: Winlink, VARA, fldigi, or a USB stick.</p></div>
+        <div><h1 className="text-2xl font-bold text-white">Data Transmit (radio)</h1><p className="text-gray-500 text-sm mt-1">No internet at your station? Send what you logged to net control over the radio, and load what comes back, as text or as a file: Winlink, VARA, fldigi, or a USB stick.</p></div>
         <Outbox event={event} stations={data.stations} />
         {error && <p role="alert" className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3">{error}</p>}
         <div className="bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-gray-400">
@@ -88,7 +88,7 @@ function Station({ event }) {
         {waiting.map((m) => <Message key={m.sheet} m={m} by={by} have={mine && m.station === mine.name ? update?.have : 0} left={m.lines.flatMap((l) => l.ids).filter((id) => onDevice.has(id)).length} onChange={() => again((n) => n + 1)} setError={setError} />)}
         <FromNetControl event={event} station={mine} stations={data.stations} update={update} logged={logged} onChange={() => again((n) => n + 1)} />
         {done.length > 0 && <section className={card} data-done><h2 className="text-sm font-semibold text-white">Net control has these</h2><ul className="text-sm text-gray-400 space-y-1">{done.map((m) => <li key={m.sheet}><b className="font-mono text-white">{m.sheet}</b> {m.station}, {formatEventDateTime(m.at, tz, false)}{m.form !== "-" ? `, confirmation ${m.form}` : ""}</li>)}</ul></section>}
-        <p className="text-xs text-gray-500">To log: <Link className="underline" to="/BibTracker">Bib Tracker</Link>, <Link className="underline" to="/ResourceRequests">Resource Requests</Link>, <Link className="underline" to="/Communications">Communications Log</Link>. Everything also goes out over the internet when the connection is back; net control does not get it twice.</p>
+        <p className="text-xs text-gray-500">To log: <Link className="underline" to="/BibTracker">Bib Entry</Link>, <Link className="underline" to="/ResourceRequests">Resource Requests</Link>, <Link className="underline" to="/Communications">Communications Log</Link>. Everything also goes out over the internet when the connection is back; net control does not get it twice.</p>
       </div>
     </div>
   );

@@ -250,7 +250,7 @@ ${wpts}
     <div className="h-[calc(100dvh-3rem-var(--bar)-var(--safe))] lg:h-[calc(100dvh-var(--bar))] pb-7 bg-gray-950 flex flex-col">
       <div className="flex-none px-4 py-3 sm:px-6 sm:py-4 border-b border-gray-800 bg-gray-900 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-white font-bold">Event Map</h1>
+          <h1 className="text-white font-bold">Map</h1>
           <p className="text-gray-500 text-xs">{validStations.length} of {stations.length} positions plotted</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

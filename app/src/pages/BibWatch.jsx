@@ -133,7 +133,7 @@ export default function BibWatch() {
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-6xl mx-auto space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex-1 min-w-[11rem]"><h1 className="text-2xl font-bold text-white">Race Timing</h1><p className="text-gray-500 text-sm mt-1">{activeEvent?.name}</p></div>
+          <div className="flex-1 min-w-[11rem]"><h1 className="text-2xl font-bold text-white">Timing</h1><p className="text-gray-500 text-sm mt-1">{activeEvent?.name}</p></div>
           {races.length > 1 && <select aria-label="Race" value={raceId} onChange={(e) => setRaceId(e.target.value)} className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
             <option value="">All races</option>{races.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>}
           <Link to="/TimingReport" className="flex items-center gap-2 px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold rounded-lg text-sm"><FileText className="w-4 h-4" /> Timing report</Link>

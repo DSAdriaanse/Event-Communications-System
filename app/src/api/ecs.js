@@ -250,7 +250,7 @@ export const makeStationUpdate = (update) => post('/api/ecs/station-update', upd
 /** { prefix } for the sheet codes of this device at a station: { eventId, stationId, device }. */
 export const fetchPrefix = (who) => post('/api/ecs/relay-prefix', who, 'Could not get a code');
 
-/** This device is connected at a station: { eventId, stationId, callsign }. */
+/** This device is connected at a station: { eventId, stationId, callsign, drops }. */
 export const stationHere = (at) => post('/api/ecs/station-here', at, 'Could not report');
 /** { now, stations: { id: { seen, by, radio } } }: see lib/stationLink.js */
 export async function stationLinks(eventId) {

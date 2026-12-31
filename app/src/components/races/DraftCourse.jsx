@@ -68,7 +68,7 @@ export default function DraftCourse({ eventId, stations, hasStops, onClose, onDr
           <button onClick={onClose} title="Close" className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
         </div>
         <div className="px-6 py-5 space-y-5 overflow-y-auto text-sm text-gray-300">
-          {overlays && !overlays.length && !error && <p className="text-gray-400">No GPX or KML track in this event yet. Upload one on the Event Map, then come back.</p>}
+          {overlays && !overlays.length && !error && <p className="text-gray-400">No GPX or KML track in this event yet. Upload one on the Map, then come back.</p>}
           {overlays?.length > 1 && <label className="flex items-center gap-2">File <select aria-label="File" value={ovId} onChange={(e) => setOvId(e.target.value)} className={input}>{overlays.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
           {tracks.length > 0 && (
             <>

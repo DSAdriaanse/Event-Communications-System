@@ -123,7 +123,7 @@ function Sheet({ event }) {
   const before = loaded && data.forms.find((x) => x.sheet === loaded.sheet), missing = !loaded ? [] : (before ? String(before.missing || "").split(",").map(Number).filter(Boolean) : Array.from({ length: loaded.total }, (_, i) => i + 1)).filter((n) => !loaded.got.includes(n));
   const say = (list) => `${list.length === 1 ? "line" : "lines"} ${list.join(", ")}`;
 
-  /** A message from a station's Radio Exchange page: its lines become rows, to look through and save like any other form. */
+  /** A message from a station's Data Transmit page: its lines become rows, to look through and save like any other form. */
   const load = (text) => {
     const m = readMessage(text, { eventId: event.id, tz, now: t });
     if (m.error) { setMessage(m.error); return; }
@@ -207,7 +207,7 @@ function Sheet({ event }) {
     <div ref={box} className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-5xl mx-auto space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex-1 min-w-[13rem]"><h1 className="text-2xl font-bold text-white">Bulk Entry</h1><p className="text-gray-500 text-sm mt-1">For a station that reads its list over the radio</p></div>
+          <div className="flex-1 min-w-[13rem]"><h1 className="text-2xl font-bold text-white">Station Data Entry (radio)</h1><p className="text-gray-500 text-sm mt-1">For a station that reads its list over the radio</p></div>
           <button onClick={() => { setLoading(!loading); setMessage(""); }} disabled={busy} aria-expanded={loading} className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-700 bg-gray-800 text-sm text-gray-200 hover:bg-gray-700"><FileText className="w-4 h-4" /> Load text or file</button>
           <button onClick={clear} disabled={busy} className="px-3 py-2 text-sm text-gray-400 hover:text-white">Clear</button>{button}
         </div>
@@ -226,7 +226,7 @@ function Sheet({ event }) {
         )}
         {loading && (
           <div data-load className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); }}>
-            <p className="text-sm text-gray-400">A message from a station&apos;s Radio Exchange page. Paste everything you received, or drop the file here. Text around it does not matter.</p>
+            <p className="text-sm text-gray-400">A message from a station&apos;s Data Transmit page. Paste everything you received, or drop the file here. Text around it does not matter.</p>
             <textarea aria-label="Received message" value={raw} rows={7} autoFocus spellCheck={false} onChange={(e) => setRaw(e.target.value)} placeholder="ECS1 02-A7 ..." className={`${field} w-full font-mono text-xs`} />
             <div className="flex flex-wrap items-center gap-3"><button type="button" disabled={!raw.trim()} onClick={() => load(raw)} className="px-4 py-2 rounded-lg text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-gray-950">Load</button><input type="file" aria-label="Message file" accept=".txt,text/plain" onChange={(e) => { loadFile(e.target.files[0]); e.target.value = ""; }} className="text-sm text-gray-400" /></div>
           </div>)}

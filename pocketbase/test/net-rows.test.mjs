@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // What net control sent by radio, laid over a station's lists for reading (app/src/lib/netRows.js), and how a station is in touch (stationLink.js).
 import { withNet } from "../../app/src/lib/netRows.js";
-import { linkOf } from "../../app/src/lib/stationLink.js";
+import { connectivity, linkOf } from "../../app/src/lib/stationLink.js";
 import { withEntries } from "../../app/src/lib/waitingRows.js";
 import { requestParts } from "../../app/src/lib/update.js";
 let failed = 0;
@@ -67,6 +67,9 @@ is("none of the lists that went in is changed", [JSON.stringify(mine) === before
 const link = (seen, radio) => { const l = linkOf({ seen: seen === null ? "" : iso(seen), radio: radio === null ? "" : iso(radio), by: "TEST1" }, now); return l && [l.is, Math.round((now - l.since) / min)]; };
 is("online, offline, radio, never", [link(-1, null), link(-12, null), link(-60, -5), link(null, -3000), link(null, null)], [["online", 1], ["offline", 12], ["radio", 5], ["radio", 3000], null]);
 is("its own last entry before the connection went is not the radio", [link(-12, -11.5), link(-12, -30)], [["offline", 12], ["offline", 12]]);
+const con = (seen, radio, drops = 0) => { const x = connectivity({ seen: seen === null ? "" : iso(seen), since: iso(-90), radio: radio === null ? "" : iso(radio), drops }, now); return [x.internet, Math.round((now - x.since) / min), x.how, x.heard ? Math.round((now - x.heard) / min) : null]; };
+is("live since, dead since, intermittent, last heard in whatever way", [con(-1, -30), con(-12, -30), con(-1, null, 3), con(-600, -5)], [["live", 90, "internet", 1], ["dead", 12, "internet", 12], ["intermittent", 90, "internet", 1], ["dead", 600, "radio", 5]]);
+is("never", [connectivity(undefined, now).internet, connectivity(undefined, now).how, connectivity(undefined, now).heard], ["never", "", 0]);
 is("online wins", link(-1, 0), ["online", 1]);
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

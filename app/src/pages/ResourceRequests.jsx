@@ -180,7 +180,7 @@ export default function ResourceRequests() {
     return () => { refresh.stop(); unsubs.forEach((u) => u()); };
   }, [activeEventId]);
 
-  // "Needs help" on Race Timing opens a request that is already filled in
+  // "Needs help" on Timing opens a request that is already filled in
   const location = useLocation(), navigate = useNavigate();
   useEffect(() => {
     if (!location.state?.draft) return;

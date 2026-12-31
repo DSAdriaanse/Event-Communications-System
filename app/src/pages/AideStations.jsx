@@ -141,7 +141,7 @@ export default function AideStations() {
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex-1 min-w-[11rem]">
-            <h1 className="text-2xl font-bold text-white">Positions</h1>
+            <h1 className="text-2xl font-bold text-white">Positions / Stations</h1>
             <p className="text-gray-500 text-sm mt-1">{stations.length} positions configured{activeEvent ? ` · ${activeEvent.name}` : ""}</p>
           </div>
           <button onClick={openNew} className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
@@ -256,7 +256,7 @@ export default function AideStations() {
                     <div>
                       <label className="text-xs text-gray-400 mb-1 block">Waypoint</label>
                       {wps.length === 0 ? (
-                        <p className="text-xs text-amber-400">No waypoints yet. Upload a GPX or KML file on the Event Map page first.</p>
+                        <p className="text-xs text-amber-400">No waypoints yet. Upload a GPX or KML file on the Map page first.</p>
                       ) : (
                         <select value={current ? current.name : ""} data-testid="waypoint-select"
                           onChange={e => {

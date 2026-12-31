@@ -148,6 +148,9 @@ export function onResync(fn) {
   return () => { resyncers.delete(fn); };
 }
 
+/** Call fn(live) when the connection is lost or back. */
+export function onLive(fn) { watchers.add(fn); return () => { watchers.delete(fn); }; }
+
 /** true while live updates work, false while the connection is down. */
 export function useLive() {
   const [v, setV] = useState(live);

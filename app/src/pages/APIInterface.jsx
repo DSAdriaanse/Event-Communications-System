@@ -12,7 +12,7 @@ const REPORTS = [
   { id: "4", label: "ICS 213 — General Message Log", desc: "Chronological communications log with priority tiers." },
   { id: "5", label: "ICS 309 — Communications Log", desc: "Formatted net traffic log for ICS recordkeeping." },
   { id: "6", label: "Resource Requests (ICS 213RR)", desc: "All open and closed resource requests for the event." },
-  { id: "7", label: "Bib Tracker Report", desc: "Participant list with status updates and station sightings." },
+  { id: "7", label: "Bib Report", desc: "Participant list with status updates and station sightings." },
   { id: "8", label: "Offline Snapshot", desc: "Full self-contained HTML snapshot — stations, operators, frequencies, and recent messages." },
   { id: "9", label: "Full Event Report", desc: "Comprehensive summary of the entire event including all data entities." },
 ];

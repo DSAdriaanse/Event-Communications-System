@@ -3,7 +3,7 @@ import { GeoJSON, useMap } from "react-leaflet";
 import L from "leaflet";
 import { hiddenTrackSet, overlayStyle, trackColor, trackItems } from "@/lib/overlays";
 
-// Draws the event's GPX/KML overlays on the Event Map (must be rendered inside <MapContainer>).
+// Draws the event's GPX/KML overlays on the Map (must be rendered inside <MapContainer>).
 // Names and descriptions come from files anyone can upload, so they are only ever put in the page as TEXT
 // (Leaflet popups and tooltips take HTML when given a string, so both are given DOM elements instead).
 

@@ -54,7 +54,7 @@ export default function WhoAndWhere({ eventId, className = "px-3" }) {
     <option value="">No station</option>{lists.stations.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>;
   return (
     <div className={`${className} py-1.5 border-b border-gray-800`}>
-      {row("operator", "Operator", me.callsign, call, stranger && !typing && edit !== "operator" && <p data-stranger className="pb-1 text-[11px] text-amber-400">Not on this event's <Link to="/Operators" className="underline">Operators</Link> list</p>)}
+      {row("operator", "Operator", me.callsign, call, stranger && !typing && edit !== "operator" && <p data-stranger className="pb-1 text-[11px] text-amber-400">Not on this event's <Link to="/Operators" className="underline">Personnel</Link> list</p>)}
       {row("station", "Station", station?.name, place)}
     </div>
   );

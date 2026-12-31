@@ -4,7 +4,7 @@ import { db } from "@/api/ecs";
 import { OVERLAY_COLORS, WAYPOINT_COLORS, WAYPOINT_SHAPES, hiddenTrackSet, overlayStats, overlayStyle, parseOverlayFile, syncWaypointPositions, trackColor, trackItems } from "@/lib/overlays";
 import { Eye, EyeOff, Maximize2, Palette, Trash2, Upload } from "lucide-react";
 
-// Side-panel section on the Event Map: upload GPX / KML / KMZ, show or hide (just for you), zoom, style, delete.
+// Side-panel section on the Map: upload GPX / KML / KMZ, show or hide (just for you), zoom, style, delete.
 // Uploading a file with the same file name as an existing overlay replaces that overlay.
 
 const SHAPE_PATH = {

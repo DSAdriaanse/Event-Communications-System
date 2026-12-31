@@ -18,7 +18,7 @@ const EMERGENCY = "<b>Emergency? Use the radio now, do not fill this in first.</
 const given = `<table class="top end"><tr><td><small>Given to net control at (time)</small></td><td><small>Received by (callsign)</small></td><td class="code"><small>Confirmation code, read back by net control</small></td></tr></table>`;
 
 export const FORMS = [
-  { id: "relay", name: "Station Relay Form", about: "Everything to read to net control when a station has no connection. Matches Bulk Entry. 10 requests, 20 bibs, 3 messages.",
+  { id: "relay", name: "Station Relay Form", about: "Everything to read to net control when a station has no connection. Matches Station Data Entry. 10 requests, 20 bibs, 3 messages.",
     body: ({ inOut }) => `<p class="how">${EMERGENCY} Circle the entry. Read from the top; net control enters it in this order and reads back a confirmation code. Write that at the bottom: then this form is done.</p><h2>1. Requests</h2>${requests(10)}<h2>2. Bibs</h2>${bibs(10, inOut)}<h2>3. Messages</h2>${messages(3)}${given}` },
   { id: "bibs", name: "Bib Log", about: "Only bibs, for busy stations or as a backup next to the phone. 52 to a page.",
     body: ({ inOut }) => `<p class="how">${EMERGENCY} Write the time it happened. Circle the entry.</p>${bibs(26, inOut)}${given}` },
