@@ -189,6 +189,12 @@ END 02-U5
 
 Asked at sign-in, and shown in the sidebar, where both can be changed at any time, also without a connection. They fill in the forms on this device and go with what is entered here. They are labels, not a sign-in: they give no rights.
 
+The operator is chosen from the event's Operators list. "Someone else..." takes any callsign, for a stand-in; it is marked until it is on the list. Entries keep the callsign that was set when they were made. NCO alerts go by the list, the assignments and the event's NCS callsign.
+
+### Work offline
+
+A switch at the bottom of the sidebar, for a connection that keeps coming and going. While it is on, ECS asks the server nothing and sends nothing: pages answer at once from the copy on the device, and entries wait. An amber bar says so, with **Go online**. It counts for all tabs of that browser, stays on after a reload, and ends with Go online or signing out. Live updates stop too, so the page shows the time of the copy. Emergencies: use the radio.
+
 ### Review
 
 What a station reads over the radio also arrives from the phone, once that has a connection again. Copies that agree are joined without asking. **Review** has the few that do not, with both versions next to each other:

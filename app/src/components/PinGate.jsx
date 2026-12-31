@@ -9,6 +9,7 @@ import { pb, ecsLogin, fetchPublicEvents } from "@/api/pb";
 import { Radio, Lock, Eye, EyeOff, Smartphone } from "lucide-react";
 import { useEvent } from "@/components/EventContext";
 import { useLive, useOffline } from "@/api/live";
+import { setWorkOffline } from "@/api/workOffline";
 import { copyInfo, openedFromCopy, setOpenedFromCopy, takeCopy } from "@/api/copy";
 import OfflineStart, { who } from "@/components/OfflineStart";
 import { reachable } from "@/lib/outbox";
@@ -357,6 +358,7 @@ export function PinGateProvider({ children }) {
   }, [auth, eventId]);
 
   const logout = () => {
+    setWorkOffline(false);         // the next one here signs in, which needs the server
     clearSession();       // first, so this is not mistaken for a cancelled session
     pb.authStore.clear();
     setAuth(null);
