@@ -30,7 +30,7 @@ is("the header", [u.ref, u.number, u.base, u.station, u.by, u.missing, u.sentAt]
 is("due here, the same times as on Race Timing; one that nobody ever reported is a maybe", sorted(s.due), sorted({ 42: now + 90 * 60e3, 7: now + 120 * 60e3, "A%00205": now + 10 * 60e3, 88: 0, 500: -(now - 200 * 60e3) }));
 is("only messages for this station or all, not its own, not notes, not old ones", s.MSG, ["31DEC 2300 PRIORITY | Net Control | Road washed out / mile 47"]);
 is("sheets that arrived completely, with the last code", s.GOT, ["02-A1 417"]);
-is("its own requests, assignments, closing time, frequencies", [s.REQ, s.ASG, s.CUT, s.FRQ], [["Pending | Water: 20 gallons | 31DEC 2240"], ["TEST2 | Station Operator | 31DEC 2230 to 01JAN 0930"], ["01JAN 0610 | 100 Mile | mile 20"], ["146.5200 | Primary Net | Main | tone 100.0 | FM"]]);
+is("its own requests, assignments, closing time, frequencies", [s.REQ, s.ASG, s.CUT, s.FRQ], [["Pending | Water: 20 gallons | 31DEC 2240"], ["TEST2 | Station Operator | 31DEC 2230 to 01JAN 0930"], ["01JAN 0610 | 100 Mile | mile 20"], ["146.5200 | Main | use Primary Net | tone 100.0 | mode FM"]]);
 is("everything, over midnight and New Year", same(got(null, text)), same(s));
 const all = state(world, { everyone: true });
 is("last known positions", sorted(all.pos), sorted({ 42: `01 OUT ${now - 60 * 60e3}`, 7: `01 OUT ${now - 30 * 60e3}`, "A%00205": `01 OUT ${now - 140 * 60e3}`, 88: `01 IN ${now - 5 * 60e3}`, 300: `02 OUT ${now - 20 * 60e3}`, 9: `01 DNF ${now - 90 * 60e3}` }));

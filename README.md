@@ -183,7 +183,7 @@ END 02-U5
 
 - Updates are numbered for each station. "Only what changed since update 4" is taken from what was in update 4, which the server keeps. The station's next message says which update it has (`HAVE 5`), and net control's page then starts from that one. When in doubt, send everything: that works from any state.
 - An update counts only when all its lines are in. One for another station or event, an older one, or one that skips an update is refused, with the reason.
-- At the station it is only to look at. While there is no connection, Resource Requests, Bib Tracker and the Communications Log show it too, marked "net control" with its time. That happens when a page is drawn: nothing of it is stored with the entries or in the offline copy, so it can not be sent back. Once online, the server's records replace it. A confirmation code in it confirms the station's message by itself.
+- At the station it is only to look at. While there is no connection, Resource Requests, Bib Tracker, the Communications Log, Frequencies and Assignments show it too, marked "net control" with its time. That happens when a page is drawn: nothing of it is stored with the entries or in the offline copy, so it can not be sent back. Once online, the server's records replace it. A confirmation code in it confirms the station's message by itself.
 - The text is not encrypted, and nothing in it proves who sent it. When in doubt, ask by voice.
 
 ### Operator and station
@@ -194,7 +194,15 @@ The operator is chosen from the event's Operators list. "Someone else..." takes 
 
 ### Work offline
 
-A switch at the bottom of the sidebar, for a connection that keeps coming and going. While it is on, ECS asks the server nothing and sends nothing: pages answer at once from the copy on the device, and entries wait. An amber bar says so, with **Go online**. It counts for all tabs of that browser, stays on after a reload, and ends with Go online or signing out. Live updates stop too, so the page shows the time of the copy. Emergencies: use the radio.
+A switch at the bottom of the sidebar, for a connection that keeps coming and going. While it is on, ECS asks the server nothing and sends nothing: pages answer at once from the copy on the device, and entries wait. An amber bar says so, with **Go online**. On an address without https the copy is only in the open tab: it works there, but after a reload somebody has to go online first. It counts for all tabs of that browser, stays on after a reload, and ends with Go online or signing out. Live updates stop too, so the page shows the time of the copy. Emergencies: use the radio.
+
+### What is entered here shows at once
+
+The Communications Log, Resource Requests and Bib Tracker show an entry in their list as soon as it is made, also without a connection, marked with where it stands: sending, saved here and waiting to be sent, in a message that is not confirmed, or with net control by radio. It is replaced by the server's record once that is there.
+
+### Mobile Entry from full ECS
+
+Somebody who is signed in to full ECS goes on in Mobile Entry as the operator and station in the sidebar, also offline, with **Full ECS** to go back. On a phone that signed in to Mobile Entry itself, **Leave** signs out, and asks first when there is no connection to sign in again.
 
 ### How a station is in touch
 

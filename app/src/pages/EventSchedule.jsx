@@ -62,11 +62,13 @@ export default function EventSchedule() {
 
   const load = async () => {
     setLoading(true);
-    const [allEvents, st, as] = await Promise.all([
+    let got;
+    try { got = await Promise.all([
       db.events.list(),
       db.aideStations.filter({ event_id: activeEventId }),
       db.assignments.filter({ event_id: activeEventId }),
-    ]);
+    ]); } catch { setLoading(false); return; }       // no connection: keep what is there
+    const [allEvents, st, as] = got;
     const ev = allEvents.find(e => e.id === activeEventId) || null;
     setEvent(ev);
     st.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));

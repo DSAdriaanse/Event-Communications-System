@@ -29,7 +29,7 @@ export function useAuth() {
 const SESSION_KEY = "ecs_auth";
 const UNLOCKED_KEY = "ecs_unlocked_events";
 
-function loadSession() {
+export function loadSession() {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
     return raw ? JSON.parse(raw) : null;

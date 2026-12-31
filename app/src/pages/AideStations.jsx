@@ -74,11 +74,13 @@ export default function AideStations() {
 
   const load = async () => {
     setLoading(true);
-    const [all, allFreqs, ovs] = await Promise.all([
+    let got;
+    try { got = await Promise.all([
       db.aideStations.list(),
       db.frequencies.list(),
       activeEventId ? db.eventOverlays.filter({ event_id: activeEventId }).catch(() => []) : Promise.resolve([]),
-    ]);
+    ]); } catch { setLoading(false); return; }       // no connection: keep what is there
+    const [all, allFreqs, ovs] = got;
     setOverlays(ovs);
     const filtered = activeEventId ? all.filter(s => s.event_id === activeEventId) : all;
     filtered.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));

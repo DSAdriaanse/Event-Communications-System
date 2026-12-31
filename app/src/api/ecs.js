@@ -34,7 +34,7 @@ const COLLECTIONS = {
 const SORT = { aide_stations: 'sort_order,station_id', frequencies: 'sort_order,name', operators: 'callsign' };
 
 const PB_DATE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
-const SERVER_FIELDS = ['collectionId', 'collectionName', 'expand', 'from_net'];        // from_net: lib/netRows.js
+const SERVER_FIELDS = ['collectionId', 'collectionName', 'expand', 'from_net', 'waiting'];        // the last two: lib/netRows.js, lib/waitingRows.js
 const READONLY_ON_WRITE = ['id', 'created_date', 'updated_date', 'created_by', 'has_pin', 'value_hint', ...SERVER_FIELDS];
 
 /** PocketBase returns "YYYY-MM-DD HH:MM:SS.mmmZ"; the UI expects ISO "T". */
@@ -75,8 +75,8 @@ function buildFilter(query) {
  * quiet: the caller says so itself. A dead link can hang for minutes, so give up after a while.
  */
 async function online(send, quiet, id) {
-  // heard by radio, not a record of the server: there is nothing to change yet
-  if (isNetRow(id)) { if (!quiet) window.dispatchEvent(new CustomEvent('ecs-not-saved')); throw Object.assign(new Error('This came from net control by radio. Go online to change it.'), { status: 0 }); }
+  // heard by radio, or still waiting on this device: not a record of the server, so there is nothing to change yet
+  if (isNetRow(id)) { if (!quiet) window.dispatchEvent(new CustomEvent('ecs-not-saved')); throw Object.assign(new Error('This is not on the server yet. Go online to change it.'), { status: 0 }); }
   try { return await send({ signal: AbortSignal.timeout(20000) }); }
   catch (err) {
     if (err?.status) throw err;

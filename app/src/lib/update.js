@@ -68,7 +68,7 @@ export function stateFor({ station, stations, rows, participants, races, stops, 
     REQ: requests.filter((r) => r.station_name === station.name).sort((a, b) => old(a.made_at || a.created_date, b.made_at || b.created_date)).map((r) => line(r.status, ...requestParts(r, tz), r.priority && r.priority !== "Routine" ? r.priority : "")),
     CUT: stops.filter((s) => s.station_id === station.id && Date.parse(s.cutoff)).sort((a, b) => Date.parse(a.cutoff) - Date.parse(b.cutoff)).map((s) => line(time(s.cutoff), races.find((r) => r.id === s.race_id)?.name, `mile ${s.mile}`)),
     ASG: assignments.filter((a) => here(a) && !["Cancelled", "Completed"].includes(a.status)).map((a) => line(a.operator_callsign, a.role, [time(a.start_time), time(a.end_time)].filter(Boolean).join(" to "))).sort(),
-    FRQ: frequencies.map((f) => line(Number(f.frequency_mhz) ? Number(f.frequency_mhz).toFixed(4) : f.frequency_mhz, f.use, f.name, f.repeater_offset && `offset ${f.repeater_offset}`, f.tone && `tone ${f.tone}`, f.mode)),
+    FRQ: frequencies.map((f) => line(Number(f.frequency_mhz) ? Number(f.frequency_mhz).toFixed(4) : f.frequency_mhz, f.name, f.use && `use ${f.use}`, f.repeater_offset && `offset ${f.repeater_offset}`, f.tone && `tone ${f.tone}`, f.mode && `mode ${f.mode}`)),
   };
 }
 

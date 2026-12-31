@@ -12,8 +12,8 @@ const word = (list, s) => list.find((x) => x.toUpperCase() === String(s || "").t
 const iso = (ms) => new Date(ms).toISOString();
 /** "31DEC 1126" -> ms or null */
 const time = (s, c) => { const [d, t] = String(s || "").split(" "); return d?.length === 5 && t ? when(d, t, c.tz, c.now) : null; };
-/** Records made up here have an id that the server does not know and would refuse. */
-export const isNetRow = (id) => String(id || "").startsWith("net-");
+/** Lines made up here, and those of waiting entries (lib/waitingRows.js), have an id that the server does not know and would refuse. */
+export const isNetRow = (id) => /^(net|wait)-/.test(String(id || ""));
 
 /** One use each: two requests for the same thing in the same minute are two. */
 function matcher(rows, keyOf) {
@@ -55,9 +55,33 @@ const RULES = {
     });
     return out;
   },
+  frequencies(rows, c) {
+    if (!c.state.FRQ.length) return rows;
+    const find = matcher(rows, (r) => plain(r.name).toUpperCase());
+    // the whole list: what is not in it is not used anymore
+    return c.state.FRQ.map((line, n) => {
+      const parts = line.split(" | "), tags = {}, loose = [];
+      parts.slice(1).forEach((x, i) => { const m = i > 0 && /^(use|offset|tone|mode) (.+)$/i.exec(x) || /^(offset|tone) (.+)$/i.exec(x); if (m) tags[m[1].toLowerCase()] = m[2]; else loose.push(x); });
+      if (loose.length > 1) { tags.use ??= loose.shift(); if (loose.length > 1) tags.mode ??= loose[1]; }          // as updates were written at first
+      const v = { name: loose[0] || "", frequency_mhz: Number(parts[0]) || parts[0], use: tags.use || "", repeater_offset: tags.offset || "", tone: tags.tone || "", mode: tags.mode || "" }, i = find(v.name.toUpperCase()), old = i === undefined ? null : rows[i];
+      const same = old && Number(old.frequency_mhz) === v.frequency_mhz && ["use", "repeater_offset", "tone", "mode"].every((k) => plain(old[k]).toUpperCase() === plain(v[k]).toUpperCase());
+      return same ? old : { remarks: "", notes: "", ...old, ...v, ...(old ? { name: old.name } : { id: `net-f${n}`, event_id: c.eventId, sort_order: n }), from_net: c.at };
+    });
+  },
+  assignments(rows, c) {
+    const out = [...rows], here = (r) => r.station_name === c.station.name, find = matcher(rows, (r) => (here(r) ? r.operator_callsign.toUpperCase() : "-"));
+    c.state.ASG.forEach((line, n) => {
+      const [callsign, ...more] = line.split(" | "), span = more.find((x) => /^\d{2}[A-Z]{3} \d{4}/i.test(x)) || "", role = more.find((x) => x !== span) || "", [from, to] = span.split(/ to /i).map((x) => time(x, c)), i = find(callsign.toUpperCase()), old = i === undefined ? null : rows[i];
+      const v = { role, start_time: from ? iso(from) : "", end_time: to ? iso(to) : "" }, minute = (x) => Math.floor((Date.parse(x) || 0) / 60000);
+      if (old && plain(old.role).toUpperCase() === role.toUpperCase() && minute(old.start_time) === minute(v.start_time) && minute(old.end_time) === minute(v.end_time)) return;
+      const next = { ...v, status: from && from > c.now ? "Scheduled" : "Active", from_net: c.at };
+      if (old) out[i] = { ...old, ...next }; else out.push({ id: `net-a${n}`, event_id: c.eventId, operator_id: "", operator_callsign: callsign, station_id: "", station_name: c.station.name, notes: "", ...next });
+    });
+    return out;
+  },
 };
 /** Whether an update says anything about this list. */
-export const saysSomething = (col, state) => !!state && ({ resource_requests: state.REQ.length, participants: Object.keys(state.pos || {}).length, event_logs: state.MSG.length }[col] || 0) > 0;
+export const saysSomething = (col, state) => !!state && ({ resource_requests: state.REQ.length, participants: Object.keys(state.pos || {}).length, event_logs: state.MSG.length, frequencies: state.FRQ.length, assignments: state.ASG.length }[col] || 0) > 0;
 
 /**
  * rows of a collection as this device has them, or undefined when it has none -> the same with the update over it.
