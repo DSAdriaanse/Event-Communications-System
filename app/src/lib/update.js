@@ -1,12 +1,13 @@
 // What net control tells a station that has no internet, as plain text. The way back of lib/exchange.js, with the same check codes. Pure.
 //
-//   ECSU1 02-U5 K7QXP FROM 4 31DEC 1425 6 LINES FOR CASA BLANCA BY K6DSA *7KQ
+//   ECSU1 02-U5 K7QXP FROM 4 31DEC 1425 7 LINES FOR CASA BLANCA BY TEST1 *7KQ
 //   1 MSG 31DEC 1420 PRIORITY | Net Control | Road washed out at mile 47 *K1B
-//   2 GOT 02-A7 417 *3M0
-//   3 REQ En Route | Water: 20 gallons | 31DEC 1415 *Q2M
-//   4 DUE 31DEC 42/1530 117/1542 *9XT
-//   5 NEXT 88 *W2C
-//   6 GONE 12 *0RV
+//   2 BUL 31DEC 1400 PRIORITY | TEST1 | 3 | All Operators | Storm watch | Wind and rain above 7000 feet until midnight *8RD
+//   3 GOT 02-A7 417 *3M0
+//   4 REQ En Route | Water: 20 gallons | 31DEC 1415 *Q2M
+//   5 DUE 31DEC 42/1530 117/1542 *9XT
+//   6 NEXT 88 *W2C
+//   7 GONE 12 *0RV
 //   END 02-U5
 //
 // 02-U5 is the 5th update for station 02. FROM 4: it has only what changed since the 4th; FROM 0: it has everything. The server keeps what
@@ -16,16 +17,24 @@
 //   MAYBE should have been reported at the station before by now, but was not: may be on the way here all the same, with the time that would be
 //   GONE  no longer expected here     POS   last known: station code, entry, day, bib/time     NOPOS  not known anymore
 //   CUT closing times, REQ this station's requests, ASG who is assigned, FRQ frequencies: always the whole list, "NONE" when it is empty
-//   MSG messages for this station or everybody, GOT sheets of this station that net control has, with the confirmation code: only ever added
+//   BUL bulletins: time and priority, from, number, to, subject, text, "-" for what is empty. Only ever added
+//   MSG messages for this station, for an operator who is assigned there, or for everybody, GOT sheets of this station that net control has, with the confirmation code: only ever added
 import { bibIn, bibOut, checkCode, clock, day, eventCode, flat, plain, sameCode, when, WORD, wrap } from "./exchange.js";
 import { stationCode } from "./relay.js";
 import { DEFAULTS } from "./watch.js";
 
-const LISTS = ["REQ", "CUT", "ASG", "FRQ"], ADDED = ["MSG", "GOT"], BIBS = 7, MIN = 60000;
+const LISTS = ["REQ", "CUT", "ASG", "FRQ"], ADDED = ["BUL", "MSG", "GOT"], BIBS = 7, MIN = 60000;
 export const MESSAGE_HOURS = 12;
 const byBib = (a, b) => a.localeCompare(b, undefined, { numeric: true });
 const minute = (ms) => Math.round(ms / MIN) * MIN;
 const chunks = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
+
+const ENTITY = { nbsp: " ", lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" };
+/** The text of what was written with the rich text editor. Pictures cannot be sent. */
+export function textOf(html) {
+  return String(html || "").replace(/<img[^>]*>/gi, " (picture, not sent) ").replace(/<\/t[dh]>(?=\s*<t[dh])/gi, " - ").replace(/<li[^>]*>/gi, "- ").replace(/<br[^>]*>|<\/(p|h\d|li|tr|div|blockquote)>/gi, "\n").replace(/<[^>]*>/g, "")
+    .replace(/&#(x[0-9a-f]+|\d+);/gi, (_, n) => String.fromCodePoint(Math.min(0x10ffff, /^x/i.test(n) ? parseInt(n.slice(1), 16) : Number(n)))).replace(/&(nbsp|lt|gt|quot|apos|amp);/g, (_, n) => ENTITY[n]).split("\n").map((x) => x.trim()).filter((x) => x && x !== "-").join(" / ");
+}
 
 /** [what, when] of a request, as in an update. */
 export function requestParts(r, tz) {
@@ -35,9 +44,10 @@ export function requestParts(r, tz) {
 
 /**
  * All that a station should know now: { due: { bib: ms, 0 without a time, or -ms for MAYBE }, pos: { bib: "code WORD ms" } or null, MSG, GOT, REQ, CUT, ASG, FRQ: [text] }.
+ * BUL, like MSG: [text]. since: when the update that this one starts from was made (ms), so that nothing after it is left out, however long ago.
  * rows: from watchAll (lib/watch.js). everyone: with the last known position of every runner.
  */
-export function stateFor({ station, stations, rows, participants, races, stops, requests, logs, assignments, frequencies, forms, everyone, tz, t }) {
+export function stateFor({ station, stations, rows, participants, races, stops, requests, logs, assignments, frequencies, forms, bulletins = [], everyone, since = Infinity, tz, t }) {
   const time = (iso) => (isNaN(Date.parse(iso)) ? "" : `${day(iso, tz)} ${clock(iso, tz)}`), line = (...parts) => parts.map(plain).filter(Boolean).join(" | "), old = (a, b) => (a < b ? -1 : 1);
   const due = {}, pos = everyone ? {} : null, newest = {};
   rows.forEach(({ p, race, w }) => {
@@ -60,14 +70,17 @@ export function stateFor({ station, stations, rows, participants, races, stops, 
   });
   [...forms].sort((a, b) => old(a.at, b.at)).forEach((f) => { if (f.sheet && f.station_name === station.name) newest[f.sheet] = f; });
   const here = (a) => (a.station_id ? a.station_id === station.id : a.station_name === station.name);
+  const current = assignments.filter((a) => here(a) && !["Cancelled", "Completed"].includes(a.status)), people = new Set(current.map((a) => String(a.operator_callsign || "").toUpperCase()));
+  const forUs = (m) => m.to_station === "ALL NET" || m.to_station === station.name || people.has(String(m.to_station || "").toUpperCase()), from = Math.min(since, t - MESSAGE_HOURS * 60 * MIN);
   return {
     due, pos,
-    MSG: logs.filter((m) => m.type === "communication" && (m.to_station === "ALL NET" || m.to_station === station.name) && m.from_station !== station.name && t - Date.parse(m.created_date) < MESSAGE_HOURS * 60 * MIN)
+    BUL: [...bulletins].sort((a, b) => old(a.created_date, b.created_date)).map((b) => [`${time(b.created_date)} ${(b.priority || "Routine").toUpperCase()}`, b.from_name || "Net Control", b.message_number, b.to, b.subject, textOf(b.message)].map((x) => plain(x) || "-").join(" | ")),
+    MSG: logs.filter((m) => m.type === "communication" && forUs(m) && m.from_station !== station.name && Date.parse(m.created_date) > from)
       .sort((a, b) => old(a.created_date, b.created_date)).map((m) => line(`${time(m.created_date)} ${(m.priority || "Routine").toUpperCase()}`, m.from_station || m.from_callsign || "Net Control", m.content)),
     GOT: Object.values(newest).filter((f) => !f.missing).slice(-100).map((f) => `${plain(f.sheet)} ${plain(f.code)}`),
     REQ: requests.filter((r) => r.station_name === station.name).sort((a, b) => old(a.made_at || a.created_date, b.made_at || b.created_date)).map((r) => line(r.status, ...requestParts(r, tz), r.priority && r.priority !== "Routine" ? r.priority : "")),
     CUT: stops.filter((s) => s.station_id === station.id && Date.parse(s.cutoff)).sort((a, b) => Date.parse(a.cutoff) - Date.parse(b.cutoff)).map((s) => line(time(s.cutoff), races.find((r) => r.id === s.race_id)?.name, `mile ${s.mile}`)),
-    ASG: assignments.filter((a) => here(a) && !["Cancelled", "Completed"].includes(a.status)).map((a) => line(a.operator_callsign, a.role, [time(a.start_time), time(a.end_time)].filter(Boolean).join(" to "))).sort(),
+    ASG: current.map((a) => line(a.operator_callsign, a.role, [time(a.start_time), time(a.end_time)].filter(Boolean).join(" to "))).sort(),
     FRQ: frequencies.map((f) => line(Number(f.frequency_mhz) ? Number(f.frequency_mhz).toFixed(4) : f.frequency_mhz, f.name, f.use && `use ${f.use}`, f.repeater_offset && `offset ${f.repeater_offset}`, f.tone && `tone ${f.tone}`, f.mode && `mode ${f.mode}`)),
   };
 }
@@ -76,7 +89,7 @@ export function stateFor({ station, stations, rows, participants, races, stops, 
 export function changes(base, next, tz) {
   const out = [], iso = (ms) => new Date(ms).toISOString();
   const add = (word, list) => chunks(list, BIBS).forEach((c) => out.push(`${word} ${c.join(" ")}`));
-  ADDED.forEach((k) => next[k].filter((x) => !base?.[k].includes(x)).forEach((x) => out.push(`${k} ${x}`)));
+  ADDED.forEach((k) => next[k].filter((x) => !base?.[k]?.includes(x)).forEach((x) => out.push(`${k} ${x}`)));
   const list = (k) => { if (JSON.stringify(base?.[k] || []) !== JSON.stringify(next[k])) (next[k].length ? next[k] : ["NONE"]).forEach((x) => out.push(`${k} ${x}`)); };
   list("REQ");
   const grouped = (now, was, headOf, itemOf) => { const g = new Map(); Object.keys(now).filter((b) => now[b] !== was[b]).sort(byBib).forEach((b) => { const h = headOf(now[b]); g.set(h, [...(g.get(h) || []), itemOf(b, now[b])]); }); return g; };
@@ -102,7 +115,7 @@ export function writeUpdate({ ref, eventId, base, tz, station, by, lines, sentAt
 }
 
 const HEAD = /(ECSU(\d+) (([0-9A-Z]+)-U(\d{1,5})) ([0-9A-Z]{5}) FROM (\d{1,5}) (\d{2}[A-Z]{3}) (\d{4}) (\d{1,3}) LINES FOR (.+) BY (\S+)) \*([0-9A-Z]{3})(?![^ ])/i;
-const LINE = /(?<![^ ])(\d{1,3}) ((?:MSG|GOT|REQ|DUE|MAYBE|NEXT|GONE|CUT|ASG|FRQ|POS|NOPOS) .*?) \*([0-9A-Z]{3})(?![^ ])/gi;
+const LINE = /(?<![^ ])(\d{1,3}) ((?:BUL|MSG|GOT|REQ|DUE|MAYBE|NEXT|GONE|CUT|ASG|FRQ|POS|NOPOS) .*?) \*([0-9A-Z]{3})(?![^ ])/gi;
 
 /** { error } or { ref, number, base, sentAt (ms), station, by, total, lines: { n: text }, missing: [n] }. Text around it is ignored. */
 export function readUpdate(raw, { eventId, tz, now }) {
@@ -125,10 +138,10 @@ export function readUpdate(raw, { eventId, tz, now }) {
 }
 export const missingOf = (total, lines) => Array.from({ length: total }, (_, i) => i + 1).filter((n) => !lines[n]);
 
-const EMPTY = { due: {}, pos: null, MSG: [], GOT: [], REQ: [], CUT: [], ASG: [], FRQ: [] };
+const EMPTY = { due: {}, pos: null, BUL: [], MSG: [], GOT: [], REQ: [], CUT: [], ASG: [], FRQ: [] };
 /** What the station knows after an update. base: what it knew at the update this one starts from, or null. texts: all its lines, in order. */
 export function apply(base, texts, { tz, now }) {
-  const s = structuredClone(base || EMPTY), fresh = new Set();
+  const s = { ...structuredClone(EMPTY), ...structuredClone(base || EMPTY) }, fresh = new Set();
   const times = (date, items, put) => items.forEach((x) => { const i = x.lastIndexOf("/"), at = when(date, x.slice(i + 1), tz, now); if (i > 0 && at) put(x.slice(0, i).toUpperCase(), at); });
   texts.forEach((text) => {
     const i = text.indexOf(" "), k = text.slice(0, i).toUpperCase(), rest = text.slice(i + 1), items = rest.split(" ");

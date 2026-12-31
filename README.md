@@ -170,7 +170,7 @@ END 02-A7
 
 ### Station Data Update: the way back
 
-**Station Data Update** (at net control) makes a text for one station: runners due there with the times from Timing, also those who will get there after it closes; runners who are late at the station before and may have been missed there ("maybe on the way"); messages to that station or ALL NET from the last 12 hours; the state of its requests; closing times, assignments and frequencies; and the confirmation codes of its messages that arrived completely. The last known position of every runner is an option. The station loads it on **Data Exchange > From net control**.
+**Station Data Update** (at net control) makes a text for one station: runners due there with the times from Timing, also those who will get there after it closes; runners who are late at the station before and may have been missed there ("maybe on the way"); every bulletin that was issued, as text without pictures; radio messages to ALL NET, to that station or to an operator who is assigned there, from the last 12 hours and always everything since the update it starts from; the state of its requests; closing times, assignments and frequencies; and the confirmation codes of its messages that arrived completely. The last known position of every runner is an option. The station loads it on **Data Exchange > From net control**.
 
 ```
 ECSU1 02-U5 K7QXP FROM 4 31DEC 2330 4 LINES FOR CASA BLANCA BY N0CALL *7AM
@@ -183,7 +183,7 @@ END 02-U5
 
 - Updates are numbered for each station. "Only what changed since update 4" is taken from what was in update 4, which the server keeps. The station's next message says which update it has (`HAVE 5`), and net control's page then starts from that one. When in doubt, send everything: that works from any state.
 - An update counts only when all its lines are in. One for another station or event, an older one, or one that skips an update is refused, with the reason.
-- At the station it is only to look at. While there is no connection, Resource Requests, Bib Entry, the Communications Log, Frequencies and Assignments show it too, marked "net control" with its time. That happens when a page is drawn: nothing of it is stored with the entries or in the offline copy, so it can not be sent back. Once online, the server's records replace it. A confirmation code in it confirms the station's message by itself.
+- At the station it is only to look at. While there is no connection, Resource Requests, Bib Entry, the Communications Log, Frequencies, Assignments and ICS 213 on Paper Forms show it too, marked "net control" with its time. That happens when a page is drawn: nothing of it is stored with the entries or in the offline copy, so it can not be sent back. Once online, the server's records replace it. A confirmation code in it confirms the station's message by itself.
 - The text is not encrypted, and nothing in it proves who sent it. When in doubt, ask by voice.
 
 ### Operator and station

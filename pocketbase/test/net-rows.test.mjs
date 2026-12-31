@@ -44,7 +44,13 @@ is("assignments at this station; another station's stay", r.map((x) => [x.id, x.
 const log = [{ id: "m1", type: "communication", created_date: "2026-12-31T18:20:20Z", content: "Road washed out | mile 47" }];
 r = withNet("event_logs", log, c);
 is("messages: not twice, new ones added", r.map((x) => [x.id, x.content, x.from_station]), [["m1", "Road washed out | mile 47", undefined], ["net-m1", "Ice | is low", "Freeman"]]);
+const BUL = ["31DEC 1100 PRIORITY | TEST1 | 3 | All Operators | Storm watch | Wind | rain", "31DEC 1000 ROUTINE | Net Control | - | - | Road closed | Use the old one"], cb = { ...c, state: { ...state, MSG: [], BUL } };
+r = withNet("bulletins", [{ id: "b1", subject: "Road closed", message: "<p>Use the <b>old</b> one</p>", created_date: "2026-12-31T17:00:30Z" }], cb);
+is("bulletins: not twice, new ones added", r.map((x) => [x.id, x.subject, x.message_number, x.from_name, x.to, x.priority, x.date, x.time, x.message]), [["b1", "Road closed", null, null, null, null, null, null, "<p>Use the <b>old</b> one</p>"], ["net-u0", "Storm watch", "3", "TEST1", "All Operators", "Priority", "2026-12-31", "11:00", "<p>Wind | rain</p>"]]);
+is("and in the log, unless the log has it", withNet("event_logs", [{ id: "l1", type: "system_event", content: '\u{1F4CB} Bulletin Issued: "Road closed" - issued by NCO', created_date: "2026-12-31T17:00:30Z" }], cb).map((x) => [x.id, x.content]), [["l1", '\u{1F4CB} Bulletin Issued: "Road closed" - issued by NCO'], ["net-v0", "Bulletin 3: Storm watch. Wind | rain"]]);
+is("an update from before there were bulletins in it", withNet("bulletins", undefined, c), []);
 is("a copy that is newer than the update stays as it is", withNet("resource_requests", mine, { ...c, copyAt: now }) === mine, true);
+is("made in the same minute as the copy: shown, the time of an update has no seconds", withNet("event_logs", log, { ...c, copyAt: c.at + 40e3 }).length, 2);
 is("other lists without a copy: stations as known, the rest empty, never the event", [withNet("aide_stations", undefined, c), withNet("operators", undefined, c), withNet("events", undefined, c)], [stations, [], undefined]);
 is("no update", withNet("resource_requests", undefined, null), undefined);
 

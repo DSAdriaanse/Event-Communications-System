@@ -2,6 +2,7 @@
 // The result is made each time a page asks, while there is no connection. It is never stored, and never goes to the waiting entries
 // (lib/outbox.js) or to the copy (api/copy.js), so nothing in it can be sent back to net control.
 import { plain, when, WORD } from "./exchange.js";
+import { toEventLocalInput } from "./eventTime.js";
 import { stationCode } from "./relay.js";
 import { bibName, requestParts } from "./update.js";
 
@@ -22,7 +23,24 @@ function matcher(rows, keyOf) {
   return (k) => m.get(k)?.shift();
 }
 
+/** The bulletins of an update: [{ ms, priority, from, number, to, subject, text }] */
+export const bulletinsOf = (state, c) => (state?.BUL || []).map((line) => {
+  const [head, from, number, to, subject, ...text] = line.split(" | ").map((x) => (x === "-" ? "" : x)), [d, t, urgency] = head.split(" ");
+  return { line, ms: time(`${d} ${t}`, c), priority: word(PRIORITY, urgency) || "Routine", from, number, to, subject, text: text.join(" | ") };
+});
+const html = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const same = (s) => plain(s).toUpperCase();
+
 const RULES = {
+  bulletins(rows, c) {
+    const out = [...rows], find = matcher(rows, (r) => `${Math.floor(Date.parse(r.created_date) / 60000)}|${same(r.subject)}`);
+    bulletinsOf(c.state, c).forEach((b, n) => {
+      if (find(`${Math.floor(b.ms / 60000)}|${same(b.subject)}`) !== undefined) return;
+      const at = iso(b.ms || c.at), local = toEventLocalInput(at, c.tz);
+      out.push({ id: `net-u${n}`, event_id: c.eventId, message_number: b.number, to: b.to, from_name: b.from, subject: b.subject, date: local.slice(0, 10), time: local.slice(11), priority: b.priority, message: `<p>${html(b.text)}</p>`, approved_by: "", reply: "", event_log_id: "", created_date: at, from_net: c.at });
+    });
+    return out;
+  },
   resource_requests(rows, c) {
     const out = [...rows], key = (what, at) => `${what}|${at}`.toUpperCase(), mine = rows.map((r) => (r.station_name === c.station.name ? requestParts(r, c.tz) : null));
     const find = matcher(rows.map((_, i) => i), (i) => (mine[i] ? key(mine[i][0], mine[i][1]) : `-${i}`));
@@ -53,6 +71,12 @@ const RULES = {
       if (find(key(Math.floor(ms / 60000), content)) !== undefined) return;
       out.push({ id: `net-m${n}`, event_id: c.eventId, type: "communication", from_station: from, from_callsign: "", to_station: c.station.name, priority: word(PRIORITY, urgency) || "Routine", message_type: "General", content, acknowledged: true, created_date: iso(ms || c.at), from_net: c.at });
     });
+    // whole, because there may be no page to open for it here. Not when its own line in the log is here already
+    const issued = rows.filter((r) => r.type === "system_event").map((r) => same(r.content));
+    bulletinsOf(c.state, c).forEach((b, n) => {
+      if (issued.some((x) => x.includes(same(`Bulletin Issued: "${b.subject}"`)))) return;
+      out.push({ id: `net-v${n}`, event_id: c.eventId, type: "communication", from_station: b.from || "Net Control", from_callsign: "", to_station: b.to || "All Operators", priority: b.priority, message_type: "General", content: `Bulletin${b.number ? ` ${b.number}` : ""}: ${b.subject}. ${b.text}`, acknowledged: true, created_date: iso(b.ms || c.at), from_net: c.at });
+    });
     return out;
   },
   frequencies(rows, c) {
@@ -81,14 +105,17 @@ const RULES = {
   },
 };
 /** Whether an update says anything about this list. */
-export const saysSomething = (col, state) => !!state && ({ resource_requests: state.REQ.length, participants: Object.keys(state.pos || {}).length, event_logs: state.MSG.length, frequencies: state.FRQ.length, assignments: state.ASG.length }[col] || 0) > 0;
+export const saysSomething = (col, state) => !!state && ({ resource_requests: state.REQ.length, participants: Object.keys(state.pos || {}).length, event_logs: state.MSG.length + (state.BUL || []).length, bulletins: (state.BUL || []).length, frequencies: state.FRQ.length, assignments: state.ASG.length }[col] || 0) > 0;
+
+/** Whether an update is newer than the copy. Its time has no seconds. */
+export const newerThan = (at, copyAt) => at + 59999 > copyAt;
 
 /**
  * rows of a collection as this device has them, or undefined when it has none -> the same with the update over it.
  * c: { eventId, state, at (ms), station: { name }, stations, tz, now, copyAt (ms) }. A copy that is newer than the update stays as it is.
  */
 export function withNet(col, rows, c) {
-  if (!c?.state || (rows && c.copyAt >= c.at)) return rows;
+  if (!c?.state || (rows && !newerThan(c.at, c.copyAt))) return rows;
   // no copy at all, as on an address without https: the update is better than an empty page
   if (!rows && col === "events") return rows;
   const have = rows || (col === "aide_stations" ? c.stations : []);
