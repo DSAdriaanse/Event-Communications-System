@@ -10,9 +10,8 @@ import { openPrint } from "@/lib/safeHtml";
 import { tracksInOut } from "@/lib/sightings";
 
 const MAX = 300;
-const FILLED = ICS.filter((f) => f.only !== "server");
 // what the ICS forms are filled in from
-const RECORDS = { aide_stations: "aideStations", assignments: "assignments", operators: "operators", frequencies: "frequencies", resource_requests: "resourceRequests", participants: "participants", event_logs: "eventLogs" };
+const RECORDS = { aide_stations: "aideStations", assignments: "assignments", operators: "operators", frequencies: "frequencies", resource_requests: "resourceRequests", participants: "participants", event_logs: "eventLogs", bulletins: "bulletins" };
 
 /** Blank forms to print before the event, with the event and the station filled in, and the ICS forms, filled in from ECS. */
 export default function PaperForms() {
@@ -21,7 +20,7 @@ export default function PaperForms() {
   const [error, setError] = useState("");
   const wanted = new URLSearchParams(useLocation().search).get("ics");
   const [forms, setForms] = useState(wanted ? [] : ["relay"]);
-  const [ics, setIcs] = useState(FILLED.filter((f) => f.id === wanted).map((f) => f.id));
+  const [ics, setIcs] = useState(ICS.filter((f) => f.id === wanted).map((f) => f.id));
   const [records, setRecords] = useState(null), [sending, setSending] = useState("");
   const { canEdit } = useAccess();
   const [picked, setPicked] = useState([]);          // station ids, "" = a form without a station
@@ -87,7 +86,7 @@ export default function PaperForms() {
                 {FORMS.map((f) => <label key={f.id} className="flex items-start gap-2.5 text-sm text-gray-200"><input type="checkbox" checked={forms.includes(f.id)} onChange={() => toggle(forms, setForms, f.id)} className={box} /><span>{f.name}<span className="block text-xs text-gray-500">{f.about}</span></span></label>)}
               </fieldset>
               <fieldset data-ics className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3"><legend className="sr-only">ICS forms</legend><p className="text-sm font-semibold text-white">ICS forms, filled in from ECS</p>
-                {FILLED.map((f) => <div key={f.id} className="flex items-start gap-2"><label className="flex-1 min-w-0 flex items-start gap-2.5 text-sm text-gray-200"><input type="checkbox" checked={ics.includes(f.id)} onChange={() => toggle(ics, setIcs, f.id)} className={box} /><span>{f.name}<span className="block text-xs text-gray-500">{f.about}</span></span></label>
+                {ICS.map((f) => <div key={f.id} className="flex items-start gap-2"><label className="flex-1 min-w-0 flex items-start gap-2.5 text-sm text-gray-200"><input type="checkbox" checked={ics.includes(f.id)} onChange={() => toggle(ics, setIcs, f.id)} className={box} /><span>{f.name}<span className="block text-xs text-gray-500">{f.about}</span></span></label>
                   {f.mail && canEdit && <button type="button" onClick={() => mail(f)} disabled={!!sending} title={`E-mail ${f.name} to all operators`} className="p-1.5 rounded-lg text-gray-500 hover:text-cyan-400 disabled:opacity-40"><Send className="w-4 h-4" /></button>}</div>)}
               </fieldset>
               {forms.length > 0 && <fieldset className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-2"><legend className="sr-only">Stations</legend>

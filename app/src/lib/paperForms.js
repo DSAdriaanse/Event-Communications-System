@@ -3,7 +3,7 @@
 import { formatEventDate, formatEventDateTime, formatEventTime, getTzAbbr } from "@/lib/eventTime";
 import { COPYRIGHT } from "@/lib/copyright";
 import { ICS, icsForm, paperDocument } from "@/lib/icsForms";
-import { escapeDeep, escapeHtml as e, eventForPrint } from "@/lib/safeHtml";
+import { cleanRich, escapeDeep, escapeHtml as e, eventForPrint } from "@/lib/safeHtml";
 
 const cells = (n) => "<td></td>".repeat(n);
 const rows = (n, html) => `<tr>${html}</tr>`.repeat(n);
@@ -59,11 +59,11 @@ function page(form, ctx) {
 }
 
 /** The ICS forms of an event. data: its records by collection. */
-function icsPages(event, data, ids) {
+export function icsPages(event, data, ids) {
   const tz = event.timezone || "America/Phoenix", at = (x) => formatEventDateTime(x, tz, false);
   const full = (x) => `${formatEventDate(x, tz)} ${formatEventTime(x, tz, false)}`;
-  const d = { ...escapeDeep(data), messages: escapeDeep(data.event_logs.filter((m) => m.type === "communication")), event: eventForPrint(event) };
-  return ICS.filter((f) => ids.includes(f.id)).map((f) => icsForm(f.id, d, { at, full, zone: getTzAbbr(tz, new Date()) }));
+  const d = { ...escapeDeep(data), messages: escapeDeep((data.event_logs || []).filter((m) => m.type === "communication")), bulletins: (data.bulletins || []).map((b) => ({ ...escapeDeep(b), message: cleanRich(b.message) })), event: eventForPrint(event) };
+  return ICS.filter((f) => ids.includes(f.id)).flatMap((f) => icsForm(f.id, d, { at, full, zone: getTzAbbr(tz, new Date()) }));
 }
 
 /** One document: for each station (null = no station), each of the chosen forms, so many copies. Then the ICS forms (ics: their ids), once. */
@@ -74,3 +74,6 @@ export function paperForms({ event, stations, forms, copies = 1, inOut, frequenc
   // the line at the end of every page; openPrint puts it on the last one
   return paperDocument(`${e(event.name)} forms`, `${pages.map((p, i) => (i < pages.length - 1 ? p.replace(/<\/section>$/, () => `<div class="copy">${COPYRIGHT}</div></section>`) : p)).join("")}`);
 }
+
+/** One bulletin on its ICS 213. */
+export const bulletinPaper = (event, bulletin) => paperDocument(`ICS 213 ${e(bulletin.subject)}`, icsPages(event, { bulletins: [bulletin] }, ["ICS213"]).join(""));

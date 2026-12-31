@@ -2,7 +2,8 @@ import EventClock from "@/components/EventClock";
 import Copyright from "@/components/Copyright";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
-import { cleanRich } from "@/lib/safeHtml";
+import { bulletinPaper } from "@/lib/paperForms";
+import { cleanRich, openPrint } from "@/lib/safeHtml";
 import { useParams } from "react-router-dom";
 import { ArrowLeft, FileText, Loader2, Printer } from "lucide-react";
 import { formatEventTime, getTzAbbr } from "@/lib/eventTime";
@@ -56,7 +57,7 @@ export default function BulletinView() {
   const tz = event?.timezone || "America/Phoenix";
   const colors = PRIORITY_COLORS[bulletin.priority] || PRIORITY_COLORS.Routine;
 
-  const handlePrint = () => window.print();
+  const handlePrint = () => (event ? openPrint(bulletinPaper(event, bulletin)) : window.print());
 
   return (
     <div className="min-h-screen bg-gray-950">
