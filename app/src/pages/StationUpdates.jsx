@@ -14,7 +14,7 @@ import { useWho } from "@/lib/who";
 
 const card = "bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3";
 const field = "bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50";
-const WHAT = [["MSG", "message", "messages"], ["GOT", "confirmed sheet", "confirmed sheets"], ["REQ", "of its requests", "of its requests"], ["CUT", "closing time", "closing times"], ["ASG", "assignment", "assignments"], ["FRQ", "frequency", "frequencies"]];
+const WHAT = [["BUL", "bulletin", "bulletins"], ["MSG", "message", "messages"], ["GOT", "confirmed sheet", "confirmed sheets"], ["REQ", "of its requests", "of its requests"], ["CUT", "closing time", "closing times"], ["ASG", "assignment", "assignments"], ["FRQ", "frequency", "frequencies"]];
 
 /** Net control's answer to a station without internet: what it needs to know, as a text or a file to send over the radio. */
 export default function StationUpdates() {
@@ -38,12 +38,12 @@ function Updates({ event, races }) {
     const E = { event_id: event.id };
     const load = async () => {
       try {
-        const [stations, participants, stops, requests, logs, assignments, frequencies, forms] = await Promise.all([db.aideStations.filter(E), db.participants.filter(E), db.raceStops.filter(E, "position"), db.resourceRequests.filter(E), db.eventLogs.filter({ ...E, type: "communication" }, "-created_date", 300), db.assignments.filter(E), db.frequencies.filter(E), db.relayForms.filter(E, "-at")]);
-        if (!gone) { setData({ stations, participants, stops, requests, logs, assignments, frequencies, forms }); setT(now().getTime()); }
+        const [stations, participants, stops, requests, logs, assignments, frequencies, forms, bulletins] = await Promise.all([db.aideStations.filter(E), db.participants.filter(E), db.raceStops.filter(E, "position"), db.resourceRequests.filter(E), db.eventLogs.filter({ ...E, type: "communication" }, "-created_date", 1000), db.assignments.filter(E), db.frequencies.filter(E), db.relayForms.filter(E, "-at"), db.bulletins.filter(E)]);
+        if (!gone) { setData({ stations, participants, stops, requests, logs, assignments, frequencies, forms, bulletins }); setT(now().getTime()); }
       } catch { /* no connection: what is here stays */ }
     };
     load();
-    const refresh = steady(load, 1000), offs = [db.aideStations, db.participants, db.raceStops, db.resourceRequests, db.eventLogs, db.assignments, db.frequencies, db.relayForms].map((c) => c.subscribe(refresh));
+    const refresh = steady(load, 1000), offs = [db.aideStations, db.participants, db.raceStops, db.resourceRequests, db.eventLogs, db.assignments, db.frequencies, db.relayForms, db.bulletins].map((c) => c.subscribe(refresh));
     return () => { gone = true; refresh.stop(); offs.forEach((f) => f()); };
   }, [event.id]);
   useEffect(() => {
@@ -58,7 +58,7 @@ function Updates({ event, races }) {
   const station = data?.stations.find((s) => s.id === stationId), list = made.id === stationId ? made.list : [];
   // what the station says that it has, on its last message
   const said = station ? data.forms.find((f) => f.station_name === station.name && f.have > 0)?.have || 0 : 0;
-  const base = chosen.base ?? (list.some((u) => u.number === said) ? said : 0), baseId = list.find((u) => u.number === base)?.id;
+  const base = chosen.base ?? (list.some((u) => u.number === said) ? said : 0), from = list.find((u) => u.number === base), baseId = from?.id, since = Date.parse(from?.at) || undefined;
   useEffect(() => {
     setState(null);
     if (!base) { setState({ base: 0, value: null }); return; }
@@ -69,12 +69,12 @@ function Updates({ event, races }) {
   }, [base, baseId]);
   const everyone = chosen.everyone ?? !!state?.value?.pos;
 
-  const next = useMemo(() => (station ? stateFor({ ...data, station, races, rows: watchAll(data.participants, races, data.stops, t), everyone, tz, t }) : null), [data, station, races, everyone, tz, t]);
+  const next = useMemo(() => (station ? stateFor({ ...data, station, races, rows: watchAll(data.participants, races, data.stops, t), everyone, since, tz, t }) : null), [data, station, races, everyone, since, tz, t]);
   const lines = next && state?.base === base ? changes(state.value, next, tz) : null;
-  const names = lines && namesIn(lines.filter((l) => /^(MSG|REQ) /.test(l.text)).map((l) => ({ comment: l.text })), data.participants);
+  const names = lines && namesIn(lines.filter((l) => /^(BUL|MSG|REQ) /.test(l.text)).map((l) => ({ comment: l.text })), data.participants);
   const has = (k) => lines.some((l) => l.text.startsWith(`${k} `)), all = next ? Object.values(next.due) : [], maybe = all.filter((x) => x < 0).length, due = all.length - maybe;
   const parts = lines && [
-    ...WHAT.flatMap(([k, one, many]) => { const n = ["MSG", "GOT"].includes(k) ? lines.filter((l) => l.text.startsWith(`${k} `)).length : has(k) ? next[k].length : 0; return n ? [`${n} ${n === 1 ? one : many}`] : has(k) ? [`no ${many} anymore`] : []; }),
+    ...WHAT.flatMap(([k, one, many]) => { const n = ["BUL", "MSG", "GOT"].includes(k) ? lines.filter((l) => l.text.startsWith(`${k} `)).length : has(k) ? next[k].length : 0; return n ? [`${n} ${n === 1 ? one : many}`] : has(k) ? [`no ${many} anymore`] : []; }),
     ...(has("DUE") || has("MAYBE") || has("NEXT") || has("GONE") ? [`${base ? "changes to the " : ""}${due} ${due === 1 ? "runner" : "runners"} due there${maybe ? ` and ${maybe} not reported at the station before` : ""}`] : []), ...(has("POS") || has("NOPOS") ? ["last known positions"] : []),
   ];
   const make = async () => {
@@ -106,7 +106,7 @@ function Updates({ event, races }) {
             {!lines ? <p className="text-sm text-gray-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading</p>
               : lines.length === 0 ? <p data-same className="flex items-center gap-2 text-sm text-emerald-400"><Check className="w-4 h-4" /> {base ? `Nothing changed since update ${base}.` : "There is nothing to tell this station yet."}</p>
               : <p data-contents className="text-sm text-gray-300">In it: {parts.join(", ")}. {lines.length} {lines.length === 1 ? "line" : "lines"}.</p>}
-            {names?.length > 0 && <p data-names role="alert" className="flex items-start gap-2 text-sm text-amber-400"><AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" /><span>A message or request in it has a runner&apos;s name: {names.slice(0, 5).map((p) => `${p.name} (bib ${p.bib})`).join(", ")}. On the air, a runner is only a bib number. Correct it there first.</span></p>}
+            {names?.length > 0 && <p data-names role="alert" className="flex items-start gap-2 text-sm text-amber-400"><AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" /><span>A bulletin, message or request in it has a runner&apos;s name: {names.slice(0, 5).map((p) => `${p.name} (bib ${p.bib})`).join(", ")}. On the air, a runner is only a bib number. Correct it there first.</span></p>}
             <button type="button" onClick={make} disabled={busy || !lines?.length} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-gray-950">{busy && <Loader2 className="w-4 h-4 animate-spin" />} Make update</button>
           </>}
         </section>

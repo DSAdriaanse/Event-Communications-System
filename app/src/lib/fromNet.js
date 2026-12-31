@@ -5,7 +5,7 @@ import { plain, stationOfMessage } from "@/lib/exchange";
 import { confirmMessage, messagesOf } from "@/lib/handover";
 import { stationCode } from "@/lib/relay";
 import { setOverlay } from "@/api/copy";
-import { saysSomething, withNet } from "@/lib/netRows";
+import { newerThan, saysSomething, withNet } from "@/lib/netRows";
 import { apply, missingOf, readUpdate } from "@/lib/update";
 import { knownStations } from "@/lib/who";
 
@@ -39,9 +39,9 @@ export function takeUpdate(raw, { event, station, stations, now }) {
   const lines = { ...(v.pending?.ref === u.ref ? v.pending.lines : {}), ...u.lines }, missing = missingOf(u.total, lines);
   if (missing.length) { keep({ ...v, pending: { ref: u.ref, number: u.number, total: u.total, lines } }); return { ref: u.ref, number: u.number, missing, confirmed: [] }; }
   const state = apply(u.base ? v.states[u.base] : null, Object.keys(lines).map(Number).sort((a, b) => a - b).map((n) => lines[n]), { tz, now });
-  // messages and confirmations only add up, whatever update this one started from
+  // bulletins, messages and confirmations only add up, whatever update this one started from
   const had = v.states[v.have];
-  if (had) ["MSG", "GOT"].forEach((k) => { state[k] = [...had[k], ...state[k].filter((x) => !had[k].includes(x))]; });
+  if (had) ["BUL", "MSG", "GOT"].forEach((k) => { const old = had[k] || []; state[k] = [...old, ...state[k].filter((x) => !old.includes(x))]; });
   const states = Object.fromEntries([...Object.entries(v.states), [u.number, state]].slice(-KEEP));
   keep({ eventId: v.eventId, stationId: v.stationId, stationName: v.stationName, tz, places: v.places, have: u.number, at: u.sentAt, by: u.by, states });
   const confirmed = messagesOf(event.id).filter((m) => !m.form).flatMap((m) => { const hit = state.GOT.map((x) => x.split(" ")).find(([sheet]) => sheet.toUpperCase() === m.sheet.toUpperCase()); if (!hit) return []; confirmMessage(m, hit[1]); return [m.sheet]; });
@@ -60,5 +60,5 @@ export const startFromNet = () => setOverlay((col, rows, eventId, copyAt) => { c
 /** For the note on a page: { number, at } when what it shows has an update in it. copyAt: ms, 0 without a copy. */
 export function netOn(col, eventId, copyAt) {
   const c = forPages(eventId);
-  return c && c.at > copyAt && saysSomething(col, c.state) ? { number: c.number, at: c.at } : null;
+  return c && newerThan(c.at, copyAt) && saysSomething(col, c.state) ? { number: c.number, at: c.at } : null;
 }

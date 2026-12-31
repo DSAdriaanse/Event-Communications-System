@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Updates from net control to a station as text, and back (app/src/lib/update.js). No server needed.
 import { readMessage, writeMessage } from "../../app/src/lib/exchange.js";
-import { apply, changes, readUpdate, stateFor, updateRef, writeUpdate } from "../../app/src/lib/update.js";
+import { apply, changes, readUpdate, stateFor, textOf, updateRef, writeUpdate } from "../../app/src/lib/update.js";
 import { watchAll } from "../../app/src/lib/watch.js";
 let failed = 0;
 const is = (what, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log((ok ? "PASS " : "FAIL ") + what + (ok ? "" : `: got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`)); if (!ok) failed++; };
@@ -18,6 +18,7 @@ const world = {
   logs: [{ type: "communication", to_station: "ALL NET", from_station: "Net Control", content: "Road washed out | mile 47", priority: "Priority", created_date: iso(-30) }, { type: "communication", to_station: "Freeman", content: "not for us", created_date: iso(-20) }, { type: "note", to_station: "ALL NET", content: "a note", created_date: iso(-20) }, { type: "communication", to_station: "ALL NET", from_station: "Casa Blanca", content: "our own", created_date: iso(-20) }, { type: "communication", to_station: "ALL NET", content: "long ago", created_date: iso(-1000) }],
   assignments: [{ operator_callsign: "TEST2", role: "Station Operator", station_name: "Casa Blanca", start_time: iso(-60), end_time: iso(600), status: "Active" }, { operator_callsign: "TEST3", station_name: "Freeman", status: "Active" }],
   frequencies: [{ name: "Main", frequency_mhz: 146.52, use: "Primary Net", mode: "FM", tone: "100.0" }],
+  bulletins: [{ subject: "Road *closed*", from_name: "TEST1", to: "All Operators", message: "<p>Use &lt;the&gt; old | road</p><p>Until noon</p>", priority: "Priority", created_date: iso(-20) }, { subject: "Storm watch", message_number: "1", message: "<p>Wind</p>", created_date: iso(-3000) }],
   forms: [{ sheet: "02-A1", code: "111", station_name: "Casa Blanca", at: iso(-40), missing: "2" }, { sheet: "02-A1", code: "417", station_name: "Casa Blanca", at: iso(-30) }, { sheet: "02-A2", code: "222", station_name: "Casa Blanca", at: iso(-10), missing: "3,4" }, { sheet: "01-A1", code: "333", station_name: "Freeman", at: iso(-10) }],
 };
 const state = (w = world, x) => stateFor({ ...w, station, stations, races, stops, rows: watchAll(w.participants, races, stops, now), tz, t: now, ...x });
@@ -29,6 +30,13 @@ console.log(text);
 is("the header", [u.ref, u.number, u.base, u.station, u.by, u.missing, u.sentAt], ["02-U5", 5, 0, "CASA BLANCA", "TEST1", [], now]);
 is("due here, the same times as on Race Timing; one that nobody ever reported is a maybe", sorted(s.due), sorted({ 42: now + 90 * 60e3, 7: now + 120 * 60e3, "A%00205": now + 10 * 60e3, 88: 0, 500: -(now - 200 * 60e3) }));
 is("only messages for this station or all, not its own, not notes, not old ones", s.MSG, ["31DEC 2300 PRIORITY | Net Control | Road washed out / mile 47"]);
+is("every bulletin, however old", s.BUL, ["29DEC 2130 ROUTINE | Net Control | 1 | - | Storm watch | Wind", "31DEC 2310 PRIORITY | TEST1 | - | All Operators | Road xclosedx | Use under the over old / road / Until noon"]);
+is("the text of a rich text", textOf('<h2>Shifts &amp; more</h2><table><tr><th>Day</th><th>Alex</th></tr><tr><td>Night</td><td>Sam&nbsp;L.</td></tr></table><ul><li>One</li><li><p>Two</p></li></ul><p></p><img src="data:x">a<br>b&#39;s &amp;lt;'), "Shifts & more / Day - Alex / Night - Sam L. / - One / - Two / (picture, not sent) a / b's &lt;");
+const to = (to_station, m = -20) => ({ type: "communication", to_station, content: `to ${to_station}`, created_date: iso(m) });
+is("messages to an operator who is assigned here, not to another", state({ ...world, logs: [to("test2"), to("TEST3"), to("TEST9")] }).MSG.map((x) => x.split(" | ")[2]), ["to test2"]);
+is("nothing since the last update is left out, however long ago", [undefined, now - 1100 * 60e3].map((since) => state({ ...world, logs: [to("ALL NET", -1000), to("ALL NET", -1200)] }, { since }).MSG.length), [0, 1]);
+const before = { ...s }; delete before.BUL;
+is("an update from before there were bulletins in it", [changes(before, s, tz).map((l) => l.text.split(" ")[0]), same(got(before, send(before, s)))], [["BUL", "BUL"], same(s)]);
 is("sheets that arrived completely, with the last code", s.GOT, ["02-A1 417"]);
 is("its own requests, assignments, closing time, frequencies", [s.REQ, s.ASG, s.CUT, s.FRQ], [["Pending | Water: 20 gallons | 31DEC 2240"], ["TEST2 | Station Operator | 31DEC 2230 to 01JAN 0930"], ["01JAN 0610 | 100 Mile | mile 20"], ["146.5200 | Main | use Primary Net | tone 100.0 | mode FM"]]);
 is("everything, over midnight and New Year", same(got(null, text)), same(s));
@@ -63,7 +71,7 @@ is("asked for again", Object.keys(read(send(null, s, { only: [2, 3] })).lines), 
 
 // any state to any other, and with noise on the way
 let seed = 11; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, pick = (n) => Math.floor(rnd() * n);
-const any = () => { const bibs = () => [...new Set(Array.from({ length: pick(60) }, () => String(1 + pick(600))))], l = (k) => Array.from({ length: pick(4) }, () => `${k} text ${pick(5)}`); return { due: Object.fromEntries(bibs().map((b) => [b, rnd() < 0.2 ? 0 : (rnd() < 0.3 ? -1 : 1) * (now + (pick(2000) - 900) * 60e3)])), pos: rnd() < 0.3 ? null : Object.fromEntries(bibs().map((b) => [b, `0${1 + pick(9)} ${["IN", "OUT", "DNF"][pick(3)]} ${now - pick(5000) * 60e3}`])), MSG: [], GOT: [], REQ: l("a"), CUT: l("b"), ASG: l("c"), FRQ: l("d") }; };
+const any = () => { const bibs = () => [...new Set(Array.from({ length: pick(60) }, () => String(1 + pick(600))))], l = (k) => Array.from({ length: pick(4) }, () => `${k} text ${pick(5)}`); return { due: Object.fromEntries(bibs().map((b) => [b, rnd() < 0.2 ? 0 : (rnd() < 0.3 ? -1 : 1) * (now + (pick(2000) - 900) * 60e3)])), pos: rnd() < 0.3 ? null : Object.fromEntries(bibs().map((b) => [b, `0${1 + pick(9)} ${["IN", "OUT", "DNF"][pick(3)]} ${now - pick(5000) * 60e3}`])), BUL: [], MSG: [], GOT: [], REQ: l("a"), CUT: l("b"), ASG: l("c"), FRQ: l("d") }; };
 let bad = 0, noisy = 0, wrong = 0;
 for (let i = 0; i < 500; i++) {
   const a = any(), b = any(), t = send(a, b), empty = (x) => (x.pos && !Object.keys(x.pos).length ? { ...x, pos: null } : x), want = JSON.stringify(same(empty(b)));
