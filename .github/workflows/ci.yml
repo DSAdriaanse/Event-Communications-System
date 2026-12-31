@@ -116,5 +116,6 @@ jobs:
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/site.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/lists.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/relay.smoke.mjs
+          PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/review.smoke.mjs
       - if: failure()
         run: cat serve.log

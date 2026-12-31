@@ -24,6 +24,7 @@ const COLLECTIONS = {
   ncoTasks: 'nco_tasks',
   changes: 'changes',
   relayForms: 'relay_forms',
+  reviews: 'reviews',
 };
 
 // the order from the Positions and Frequencies pages, wherever a page does not ask for another one
@@ -213,6 +214,18 @@ export const saveRelayForm = (form) => post('/api/ecs/relay-form', form, 'Could 
 
 /** Whether a request marked as a possible double is the same as the other one. */
 export const reconcileRequest = (id, same) => post('/api/ecs/reconcile', { id, same }, 'Could not save it');
+
+const getReviews = async (eventId, more = '') => {
+  const res = await fetch(`/api/ecs/reviews?eventId=${encodeURIComponent(eventId)}${more}`, { headers: { authorization: pb.authStore.token }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+  if (!res) throw new Error('No connection to the server.');
+  if (!res.ok) throw new Error(`Could not load the reviews (${res.status})`);
+  return res.json();
+};
+/** Entries that do not agree: { open, odd, doubles, done }. See pb_hooks/lib/review.js. */
+export const loadReviews = (eventId) => getReviews(eventId);
+export const countReviews = async (eventId) => (await getReviews(eventId, '&count=1')).count;
+/** decision: "mine" (net control's version) | "theirs" | "both". Resolves to { already } when somebody was first. */
+export const decideReview = (id, decision) => post('/api/ecs/review', { id, decision }, 'Could not save it');
 
 /** { prefix } for the sheet codes of this device at a station: { eventId, stationId, device }. */
 export const fetchPrefix = (who) => post('/api/ecs/relay-prefix', who, 'Could not get a code');

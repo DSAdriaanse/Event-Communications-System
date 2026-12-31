@@ -91,4 +91,4 @@ function checkText(e) {
   e.next();
 }
 
-module.exports = { keep, seen, write, plain, logRequest, logNewRequest, checkText };
+module.exports = { callsign, keep, seen, write, plain, logRequest, logNewRequest, checkText };

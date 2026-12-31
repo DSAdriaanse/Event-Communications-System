@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "@/lib/useTheme";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import { db } from "@/api/ecs";
+import { countReviews, db } from "@/api/ecs";
 import { EventProvider, useEvent } from "@/components/EventContext";
 import { PinGateProvider, useAuth } from "@/components/PinGate";
 import { isModuleEnabled, MODULES } from "@/lib/modules";
@@ -158,7 +158,7 @@ function LayoutInner({ children, currentPageName }) {
   const { theme, setTheme } = useTheme();
 
   // Modules switched off for the active event: hidden for operators, dimmed (still usable) for admins.
-  const off = new Set(MODULE_PAGES.filter(p => !isModuleEnabled(activeEvent, p)));
+  const off = new Set([...MODULE_PAGES, "Review"].filter(p => !isModuleEnabled(activeEvent, p)));
   if (!isAdmin && races.length === 0) { off.add("Races"); off.add("BibWatch"); }     // nothing for operators to see until an admin adds one
   const visibleGroups = navGroups.map(g => ({ ...g, items: isAdmin ? g.items : g.items.filter(i => !off.has(i.page) && !ADMIN_PAGES.includes(i.page)) })).filter(g => g.items.length > 0);
   const pageDisabled = !isAdmin && !!activeEvent && off.has(currentPageName);
@@ -198,8 +198,8 @@ function LayoutInner({ children, currentPageName }) {
         return;
       }
       try {
-        const [Communications, ResourceRequests] = await Promise.all([db.eventLogs.count({ event_id: activeEventId, type: "communication", acknowledged: false }), db.resourceRequests.count({ event_id: activeEventId, acknowledged: false })]);
-        setDots({ Communications, ResourceRequests });
+        const [Communications, ResourceRequests, Review] = await Promise.all([db.eventLogs.count({ event_id: activeEventId, type: "communication", acknowledged: false }), db.resourceRequests.count({ event_id: activeEventId, acknowledged: false }), countReviews(activeEventId)]);
+        setDots({ Communications, ResourceRequests, Review });
       } catch { /* offline: keep the last count */ }
     };
     loadUnackedCount();
@@ -207,7 +207,7 @@ function LayoutInner({ children, currentPageName }) {
     const interval = setInterval(loadUnackedCount, 10000);
     // Subscribe to real-time updates
     const refresh = steady(loadUnackedCount);
-    const offs = [db.eventLogs.subscribe(refresh), db.resourceRequests.subscribe(refresh)];
+    const offs = [db.eventLogs.subscribe(refresh), db.resourceRequests.subscribe(refresh), db.reviews.subscribe(refresh)];
     return () => {
       clearInterval(interval);
       refresh.stop();
