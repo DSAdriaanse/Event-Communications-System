@@ -150,9 +150,9 @@ form or enters it on the phone. Requests, bibs and messages keep the code, and t
 - The page always has the same parts as the paper form. If Resource Requests, Bib Tracker or the Communications Log is switched off for the event, a note says so; entries are still saved.
 - A bib that is here already is left out unless asked. A request that looks like another one is saved and marked, never dropped.
 
-### Offline Station: entries as text or a file
+### Radio Exchange: entries as text or a file
 
-For a station whose laptop has no internet, but has a radio program. **Offline Station** turns what is waiting on the device into a message, to copy as text or save as a file: Winlink, VARA, fldigi, a USB stick. ECS does not control the radio.
+For a station whose laptop has no internet, but has a radio program. **Radio Exchange** turns what is waiting on the device into a message, to copy as text or save as a file: Winlink, VARA, fldigi, a USB stick. ECS does not control the radio.
 
 ```
 ECS1 02-A7 K7QXP 31DEC 1425 2 LINES FROM CASA BLANCA BY N0CALL *N10
@@ -169,7 +169,7 @@ END 02-A7
 
 ### Station Updates: the way back
 
-**Station Updates** (at net control) makes a text for one station: runners due there with the times from Race Timing, also those who will get there after it closes; runners who are late at the station before and may have been missed there ("maybe on the way"); messages to that station or ALL NET from the last 12 hours; the state of its requests; closing times, assignments and frequencies; and the confirmation codes of its messages that arrived completely. The last known position of every runner is an option. The station loads it on **Offline Station > From net control**.
+**Station Updates** (at net control) makes a text for one station: runners due there with the times from Race Timing, also those who will get there after it closes; runners who are late at the station before and may have been missed there ("maybe on the way"); messages to that station or ALL NET from the last 12 hours; the state of its requests; closing times, assignments and frequencies; and the confirmation codes of its messages that arrived completely. The last known position of every runner is an option. The station loads it on **Radio Exchange > From net control**.
 
 ```
 ECSU1 02-U5 K7QXP FROM 4 31DEC 2330 4 LINES FOR CASA BLANCA BY N0CALL *7AM

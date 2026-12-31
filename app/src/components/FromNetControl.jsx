@@ -10,7 +10,7 @@ const Part = ({ title, hint, children }) => <div data-part={title} className="bo
 const Lines = ({ list }) => <ul className="text-sm text-gray-300 space-y-1">{list.map((x) => <li key={x}>{x.split(" | ").map((p, i) => <span key={i} className={i ? "before:content-['·'] before:mx-1.5 before:text-gray-600" : "text-white font-medium"}>{p}</span>)}</li>)}</ul>;
 const SAY = { IN: "in", OUT: "out", SEEN: "seen", DNF: "DNF", DNS: "DNS", FINISH: "finished", WITHDRAWN: "withdrawn" };
 
-/** On the Offline Station page: load an update from net control, and what this station knows from it. logged: bibs entered here since. */
+/** On the Radio Exchange page: load an update from net control, and what this station knows from it. logged: bibs entered here since. */
 export default function FromNetControl({ event, station, stations, update, logged, onChange }) {
   const tz = event.timezone || "America/Phoenix";
   const [said, setSaid] = useState(null);
