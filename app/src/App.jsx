@@ -25,6 +25,7 @@ import Configuration from './pages/Configuration';
 import PaperForms from './pages/PaperForms';
 import BulkEntry from './pages/BulkEntry';
 import Review from './pages/Review';
+import OfflineStation from './pages/OfflineStation';
 import TimingReport from './pages/TimingReport';
 import EventReport from './pages/EventReport';
 import EventSchedule from './pages/EventSchedule';
@@ -51,6 +52,7 @@ const AppRoutes = () => {
       <Route path="/Dashboard" element={<LayoutWrapper currentPageName="Dashboard"><Dashboard /></LayoutWrapper>} />
       <Route path="/Communications" element={<LayoutWrapper currentPageName="Communications"><Communications /></LayoutWrapper>} />
       <Route path="/BulkEntry" element={<LayoutWrapper currentPageName="BulkEntry"><BulkEntry /></LayoutWrapper>} />
+      <Route path="/OfflineStation" element={<LayoutWrapper currentPageName="OfflineStation"><OfflineStation /></LayoutWrapper>} />
       <Route path="/Review" element={<LayoutWrapper currentPageName="Review"><Review /></LayoutWrapper>} />
       <Route path="/Configuration" element={<LayoutWrapper currentPageName="Configuration"><Configuration /></LayoutWrapper>} />
       <Route path="/PaperForms" element={<LayoutWrapper currentPageName="PaperForms"><PaperForms /></LayoutWrapper>} />

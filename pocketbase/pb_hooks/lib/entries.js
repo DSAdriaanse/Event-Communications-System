@@ -298,8 +298,9 @@ function entry(e) {
 }
 
 /**
- * POST /api/ecs/relay-form { clientId, eventId, stationId, readBy, sheet?, again?, rows: [{ kind: "request" | "bib" | "message", id, at, ... }] }
+ * POST /api/ecs/relay-form { clientId, eventId, stationId, readBy, sheet?, again?, rows: [{ kind: "request" | "bib" | "message", id, at, ..., original? }], removed?: [{ kind, id, original }] }
  * One list that was read over the radio, saved as a whole or not at all. Returns { code }, the confirmation code to read back, and review: how many lines a person has to look at.
+ * original: the line as a station sent it as text, when net control changed it or took it out.
  * 400 { message, row }: that row cannot be saved. { received }: this sheet was entered before; send again: true to save it all the same.
  */
 function relayForm(e) {
@@ -323,7 +324,15 @@ function relayForm(e) {
       const used = tx.findRecordsByFilter("relay_forms", "event_id = {:e}", "", 0, 0, { e: eventId }).map((r) => r.getString("code"));
       let form = "";
       for (let digits = 3; !form; digits++) for (let i = 0; i < 200 && !form; i++) { const n = String(Math.floor(Math.random() * 9 * Math.pow(10, digits - 1)) + Math.pow(10, digits - 1)); if (used.indexOf(n) < 0) form = n; }
-      const count = { request: 0, bib: 0, message: 0 };
+      const review = require(`${__hooks}/lib/review.js`), count = { request: 0, bib: 0, message: 0 };
+      /** A line as the station sent it, for "arrivals". r.original: { at, type, bib?, comment?, item?, priority?, notes? } */
+      const asSent = (r) => {
+        const o = r.original, at = Date.parse(o.at), str = (v, max) => String(v || "").trim().slice(0, max), type = str(o.type, 100);
+        if (isNaN(at)) throw new BadRequestError("The time that was sent is not valid.");
+        return r.kind === "bib"
+          ? { key: review.bibKey(type, station.id, str(o.bib, 100)), at: iso(at), data: { bib: str(o.bib, 100), type, station: station.id, station_name: name, at: iso(at), comment: str(o.comment, 2000), by: readBy } }
+          : { key: type, at: iso(at), data: { type, item: str(o.item, 5000), priority: str(o.priority, 20) || "Routine", notes: str(o.notes, 5000), station_name: name, requested_by: readBy, at: iso(at) } };
+      };
       let held = 0;
       rows.forEach((r) => {
         bad = String(r.id || "");
@@ -337,9 +346,17 @@ function relayForm(e) {
         else got = tracking.record(tx, { eventId, bib: r.bib, type: r.type, station, at, now, comment: r.comment, by: readBy || by || label, label, clientId: bad, form, sheet, anyway: !!r.anyway });
         count[r.kind]++;
         if (got && got.review) held++;
+        // net control corrected this line of a message before saving it: the station's own copy will still have what it sent
+        const own = r.original && r.kind !== "message" && review.seen(tx, eventId, bad);
+        if (own && own.getString("via") === "radio") { const o = asSent(r); Object.keys(o).forEach((k) => own.set(k, o[k])); tx.save(own); }
+      });
+      // and lines that net control took out
+      (Array.isArray(b.removed) ? b.removed.slice(0, 300) : []).forEach((r) => {
+        if (!r.original || !sheet || r.kind === "message" || !/^[a-z0-9]{15}$/.test(String(r.id || "")) || review.seen(tx, eventId, r.id)) return;
+        review.arrived(tx, eventId, { kind: r.kind, client_id: r.id, via: "radio", sheet, form, ...asSent(r), at: Date.parse(r.original.at) });
       });
       bad = "";
-      held += require(`${__hooks}/lib/review.js`).leftOver(tx, eventId, sheet);
+      held += review.leftOver(tx, eventId, sheet);
       const summary = [["request", "requests"], ["bib", "bibs"], ["message", "messages"]].filter(([k]) => count[k]).map(([k, many]) => `${count[k]} ${count[k] === 1 ? k : many}`).join(", ");
       const f = new Record(tx.findCollectionByNameOrId("relay_forms"));
       const v = { event_id: eventId, code: form, sheet, client_id: clientId, station_name: name, read_by: readBy, entered_by: by || label, at: iso(now), summary };

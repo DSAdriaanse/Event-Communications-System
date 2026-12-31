@@ -14,7 +14,7 @@ export default function RelaySheet({ tz, eventId, stations = [], onClose }) {
   const [copied, setCopied] = useState(() => new Set());     // lines the radio operator has read
   const [form, setForm] = useState("");
   const [old, setOld] = useState(false);
-  const list = relayList(entries.filter((e) => !e.relayed)), all = [...list.requests, ...list.bibs, ...list.messages], done = entries.filter((e) => e.relayed);
+  const list = relayList(entries.filter((e) => !e.relayed && !e.handed)), all = [...list.requests, ...list.bibs, ...list.messages], done = entries.filter((e) => e.relayed);
   const where = (e) => e.stationName || e.data?.station_name || e.data?.from_station || "", names = [...new Set(all.map(where).filter(Boolean))];
   const code = all.find((e) => e.sheet)?.sheet || "", loose = all.filter((e) => e.sheet !== code || !code).map((e) => e.clientId).join();
   useEffect(() => {

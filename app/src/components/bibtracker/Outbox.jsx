@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, CloudOff, Radio, RefreshCw } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { AlertTriangle, CloudOff, FileText, Radio, RefreshCw } from "lucide-react";
+import { isModuleEnabled } from "@/lib/modules";
 import RelaySheet from "@/components/bibtracker/RelaySheet";
 import { fetchPrefix } from "@/api/ecs";
+import { useOffline } from "@/api/live";
 import { confirmNeeded, discard, flush, tryAgain, useOutbox } from "@/lib/outbox";
 import { isEmergency, mustAsk, offlineLevel, preparePrefix, toRelay } from "@/lib/relay";
 import { typeLabel } from "@/lib/sightings";
@@ -37,13 +40,13 @@ export default function Outbox({ tz, event, stations, stationId, sheet = false, 
   const [open, setOpen] = useState(false);
   const [reading, setReading] = useState(false);
   const [t, setT] = useState(Date.now);
-  const opened = useRef("");
+  const offline = useOffline(), opened = useRef(""), here = useLocation().pathname;
   const zone = tz || event?.timezone;
   useEffect(() => { if (!entries.length) return; setT(Date.now()); const i = setInterval(() => setT(Date.now()), 15000); return () => clearInterval(i); }, [entries.length]);
   // the code for the sheet is handed out while there is a connection
   const mine = sheet && stations?.find((s) => (stationId ? s.id === stationId : s.name === localStorage.getItem("ecs_station_name") || s.id === localStorage.getItem("ecs_bib_station")));
   useEffect(() => { if (mine && event?.id) preparePrefix(event.id, mine, fetchPrefix); }, [event?.id, mine?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const level = sheet ? offlineLevel(entries, event, t) : 0, left = toRelay(entries);
+  const level = sheet ? offlineLevel(entries, event, t) : 0, left = toRelay(entries), handed = entries.filter((e) => e.handed && !e.relayed);
   // the last warning opens the sheet by itself, once for each batch
   const oldest = level === 2 ? left.reduce((a, b) => (a.queued <= b.queued ? a : b)).clientId : "";
   useEffect(() => { if (oldest && opened.current !== oldest && problem !== "") { opened.current = oldest; setReading(true); } }, [oldest, problem]);
@@ -78,13 +81,15 @@ export default function Outbox({ tz, event, stations, stationId, sheet = false, 
         {level > 0 && <p data-warning className="font-semibold mt-2">{WARN[level]}</p>}
         {waiting > 0 && WHY[problem] && <p className="text-xs mt-2">{sheet ? WHY[problem] : WHY[problem].replace("this phone is back in range", "the connection is back")}</p>}
         {sheet && (left.length > 0 || entries.some((e) => e.relayed)) && <button type="button" onClick={() => setReading(true)} className={`mt-3 w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold ${left.length ? "bg-amber-400 text-gray-950" : "bg-gray-800 text-gray-300"}`}><Radio className="w-4 h-4" /> {left.length ? `Show radio operator (${left.length})` : "All read out over the radio"}</button>}
+        {/* only on the pages of full ECS: the volunteer page has no way there */}
+        {(left.length > 0 || handed.length > 0) && (offline || problem) && !["/VolunteerMobile", "/OfflineStation"].includes(here) && isModuleEnabled(event, "OfflineStation") && <Link to="/OfflineStation" data-as-text className="mt-3 w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold bg-gray-800 text-gray-200"><FileText className="w-4 h-4" /> {left.length ? `Send as text or file (${left.length})` : `${handed.length} in a message, not confirmed yet`}</Link>}
         {open && (
           <ul className="mt-2 space-y-1.5 max-h-60 overflow-y-auto">
             {entries.map((e) => {
               const [what, more] = words(e);
               return (
                 <li key={e.clientId} className="flex items-start gap-3 text-xs text-gray-300 bg-gray-900 rounded-lg px-3 py-2">
-                  <span className="flex-1 min-w-0 break-words"><b className="text-white">{what}</b> {time(e)}{more.filter(Boolean).map((x) => ` · ${x}`).join("")}{e.relayed ? ` · read out${e.form ? `, confirmation ${e.form}` : ""}` : ""}{e.refused && <span className="block text-red-400">{e.refused}</span>}</span>
+                  <span className="flex-1 min-w-0 break-words"><b className="text-white">{what}</b> {time(e)}{more.filter(Boolean).map((x) => ` · ${x}`).join("")}{e.relayed ? ` · ${e.handed ? "net control has it" : "read out"}${e.form ? `, confirmation ${e.form}` : ""}` : e.handed ? ` · in message ${e.sheet}` : ""}{e.refused && <span className="block text-red-400">{e.refused}</span>}</span>
                   {e.refused && <button type="button" onClick={() => tryAgain(e.clientId)} className="text-gray-400 hover:text-white underline">Try again</button>}
                   <button type="button" onClick={() => drop(e)} className="text-gray-500 hover:text-red-400 underline">Delete</button>
                 </li>
