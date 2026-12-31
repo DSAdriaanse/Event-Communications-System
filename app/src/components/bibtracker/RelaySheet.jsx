@@ -41,7 +41,7 @@ export default function RelaySheet({ tz, eventId, stations = [], onClose }) {
   const part = (title, rows, show) => rows.length > 0 && <section data-part={title}><h3 className="bg-gray-200 text-black text-sm font-bold px-3 py-1.5">{title} ({rows.length})</h3>{rows.map(show)}</section>;
   return (
     <div role="dialog" aria-label="For the radio operator" className="fixed inset-x-0 bottom-0 top-[var(--bar)] z-[10000] bg-white text-black flex flex-col">
-      <div className="flex-none flex items-start justify-between gap-3 px-3 py-3 border-b-2 border-black">
+      <div style={{ paddingTop: "calc(0.75rem + var(--safe))" }} className="flex-none flex items-start justify-between gap-3 px-3 py-3 border-b-2 border-black">
         <div className="flex-1 min-w-0"><h2 className="text-lg font-bold leading-tight">{names.length === 1 ? names[0] : "For the radio operator"}</h2><p className="text-sm">Read the sheet code first, then the list. Tap a line when it is read. 24-hour times, {getTzAbbr(tz)}.</p></div>
         {code && <p data-sheet-code className="text-right text-xs">Sheet<b className="block font-mono text-2xl leading-tight whitespace-nowrap">{code}</b></p>}
         <button type="button" onClick={onClose} aria-label="Close" className="p-2 -mr-1"><X className="w-6 h-6" /></button>

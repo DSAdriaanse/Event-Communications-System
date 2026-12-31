@@ -165,9 +165,9 @@ input[type="datetime-local"], input[type="date"], input[type="time"] { color-sch
 [data-theme="hc"] input { color-scheme: light; }
 
 /* The red "offline" bar (components/LiveStatus.jsx) pushes everything down by its own height. */
-:root { --bar: 0px; }
+:root { --bar: 0px; --safe: env(safe-area-inset-top, 0px); }      /* --safe: the clock of an iPhone, when ECS is on the home screen */
 @media screen {
-  :root.offline { --bar: 40px; }
+  :root.offline { --bar: calc(40px + env(safe-area-inset-top, 0px)); --safe: 0px; }
   :root.offline body { padding-top: var(--bar); }
   :root.offline .min-h-screen { min-height: calc(100vh - var(--bar)); }
 }

@@ -18,8 +18,8 @@ const ASLEEP_MS = 30 * 1000;
 const resyncers = new Set();
 const watchers = new Set();
 let started = false;
-let live = true;                     // false while the live connection is down or the server does not answer
-let feed = true, answers = true;     // the two halves of it
+let live = navigator.onLine !== false;                     // false while the live connection is down or the server does not answer
+let feed = true, answers = navigator.onLine !== false;     // the two halves of it
 let soon = null;
 const BEAT_MS = 15 * 1000, BEAT_WAIT_MS = 8 * 1000;
 
@@ -125,4 +125,16 @@ export function useLive() {
   const [v, setV] = useState(live);
   useEffect(() => { watchers.add(setV); setV(live); return () => { watchers.delete(setV); }; }, []);
   return v;
+}
+
+/** true once the connection has been down for a while, or from the start when the device itself says so. Not for blips. */
+export function useOffline() {
+  const on = useLive();
+  const [off, setOff] = useState(!live);
+  useEffect(() => {
+    if (on) { setOff(false); return; }
+    const t = setTimeout(() => setOff(true), 2500);
+    return () => clearTimeout(t);
+  }, [on]);
+  return off;
 }

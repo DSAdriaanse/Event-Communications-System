@@ -145,7 +145,7 @@ export default function Communications() {
   const bulletinByLogId = Object.fromEntries(bulletins.filter(b => b.event_log_id).map(b => [b.event_log_id, b]));
 
   return (
-    <div className="h-[calc(100dvh-3rem-var(--bar)-env(safe-area-inset-top,0px))] lg:h-[calc(100dvh-var(--bar))] pb-7 bg-gray-950 flex flex-col overflow-hidden">
+    <div className="h-[calc(100dvh-3rem-var(--bar)-var(--safe))] lg:h-[calc(100dvh-var(--bar))] pb-7 bg-gray-950 flex flex-col overflow-hidden">
       {/* Header */}
       <div className="flex-none px-4 py-2.5 sm:px-6 sm:py-4 border-b border-gray-800 bg-gray-900 flex items-center justify-between flex-wrap gap-2 sm:gap-3">
         <div className="flex items-center gap-3">

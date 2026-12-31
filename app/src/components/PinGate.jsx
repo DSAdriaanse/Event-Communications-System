@@ -6,6 +6,9 @@ import { db } from "@/api/ecs";
 import { pb, ecsLogin, fetchPublicEvents } from "@/api/pb";
 import { Radio, Lock, Eye, EyeOff, Smartphone } from "lucide-react";
 import { useEvent } from "@/components/EventContext";
+import { useLive, useOffline } from "@/api/live";
+import OfflineStart, { who } from "@/components/OfflineStart";
+import { fetchPhoneData, keepPhoneData, loadPhone, savePhone } from "@/lib/phone";
 
 function isMobileOrTablet() {
   return /Mobi|Android|iPad|Tablet|Touch/i.test(navigator.userAgent) ||
@@ -80,6 +83,8 @@ function LoginScreen({ events, onAuth, notice }) {
     }).catch(() => {});
   }, [selectedEventId, pinValidated]);
 
+  useEffect(() => { if (!selectedEventId && events.length) setSelectedEventId((events.find(e => e.status === "Active") || events[0]).id); }, [events]);   // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleEventChange = (id) => {
     setSelectedEventId(id);
     setPin("");
@@ -128,6 +133,7 @@ function LoginScreen({ events, onAuth, notice }) {
     return `/VolunteerMobile?${params.toString()}`;
   };
 
+  const phone = loadPhone();
   const brand = useSite().branding;
   const selectedEvent = events.find(e => e.id === selectedEventId);
 
@@ -143,6 +149,7 @@ function LoginScreen({ events, onAuth, notice }) {
 
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 space-y-4">
           {notice && <p data-signed-out className="text-amber-300 text-xs bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">{notice}</p>}
+          {phone?.token && <a data-continue href="/VolunteerMobile" className="block w-full py-2.5 text-center rounded-lg text-sm font-semibold border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/10">Continue {who(phone)}<span className="block text-xs font-normal text-gray-500">{phone.eventName}, volunteer page</span></a>}
           {/* Mode tabs */}
           <div className="flex rounded-lg bg-gray-800 p-1 gap-1">
             <button onClick={() => { setMode("event"); setError(""); setPin(""); setPinValidated(false); }}
@@ -261,7 +268,8 @@ function LoginScreen({ events, onAuth, notice }) {
 
 // ─── PROVIDER ─────────────────────────────────────────────────────────────────
 export function PinGateProvider({ children }) {
-  const { selectEvent } = useEvent();
+  const { selectEvent, activeEvent } = useEvent();
+  const live = useLive(), offline = useOffline();
   const [auth, setAuth] = useState(() => (pb.authStore.isValid ? loadSession() : null));
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -272,7 +280,7 @@ export function PinGateProvider({ children }) {
       .then((evs) => setEvents(evs.filter((e) => e.status !== "Archived")))
       .catch(() => setEvents([]))
       .finally(() => setLoading(false));
-  }, []);
+  }, [live]);
 
   // A restored event session is always bound to its own event.
   useEffect(() => {
@@ -292,6 +300,23 @@ export function PinGateProvider({ children }) {
     if (eventId) selectEvent(eventId);
   };
 
+  // Take this event along, so that a station can go on when ECS is opened again without a connection. For an admin on phones only.
+  const eventId = activeEvent?.id;
+  useEffect(() => {
+    if (!auth || !eventId || (auth.role === "admin" && !isMobileOrTablet())) return;
+    let gone = false;
+    const take = async () => {
+      try {
+        const d = await fetchPhoneData(eventId), old = loadPhone();
+        if (gone || !pb.authStore.isValid || (auth.role === "admin" && old?.token)) return;      // a station's sign-in stays
+        const st = d.stations.find((s) => s.id === localStorage.getItem("ecs_bib_station"));
+        if (await keepPhoneData(eventId, d) && !gone) savePhone({ eventId, eventName: d.event.name, stationId: st?.id || null, stationName: st?.name || null, callsign: localStorage.getItem("ecs_callsign") || null }, auth.role === "admin" ? "" : pb.authStore.token);
+      } catch { /* next time */ }
+    };
+    const t = setTimeout(take, 3000), i = setInterval(take, 10 * 60 * 1000);
+    return () => { gone = true; clearTimeout(t); clearInterval(i); };
+  }, [auth, eventId]);
+
   const logout = () => {
     clearSession();       // first, so this is not mistaken for a cancelled session
     pb.authStore.clear();
@@ -305,6 +330,9 @@ export function PinGateProvider({ children }) {
       </div>
     );
   }
+
+  // opened without a connection: nothing of the event is here, except for what a station needs
+  if (offline && (!auth || !activeEvent)) return <OfflineStart />;
 
   if (!auth) {
     return <LoginScreen events={events} onAuth={handleAuth} notice={notice} />;

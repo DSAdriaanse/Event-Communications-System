@@ -6,6 +6,7 @@
 // Needs the page to be open to send. Works the same with a good connection: the entry just does not wait long.
 import { useEffect, useState } from "react";
 import { recordCheck, recordEntry, recordSighting } from "@/api/ecs";
+import { onResync } from "@/api/live";
 import { pb } from "@/api/pb";
 import { deviceId, isEmergency, mustAsk } from "@/lib/relay";
 
@@ -42,7 +43,7 @@ function send(e, unconfirmed) {
   if (e.kind === "check") return recordCheck({ ...e.data, eventId: e.eventId, clientId: e.clientId, callsign: e.callsign, made: e.at });
   return recordEntry({ kind: e.kind, clientId: e.clientId, eventId: e.eventId, at: e.at, callsign: e.callsign, relayed: e.relayed, sheet: e.sheet, form: e.form, device: deviceId(), unconfirmed, data: e.data });
 }
-const reachable = async () => { try { return (await fetch("/api/ecs/health", { cache: "no-store", signal: AbortSignal.timeout(8000) })).ok; } catch { return false; } };
+export const reachable = async () => { try { return (await fetch("/api/ecs/health", { cache: "no-store", signal: AbortSignal.timeout(8000) })).ok; } catch { return false; } };
 
 /** Send what is waiting: emergencies first, then oldest first. Stops at the first sign of no connection and tries again later. */
 export async function flush() {
@@ -56,7 +57,7 @@ export async function flush() {
       const left = read().filter((e) => !e.refused && !skip.has(e.clientId));
       const next = left.find(isEmergency) || left[0];
       if (!next) break;
-      if (!session()) { problem = "signin"; break; }
+      if (!session()) { if (await reachable()) problem = "signin"; else { problem = "offline"; again(); } break; }
       let unconfirmed = false;
       if (mustAsk(next, Date.now())) {
         if (!next.askedAt) {
@@ -88,6 +89,7 @@ export function startOutbox() {
   if (started) return;
   started = true;
   window.addEventListener("online", () => flush());
+  onResync(() => flush());                 // the server answers again
   window.addEventListener("storage", (e) => { if (e.key === KEY) tell(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) flush(); });
   pb.authStore.onChange(() => again(300));
