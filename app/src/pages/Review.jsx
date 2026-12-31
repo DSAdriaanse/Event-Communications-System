@@ -89,7 +89,7 @@ function List({ event }) {
     <li key={r.id} data-review="odd" className={card}>
       <p className="text-sm font-semibold text-amber-400">{FLAG_TEXT[r.flag] || "This entry does not fit."}</p>
       <div className="flex flex-wrap gap-3">{version(r.name && r.name !== "Unknown" ? r.name : "Entry", r, null, "bib")}</div>
-      {r.flag === "off_course" && <p className="text-xs text-gray-500">If the entry is right, change the bib&apos;s race in the Bib Tracker.</p>}
+      {r.flag === "off_course" && <p className="text-xs text-gray-500">If the entry is right, change the bib&apos;s race in Bib Entry.</p>}
       <div className="flex flex-wrap gap-2">{r.flag !== "off_course" && button(r.id, "Entry is right", () => acceptSighting(event.id, r.id), true)}{button(r.id, "Delete entry", () => removeOdd(r))}</div>
     </li>
   );
@@ -106,7 +106,7 @@ function List({ event }) {
   return (
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-4xl mx-auto space-y-6">
-        <div><h1 className="text-2xl font-bold text-white">Review</h1><p className="text-gray-500 text-sm mt-1">Entries that do not agree. The NCO record stays until you decide, so this can wait for a quiet moment.</p></div>
+        <div><h1 className="text-2xl font-bold text-white">Data Review</h1><p className="text-gray-500 text-sm mt-1">Entries that do not agree. The NCO record stays until you decide, so this can wait for a quiet moment.</p></div>
         {error && <p role="alert" className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3">{error}</p>}
         {!data && !error && <p className="text-sm text-gray-500">Loading...</p>}
         {data && !left && <p data-empty className="flex items-center gap-2 text-sm text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-3"><Check className="w-4 h-4" /> Nothing to review.</p>}

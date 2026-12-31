@@ -2,7 +2,7 @@
 // requests and finished NCO tasks. (Bibs and bib checks: lib/tracking.js.) Everything keeps the time it happened, and has an id
 // made by the browser, so sending it again does not record it twice.
 //
-// While a station is offline its list is read over the radio and typed in on Bulk Entry as one form, with the code on the phone's
+// While a station is offline its list is read over the radio and typed in on Station Data Entry as one form, with the code on the phone's
 // sheet. So when the phone's own copies arrive, they find that form here. A request that was on the same sheet, with the same type
 // and the same time or words, is joined with it. One that only looks the same is kept and marked, and a person decides.
 

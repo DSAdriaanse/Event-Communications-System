@@ -5,7 +5,7 @@ import { now, startClock } from "@/lib/clock";
 import { watchAll } from "@/lib/watch";
 
 /**
- * What Race Timing and the timing report show, kept up to date with new entries and the clock.
+ * What Timing and the timing report show, kept up to date with new entries and the clock.
  * { data: null or { participants, stops, stations, operators, reports }, all: see watchAll, t: ms, stale: true while the server cannot be reached }
  */
 export function useWatch(eventId, races) {

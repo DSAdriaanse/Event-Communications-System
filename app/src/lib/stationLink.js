@@ -11,3 +11,17 @@ export function linkOf(l, now) {
   if (radio && radio - seen > OWN_MS) return { is: "radio", since: radio, by: "" };
   return seen ? { is: "offline", since: seen, by: l.by } : null;
 }
+
+/** Lost this often in the last hour: it is there, but not to be relied on. */
+export const SHAKY = 3;
+/** For the Station Connectivity page: { internet: "live" | "intermittent" | "dead" | "never", since: ms, drops, heard: ms (0: never), how: "internet" | "radio" | "" } */
+export function connectivity(l, now) {
+  const seen = Date.parse(l?.seen) || 0, radio = Date.parse(l?.radio) || 0, live = seen > 0 && now - seen < GONE_MS;
+  return {
+    internet: !seen ? "never" : !live ? "dead" : (l.drops || 0) >= SHAKY ? "intermittent" : "live",
+    since: live ? Date.parse(l.since) || seen : seen, drops: l?.drops || 0,
+    heard: Math.max(seen, radio), how: !seen && !radio ? "" : radio > seen ? "radio" : "internet",
+  };
+}
+/** Whether this person's device is still there. */
+export const isThere = (p, now) => now - Date.parse(p.seen) < GONE_MS;

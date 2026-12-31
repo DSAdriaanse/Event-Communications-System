@@ -1,4 +1,4 @@
-// Entering bibs: shared by the Bib Tracker, the bib keypad and the volunteer page.
+// Entering bibs: shared by the Bib Entry, the bib keypad and the volunteer page.
 import { useRef, useState } from "react";
 import { acceptSighting, db } from "@/api/ecs";
 import { discard, enter, isWaiting } from "@/lib/outbox";

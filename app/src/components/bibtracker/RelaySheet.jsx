@@ -7,7 +7,7 @@ import { knownStations, stationIn, who } from "@/lib/who";
 import { formatEventTime, getTzAbbr } from "@/lib/eventTime";
 
 /**
- * Everything that did not reach the server, in large letters, to read out over the radio. Same order as the paper form and Bulk Entry.
+ * Everything that did not reach the server, in large letters, to read out over the radio. Same order as the paper form and Station Data Entry.
  * The whole sheet has one code. Net control reads back a confirmation code; with that the sheet is done, and the next one starts empty.
  */
 export default function RelaySheet({ tz, eventId, stations = [], onClose }) {

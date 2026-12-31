@@ -69,7 +69,7 @@ export default function Dashboard() {
   const emergencyMsgs = msgCounts.emergency;
 
   const stats = [
-    { label: "Operators", value: operators.length, sub: `${assignedOps} assigned`, icon: Users, color: "cyan", page: "Operators" },
+    { label: "Personnel", value: operators.length, sub: `${assignedOps} assigned`, icon: Users, color: "cyan", page: "Operators" },
     { label: "Stations", value: stations.length, sub: `${activeStations} active`, icon: Radio, color: "emerald", page: "AideStations" },
     { label: "Assignments", value: assignments.length, sub: `${activeAssignments} active`, icon: ClipboardList, color: "violet", page: "Assignments" },
     { label: "Messages", value: msgCounts.total, sub: emergencyMsgs > 0 ? `${emergencyMsgs} EMERGENCY not acknowledged` : "no open emergencies", icon: MessageSquare, color: emergencyMsgs > 0 ? "red" : "amber", page: "Communications" },
@@ -209,7 +209,7 @@ export default function Dashboard() {
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {[
             { label: "Open Incident Map", page: "IncidentMap", IconComp: MapPin },
-            { label: "Manage Frequencies", page: "Frequencies", IconComp: Zap },
+            { label: "Radio Frequencies", page: "Frequencies", IconComp: Zap },
             { label: "Send Message", page: "Communications", IconComp: MessageSquare },
           ].map(({ label, page, IconComp }) => (
             <Link key={page} to={createPageUrl(page)} className="flex items-center gap-3 bg-gray-900 hover:bg-gray-800 border border-gray-800 rounded-xl px-4 py-3 transition-all group">

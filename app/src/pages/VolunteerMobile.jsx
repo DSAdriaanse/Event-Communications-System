@@ -470,7 +470,7 @@ function BibLookupTab({ participants }) {
 }
 
 // ─── MAIN APP ─────────────────────────────────────────────────────────────────
-// Mobile tabs follow the event's module switches (Bib Tracker / Resource Requests / Mobile Entry).
+// Mobile tabs follow the event's module switches (Bib Entry / Resource Requests / Mobile Entry).
 const TAB_MODULE = { bib: "BibTracker", lookup: "BibTracker", request: "ResourceRequests", requests: "ResourceRequests" };
 
 function MobileApp({ session, onLogout }) {

@@ -11,7 +11,7 @@ const LEAVES = ["Out", "DNF", "Withdrawn"];
 const TYPES = ["Seen", "In", "Out", "DNS", "DNF", "Completed", "Comment", "Withdrawn"];
 const PINNED = ["Needs help", "Search started"];    // these stay until somebody closes them
 const iso = (ms) => (ms ? new Date(ms).toISOString() : "");
-const EARLY_MS = 10 * 60 * 1000;   // the same rule as on Bulk Entry (app/src/lib/bulk.js)
+const EARLY_MS = 10 * 60 * 1000;   // the same rule as on Station Data Entry (app/src/lib/bulk.js)
 const HEARD_MS = 30 * 60 * 1000;   // the same entry, heard on the radio and sent by the phone
 const TIMES_DIFFER_MS = 5 * 60 * 1000;   // from here on a person decides which of the two times is right
 const FASTEST_MPH = 12;            // for a race without an expected pace
@@ -198,7 +198,7 @@ function checkBib(app, record) {
   const old = record.isNew() ? null : record.original();
   const others = app.findRecordsByFilter("participants", "bib_key = {:k} && id != {:id}", "", 1, 0, { k: key, id: record.id || "" });
   if (others.length) {
-    // a double from before this rule can still be edited; it is merged from the Bib Tracker
+    // a double from before this rule can still be edited; it is merged from the Bib Entry
     if (old && bibKey(old.getString("event_id"), old.getString("bib_number")) === key) { record.set("bib_key", ""); return; }
     throw new BadRequestError(`Bib ${bib} is already in this event.`);
   }

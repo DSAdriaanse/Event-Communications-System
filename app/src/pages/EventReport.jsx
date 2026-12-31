@@ -456,7 +456,7 @@ function exportBibReport(participants, bibUpdates, event) {
   .stat .l { font-size: 9pt; color: #555; }
   @media print { body { margin: 10mm; } .bib-section { page-break-inside: avoid; } }
 </style></head><body>
-<h2>Bib Tracker Report</h2>
+<h2>Bib Report</h2>
 <div class="subtitle">${suite()}</div>
 <div class="meta">${incidentName} · ${event?.name || ""} · ${date}</div>
 
@@ -709,11 +709,11 @@ export default function EventReport() {
   <table><thead><tr><th>Opened</th><th>Closed</th><th>Duration</th><th>Station</th><th>Type</th><th>Item</th><th>Qty</th><th>Priority</th><th>Status</th><th>Requested By</th><th>Fulfilled By</th><th>Notes</th></tr></thead>
   <tbody>${resourceRows || "<tr><td colspan='12' style='color:#aaa;font-style:italic'>No resource requests</td></tr>"}</tbody></table>
 </div>
-<div class="section"><div class="section-title">🏃 Bib Tracker — Participant List (${participants.length} bibs)</div>
+<div class="section"><div class="section-title">🏃 Bibs — Participant List (${participants.length} bibs)</div>
   <table><thead><tr><th>Bib #</th><th>Name</th><th>Status</th><th>Last Location</th><th>Last Update</th><th>Notes</th></tr></thead>
   <tbody>${bibListRows || "<tr><td colspan='6' style='color:#aaa;font-style:italic'>No participants</td></tr>"}</tbody></table>
 </div>
-<div class="section"><div class="section-title">🏃 Bib Tracker — Activity Log by Bib Number</div>
+<div class="section"><div class="section-title">🏃 Bibs — Activity Log by Bib Number</div>
   ${bibDetailSections || "<p style='color:#aaa;font-style:italic'>No participants.</p>"}
 </div>
 <div class="footer">${suite()} · Generated ${new Date().toLocaleString("en-US", { timeZone: activeEvent.timezone || "America/Phoenix" })} ${getTzAbbr(activeEvent.timezone || "America/Phoenix")} · ${activeEvent.name}</div>
@@ -773,7 +773,7 @@ export default function EventReport() {
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-2xl mx-auto space-y-8">
         <div>
-          <h1 className="text-2xl font-bold text-white">Event Report</h1>
+          <h1 className="text-2xl font-bold text-white">Data Export</h1>
           <p className="text-gray-500 text-sm mt-1">{activeEvent?.name}</p>
         </div>
 
@@ -818,7 +818,7 @@ export default function EventReport() {
                   className="w-full flex items-center justify-between gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 border border-gray-600 hover:border-cyan-500/50 text-white font-semibold rounded-xl text-sm transition-all">
                   <div className="flex items-center gap-2">
                     <Download className="w-4 h-4 text-cyan-400" />
-                    Generate Bib Tracker Report
+                    Generate Bib Report
                   </div>
                   <span className="w-5 h-5 rounded bg-gray-600 text-gray-300 text-xs font-bold flex items-center justify-center">7</span>
                 </button>

@@ -220,7 +220,7 @@ export default function EventSchedule() {
 
         {/* Header */}
         <div>
-          <h1 className="text-2xl font-bold text-white">Event Schedule</h1>
+          <h1 className="text-2xl font-bold text-white">Schedule</h1>
           <p className="text-gray-500 text-sm mt-1">{event?.name}{event?.operational_period ? ` · Op Period: ${event.operational_period}` : ""}</p>
           {!hasEventTimes && (
             <p className="text-xs text-amber-400/70 mt-1">⚠ No event start/end times set — timeline derived from station and assignment times.</p>

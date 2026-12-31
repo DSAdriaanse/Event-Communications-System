@@ -5,8 +5,8 @@ import { onResync, useOffline } from "@/api/live";
 import { linkOf } from "@/lib/stationLink";
 import { duration } from "@/lib/watch";
 
-/** { station id: see linkOf } of an event, kept up to date. null while this device itself has no connection. */
-export function useStationLinks(eventId) {
+/** { now (ms), stations: { id: as from the server } } of an event, kept up to date. null while this device itself has no connection. */
+export function useLinks(eventId) {
   const [got, setGot] = useState(null), offline = useOffline();
   const [, tick] = useState(0);
   useEffect(() => {
@@ -19,7 +19,12 @@ export function useStationLinks(eventId) {
     return () => { gone = true; clearInterval(i); clearInterval(j); off(); };
   }, [eventId]);
   if (!got || offline) return null;
-  return Object.fromEntries(Object.entries(got.stations).map(([id, l]) => [id, linkOf(l, Date.now() + got.ahead)]));
+  return { now: Date.now() + got.ahead, stations: got.stations };
+}
+/** { station id: see linkOf } */
+export function useStationLinks(eventId) {
+  const got = useLinks(eventId);
+  return got && Object.fromEntries(Object.entries(got.stations).map(([id, l]) => [id, linkOf(l, got.now)]));
 }
 
 const LOOK = { online: [Wifi, "text-emerald-400"], radio: [Radio, "text-cyan-300"], offline: [WifiOff, "text-amber-400"] };

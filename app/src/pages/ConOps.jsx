@@ -38,7 +38,7 @@ export default function ConOps() {
       <div className="min-h-screen bg-gray-950 flex items-center justify-center">
         <div className="text-center text-gray-600">
           <BookOpen className="w-10 h-10 mx-auto mb-3 opacity-30" />
-          <p className="text-sm">Select an event to view ConOps.</p>
+          <p className="text-sm">Select an event to view the Radio Operations Plan.</p>
         </div>
       </div>
     );

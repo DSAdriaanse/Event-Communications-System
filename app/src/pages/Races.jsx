@@ -79,7 +79,7 @@ function RaceForm({ race, count, eventId, tz, onDone }) {
         </label>
       </fieldset>
       <fieldset className="border-t border-gray-800 pt-3">
-        <legend className="text-xs text-gray-400 pr-2">Race Timing: minutes past the expected arrival at the next station</legend>
+        <legend className="text-xs text-gray-400 pr-2">Timing: minutes past the expected arrival at the next station</legend>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
           {MARGINS.map(({ key, label, placeholder }) => (
             <div key={key}><label className="text-xs text-gray-500 mb-1 block">{label}</label>
@@ -154,7 +154,7 @@ export default function Races() {
             {isAdmin && <p className="text-xs text-gray-600 max-w-md mx-auto">Add a race to give bibs a course with stops and cutoffs. Events with several distances get one race for each.</p>}
           </div>
         )}
-        {races.length > 0 && isAdmin && stations.length === 0 && !loading && <p className="text-sm text-amber-400">A course is made of the event's positions. Add them under Positions, or let "Draft from a track" add them from a GPX or KML file.</p>}
+        {races.length > 0 && isAdmin && stations.length === 0 && !loading && <p className="text-sm text-amber-400">A course is made of the event's positions. Add them under Positions / Stations, or let "Draft from a track" add them from a GPX or KML file.</p>}
 
         {races.map((race) => {
           const course = stops.filter((s) => s.race_id === race.id);

@@ -166,7 +166,7 @@ export default function Communications() {
           </div>
           <div>
             <h1 className="text-white font-bold">Communications Log</h1>
-            <p className="text-gray-500 text-xs">{capped ? "Latest " : ""}{entries.length} entries{capped ? " (older ones are in Event Report)" : ""}{activeEvent ? ` · ${activeEvent.name}` : ""}{unackedComms.length > 0 ? ` · ${unackedComms.length} unacked` : ""}{waiting > 0 && <span className="text-amber-400"> · {waiting} not on the server yet</span>}</p>
+            <p className="text-gray-500 text-xs">{capped ? "Latest " : ""}{entries.length} entries{capped ? " (older ones are in Data Export)" : ""}{activeEvent ? ` · ${activeEvent.name}` : ""}{unackedComms.length > 0 ? ` · ${unackedComms.length} unacked` : ""}{waiting > 0 && <span className="text-amber-400"> · {waiting} not on the server yet</span>}</p>
           </div>
         </div>
 
