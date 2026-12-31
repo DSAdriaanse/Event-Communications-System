@@ -20,7 +20,7 @@ const field = "bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm t
 const main = "inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-gray-950";
 const other = "inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700";
 
-/** "Data Transmit" (it was called Offline Station; the address stays the same). For a station without internet: what is waiting here as a text or a file for net control, to send over the radio. */
+/** "Data Exchange" (it was called Offline Station; the address stays the same). For a station without internet: what is waiting here as a text or a file for net control, to send over the radio. */
 export default function OfflineStation() {
   const { activeEvent, activeEventId } = useEvent();
   return activeEvent ? <Station key={activeEventId} event={activeEvent} /> : <div className="min-h-screen bg-gray-950 flex items-center justify-center text-sm text-gray-500">Select an event first.</div>;
@@ -63,7 +63,7 @@ function Station({ event }) {
   return (
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-3xl mx-auto space-y-5">
-        <div><h1 className="text-2xl font-bold text-white">Data Transmit (radio)</h1><p className="text-gray-500 text-sm mt-1">No internet at your station? Send what you logged to net control over the radio, and load what comes back, as text or as a file: Winlink, VARA, fldigi, or a USB stick.</p></div>
+        <div><h1 className="text-2xl font-bold text-white">Data Exchange (radio)</h1><p className="text-gray-500 text-sm mt-1">No internet at your station? Send what you logged to net control over the radio, and load what comes back, as text or as a file: Winlink, VARA, fldigi, or a USB stick.</p></div>
         <Outbox event={event} stations={data.stations} />
         {error && <p role="alert" className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3">{error}</p>}
         <div className="bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-gray-400">

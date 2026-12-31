@@ -1,6 +1,6 @@
 // The pages, by the name that people see. The keys are also the addresses, and are what is stored: names can change, keys do not.
 export const NAMES = {
-  VolunteerMobile: "Mobile Entry", BibTracker: "Bib Entry", ResourceRequests: "Resource Requests", Communications: "Communications Log", OfflineStation: "Data Transmit (radio)", PaperForms: "Paper Forms",
+  VolunteerMobile: "Mobile Entry", BibTracker: "Bib Entry", ResourceRequests: "Resource Requests", Communications: "Communications Log", OfflineStation: "Data Exchange (radio)", PaperForms: "Paper Forms",
   Dashboard: "Dashboard", NetControl: "NCO Task Assistant", BulkEntry: "Station Data Entry (radio)", StationUpdates: "Station Data Update (radio)", StationStatus: "Station Connectivity", Review: "Data Review", BibWatch: "Timing", EventReport: "Data Export",
   IncidentMap: "Map", Discussion: "Briefing", EventSchedule: "Schedule", Documents: "External Documents", ConOps: "Radio Operations Plan", AideStations: "Positions / Stations", Frequencies: "Radio Frequencies", Operators: "Personnel", Assignments: "Personnel Assignments", Races: "Races",
   Events: "Events", Configuration: "ECS Configuration", APIInterface: "API Interface", Landing: "About",
