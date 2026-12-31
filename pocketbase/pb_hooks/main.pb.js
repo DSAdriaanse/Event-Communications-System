@@ -68,6 +68,13 @@ routerAdd("POST", "/api/functions/generatePrintableReport", (e) => require(`${__
 
 routerAdd("GET", "/api/ecs/everything", (e) => require(`${__hooks}/lib/functions.js`).everything(e), REQUIRE_AUTH);
 
+// the AI connector (lib/mcp.js): the key is in the address
+for (const m of ["GET", "POST", "DELETE"]) routerAdd(m, "/api/ecs/mcp/{key}", (e) => require(`${__hooks}/lib/mcp.js`).serve(e), $apis.bodyLimit(256 * 1024));
+routerAdd("GET", "/api/ecs/ai-key", (e) => require(`${__hooks}/lib/mcp.js`).key(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/ai-key", (e) => require(`${__hooks}/lib/mcp.js`).key(e), REQUIRE_AUTH);
+// an AI service looks here for a way to sign in. Without this it would get the start page of ECS, and give up on it
+routerAdd("GET", "/.well-known/{path...}", (e) => e.json(404, { error: "Not found." }));
+
 // APRS.fi position poller (every 5 minutes)
 cronAdd("ecs_aprs_fi", "*/5 * * * *", () => {
   try { require(`${__hooks}/lib/functions.js`).aprsFiTracker(); } catch (err) { console.log("[ecs] aprs cron:", String(err)); }
@@ -265,7 +272,7 @@ onRecordEnrich((e) => {
 onRecordCreateRequest((e) => { require(`${__hooks}/lib/auth.js`).takePin(e); e.next(); }, "events");
 onRecordUpdateRequest((e) => { require(`${__hooks}/lib/auth.js`).takePin(e); e.next(); }, "events");
 
-// Every event has a report key. A changed PIN also replaces the key, so old report links stop working.
+// Every event has a report key. A changed PIN also replaces the key, and that of the AI connector, so old links stop working.
 onRecordCreate((e) => {
   if (!e.record.getString("report_key")) e.record.set("report_key", $security.randomString(32));
   e.next();
@@ -273,6 +280,7 @@ onRecordCreate((e) => {
 onRecordUpdate((e) => {
   if (!e.record.getString("report_key") || e.record.original().getString("pin") !== e.record.getString("pin")) {
     e.record.set("report_key", $security.randomString(32));
+    if (e.record.original().getString("pin") !== e.record.getString("pin") && e.record.getString("ai_key")) e.record.set("ai_key", $security.randomString(40));
   }
   e.next();
 }, "events");

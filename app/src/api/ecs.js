@@ -347,3 +347,6 @@ export async function everythingReport(eventId) {
   if (!res.ok) throw new Error(`The server could not make the report (${res.status}).`);
   return res.text();
 }
+
+/** The key of the event's AI connector (admins), "" when it is off. on: true makes a new one, false turns it off. */
+export const aiKey = async (eventId, on) => (await (on === undefined ? ask(`/api/ecs/ai-key?eventId=${eventId}`) : ask('/api/ecs/ai-key', { eventId, on }))).key;
