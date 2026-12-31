@@ -1,3 +1,6 @@
+import Waiting from "@/components/Waiting";
+import { useOutbox } from "@/lib/outbox";
+import { withEntries } from "@/lib/waitingRows";
 import NetNote, { FromNet } from "@/components/NetNote";
 import { knownOperators, knownStations, useWho, useWhoChange } from "@/lib/who";
 import { useList } from "@/lib/site";
@@ -6,7 +9,7 @@ import Outbox from "@/components/bibtracker/Outbox";
 import ChangesDialog from "@/components/communications/ChangesDialog";
 import { History } from "lucide-react";
 import { useAuth } from "@/components/PinGate";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { Send, CheckCheck, Radio, StickyNote, CheckSquare, Zap, FileText, Pencil } from "lucide-react";
@@ -34,7 +37,7 @@ const PRIORITIES = ["Routine", "Welfare", "Priority", "Emergency"];
 
 export default function Communications() {
   const messageTypes = useList("message_type");
-  const [entries, setEntries] = useState([]);
+  const [records, setEntries] = useState([]);
   const [capped, setCapped] = useState(false);      // the page loads the latest 500
   const [stations, setStations] = useState([]);
   const [operators, setOperators] = useState([]);
@@ -49,8 +52,10 @@ export default function Communications() {
   const [loading, setLoading] = useState(true);
   const [editingEntry, setEditingEntry] = useState(null);
   const bottomRef = useRef(null);
-  const me = useWho();
+  const me = useWho(), outbox = useOutbox().entries;
   const { activeEventId, activeEvent } = useEvent();
+  // with what is still on this device, so that a message shows in the log at once
+  const entries = useMemo(() => withEntries("event_logs", records, outbox, activeEventId, activeEvent?.timezone), [records, outbox, activeEventId, activeEvent?.timezone]), waiting = entries.filter(e => e.waiting).length;
   const tz = activeEvent?.timezone || "America/Phoenix";
 
   const load = async () => {
@@ -161,7 +166,7 @@ export default function Communications() {
           </div>
           <div>
             <h1 className="text-white font-bold">Communications Log</h1>
-            <p className="text-gray-500 text-xs">{capped ? "Latest " : ""}{entries.length} entries{capped ? " (older ones are in Event Report)" : ""}{activeEvent ? ` · ${activeEvent.name}` : ""}{unackedComms.length > 0 ? ` · ${unackedComms.length} unacked` : ""}</p>
+            <p className="text-gray-500 text-xs">{capped ? "Latest " : ""}{entries.length} entries{capped ? " (older ones are in Event Report)" : ""}{activeEvent ? ` · ${activeEvent.name}` : ""}{unackedComms.length > 0 ? ` · ${unackedComms.length} unacked` : ""}{waiting > 0 && <span className="text-amber-400"> · {waiting} not on the server yet</span>}</p>
           </div>
         </div>
 
@@ -215,9 +220,9 @@ export default function Communications() {
                       <span className="text-xs font-semibold text-yellow-400">NCO NOTE</span>
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
-                      <button onClick={() => setEditingEntry(entry)} className="text-gray-600 hover:text-yellow-400 transition-colors p-0.5" title="Edit note">
+                      {entry.waiting ? <Waiting row={entry} /> : <button onClick={() => setEditingEntry(entry)} className="text-gray-600 hover:text-yellow-400 transition-colors p-0.5" title="Edit note">
                         <Pencil className="w-3 h-3" />
-                      </button>
+                      </button>}
                       <span className="text-xs text-gray-600">{when(entry)}</span>
                     </div>
                   </div>
@@ -270,7 +275,7 @@ export default function Communications() {
             // Default: communication
             const colors = PRIORITY_COLORS[entry.priority] || PRIORITY_COLORS.Routine;
             return (
-              <div key={entry.id} className={`rounded-xl px-4 py-3 border ${colors.bg} ${colors.border} transition-all`}>
+              <div key={entry.id} className={`rounded-xl px-4 py-3 border ${colors.bg} ${entry.waiting ? "border-dashed border-amber-500/50" : colors.border} transition-all`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-white font-bold font-mono text-sm">{entry.from_callsign || entry.from_station}</span>
@@ -281,12 +286,12 @@ export default function Communications() {
                     {entry.from_callsign && entry.from_station && <span className="text-xs text-gray-600">from {entry.from_station}</span>}
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0">
-                    {entry.acknowledged ? (
+                    {entry.waiting ? <Waiting row={entry} /> : entry.acknowledged ? (
                       <span className="flex items-center gap-1 text-xs text-emerald-400"><CheckCheck className="w-3 h-3" /> ACK</span>
                     ) : (
                       <button onClick={() => ack(entry)} className="text-xs text-gray-500 hover:text-cyan-400 border border-gray-700 hover:border-cyan-500/40 px-2 py-0.5 rounded transition-all">ACK</button>
                     )}
-                    {entry.from_net ? <FromNet row={entry} tz={activeEvent?.timezone} /> : <button onClick={() => setEditingEntry(entry)} className="text-gray-600 hover:text-cyan-400 transition-colors p-0.5" title="Edit entry">
+                    {entry.from_net ? <FromNet row={entry} tz={activeEvent?.timezone} /> : !entry.waiting && <button onClick={() => setEditingEntry(entry)} className="text-gray-600 hover:text-cyan-400 transition-colors p-0.5" title="Edit entry">
                       <Pencil className="w-3 h-3" />
                     </button>}
                     <span className="text-xs text-gray-600">{when(entry)}</span>

@@ -1,3 +1,4 @@
+import NetNote, { FromNet } from "@/components/NetNote";
 import { onResync } from "@/api/live";
 import { useList } from "@/lib/site";
 import ListSelect from "@/components/ListSelect";
@@ -41,11 +42,13 @@ export default function Assignments() {
 
   const load = async () => {
     setLoading(true);
-    const [a, o, s] = await Promise.all([
+    let got;
+    try { got = await Promise.all([
       db.assignments.list(),
       db.operators.list(),
       db.aideStations.list(),
-    ]);
+    ]); } catch { setLoading(false); return; }       // no connection: keep what is there
+    const [a, o, s] = got;
     setAssignments(activeEventId ? a.filter(x => x.event_id === activeEventId) : a);
     setOperators(activeEventId ? o.filter(x => x.event_id === activeEventId) : o);
     setStations(activeEventId ? s.filter(x => x.event_id === activeEventId) : s);
@@ -196,6 +199,7 @@ export default function Assignments() {
         </div>
 
         {/* Grouped list */}
+        <NetNote col="assignments" event={activeEvent} />
         {loading ? (
           <div className="p-8 text-center text-gray-600">Loading...</div>
         ) : filtered.length === 0 ? (
@@ -226,7 +230,7 @@ export default function Assignments() {
                       {stationAssignments.map(a => (
                         <div key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-5 gap-3 px-4 md:px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 md:contents">
-                          <span className="text-cyan-400 font-bold font-mono text-sm">{a.operator_callsign}</span>
+                          <span className="text-cyan-400 font-bold font-mono text-sm">{a.operator_callsign}</span><FromNet row={a} tz={tz} />
                           <span className={`text-sm font-medium ${ROLE_COLORS[a.role] || "text-gray-400"}`}>{a.role}</span>
                           <span className="basis-full h-0 md:hidden" />
                           <span><span className={`inline-block px-2 py-0.5 rounded-full text-xs border ${STATUS_COLORS[a.status]}`}>{a.status}</span></span>
@@ -262,7 +266,7 @@ export default function Assignments() {
                     {noStation.map(a => (
                       <div key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-5 gap-3 px-4 md:px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 md:contents">
-                        <span className="text-cyan-400 font-bold font-mono text-sm">{a.operator_callsign}</span>
+                        <span className="text-cyan-400 font-bold font-mono text-sm">{a.operator_callsign}</span><FromNet row={a} tz={tz} />
                         <span className="text-white text-sm">{a.station_name || "—"}</span>
                         <span className={`text-sm font-medium ${ROLE_COLORS[a.role] || "text-gray-400"}`}>{a.role}</span>
                         <span className="basis-full h-0 md:hidden" />

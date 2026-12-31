@@ -1,14 +1,17 @@
 import { CloudOff } from "lucide-react";
-import { copyInfo } from "@/api/copy";
+import { copyInfo, copyNow } from "@/api/copy";
 import { setWorkOffline, useWorkOffline } from "@/api/workOffline";
 
 /** The switch at the bottom of the sidebar, for a connection that keeps coming and going. */
 export default function WorkOffline({ eventId, small = false, className = "" }) {
   const on = useWorkOffline() === "on";
   const change = () => {
-    const why = window.isSecureContext ? "The copy of this event for working offline is not ready on this device yet. Wait until the sidebar says \"Opens offline\", then try again."
-      : "This address is not https, so the browser does not let ECS keep a copy of this event on this device.";
-    if (!on && copyInfo()?.eventId !== eventId && !confirm(`${why}\n\nIf you go on without it: what you enter is kept here and sent later, but other pages can be empty, and after a reload you have to go online first.\n\nWork offline without a copy?`)) return;
+    const here = !on && copyNow()?.eventId === eventId, stored = !on && copyInfo()?.eventId === eventId;
+    if (!on && !stored) {
+      const said = here ? "The copy of this event is only in this tab, because this address is not https. Keep the tab open: after a reload you have to go online first.\n\nWhat you enter is kept on this device in any case.\n\nWork offline?"
+        : `${window.isSecureContext ? "The copy of this event for working offline is not ready yet. Wait until the sidebar says \"Opens offline\", then try again." : "The copy of this event is not ready yet. Try again in a few seconds."}\n\nIf you go on without it: what you enter is kept here and sent later, but other pages can be empty, and after a reload you have to go online first.\n\nWork offline without a copy?`;
+      if (!confirm(said)) return;
+    }
     setWorkOffline(!on);
   };
   const title = on ? "Go online: send what is waiting" : "For a bad connection: nothing is sent or loaded until you go online again";

@@ -12,6 +12,7 @@ const OPEN = "ecs_copy_open";
 const LOGS = 2000;      // the newest ones
 
 let held = null;        // promise of what is stored, read once
+let memory = null;      // about the copy in `held`, when it could not be stored (no https, or no room): it lasts as long as the tab
 let shown = false;      // something from the copy is on the screen
 const watchers = new Set();
 const tell = () => watchers.forEach((f) => f());
@@ -22,8 +23,13 @@ export function copyInfo() {
   try { const v = JSON.parse(localStorage.getItem(KEY)); return possible() && v?.eventId ? v : null; } catch { return null; }
 }
 
+/** The same, also for a copy that is only in this tab. */
+export const copyNow = () => copyInfo() || memory;
+/** Its tables, or null. */
+export const copyTables = async (eventId) => { const d = await read(); return d?.eventId === eventId ? d.tables : null; };
+
 export function dropCopy() {
-  held = null; shown = false;
+  held = null; memory = null; shown = false;
   try { localStorage.removeItem(KEY); sessionStorage.removeItem(OPEN); } catch { /* nothing there */ }
   if (possible()) caches.has(CACHE).then((h) => h && caches.open(CACHE).then((c) => c.delete(FILE))).catch(() => {});
   tell();
@@ -38,7 +44,7 @@ const read = () => (held ||= (async () => {
 // What a station heard from net control by radio, laid over the lists when they are read (lib/fromNet.js). Never stored here.
 let overlay = null;
 export const setOverlay = (fn) => { overlay = fn; };
-const lay = (col, rows, query, d) => (overlay && query?.event_id ? overlay(col, rows, query.event_id, Date.parse(d?.at) || 0) : rows);
+const lay = (col, rows, query, d) => (overlay && (query?.event_id || d) ? overlay(col, rows, query?.event_id || d.eventId, Date.parse(d?.at) || 0) : rows);
 
 /** What the server would have answered, as far as the copy goes. undefined: not in there. */
 export async function fromCopy(col, query, sort, limit) {
@@ -56,7 +62,6 @@ const ALL = ["aide_stations", "frequencies", "operators", "assignments", "resour
 
 /** Take a new copy of this event. fetch(collection, filter, sort, limit) asks the server only. Resolves to its tables, or null when it could not be kept. */
 export async function takeCopy(eventId, fetch) {
-  if (!possible()) return null;
   const token = pb.authStore.token, E = { event_id: eventId }, old = await read();
   const [events, logs, marks, ...rest] = await Promise.all([fetch("events", { id: eventId }), fetch("event_logs", E, "-created_date", LOGS), fetch("event_overlays", E, "", 0, "id,updated_date"), ...ALL.map((c) => fetch(c, E))]);
   if (!events[0]) return null;
@@ -67,10 +72,16 @@ export async function takeCopy(eventId, fetch) {
   const d = { eventId, at: new Date().toISOString(), overlays: sign, tables: { events: [event], event_logs: logs, event_overlays: overlays, ...Object.fromEntries(ALL.map((c, i) => [c, rest[i]])) } };
   const ours = () => pb.authStore.token && (pb.authStore.token === token || pb.authStore.isValid);
   if (!ours()) return null;                                    // signed out meanwhile
+  const info = { eventId, eventName: event.name, tz: event.timezone, at: d.at };
   try {
     await (await caches.open(CACHE)).put(FILE, new Response(JSON.stringify(d), { headers: { "content-type": "application/json" } }));
-    localStorage.setItem(KEY, JSON.stringify({ eventId, eventName: event.name, tz: event.timezone, at: d.at }));
-  } catch { return null; }                                     // no room
+    localStorage.setItem(KEY, JSON.stringify(info));
+    memory = null;
+  } catch {
+    if (copyInfo()?.eventId === eventId) return null;          // no room for the new one: the last one stays
+    held = Promise.resolve(d); memory = info;
+    return d.tables;
+  }
   if (!ours()) { dropCopy(); return null; }
   held = Promise.resolve(d);
   navigator.storage?.persist?.().catch(() => {});
@@ -85,7 +96,7 @@ export function setOpenedFromCopy(on) { try { if (on) sessionStorage.setItem(OPE
 export function useCopyShown() {
   const [v, setV] = useState(shown);
   useEffect(() => { const f = () => setV(shown); watchers.add(f); f(); return () => { watchers.delete(f); }; }, []);
-  return v ? copyInfo() : null;
+  return v ? copyNow() : null;
 }
 
 /** Rejects as soon as the server stops answering, so that a dead link does not keep a page waiting. */

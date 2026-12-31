@@ -1,3 +1,6 @@
+import Waiting from "@/components/Waiting";
+import { useOutbox } from "@/lib/outbox";
+import { withEntries } from "@/lib/waitingRows";
 import { isNetRow } from "@/lib/netRows";
 import NetNote, { FromNet } from "@/components/NetNote";
 import { steady } from "@/lib/steady";
@@ -70,9 +73,9 @@ const EMPTY = {
 function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz, bulk, selected, onToggle, onAck, onSame, twin }) {
   return (
     <div data-request={req.id} data-selected={bulk ? (selected ? "1" : "0") : undefined}
-      onClick={bulk ? () => onToggle(req.id) : undefined}
-      className={`bg-gray-900 border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3 transition-all ${bulk ? "cursor-pointer" : ""} ${bulk && selected ? "border-cyan-500/50 bg-cyan-500/5" : req.priority === "Emergency" ? "border-red-500/40" : req.priority === "Urgent" ? "border-amber-500/30" : "border-gray-800"}`}>
-      {bulk && (
+      onClick={bulk && !isNetRow(req.id) ? () => onToggle(req.id) : undefined}
+      className={`bg-gray-900 border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3 transition-all ${bulk ? "cursor-pointer" : ""} ${bulk && selected ? "border-cyan-500/50 bg-cyan-500/5" : req.priority === "Emergency" ? "border-red-500/40" : req.priority === "Urgent" ? "border-amber-500/30" : req.waiting ? "border-dashed border-amber-500/50" : "border-gray-800"}`}>
+      {bulk && !isNetRow(req.id) && (
         <input type="checkbox" checked={!!selected} onChange={() => onToggle(req.id)} onClick={e => e.stopPropagation()}
           aria-label={`Select ${req.item}`} data-select
           style={{ backgroundImage: selected ? CHECK_SVG : "none" }}
@@ -93,7 +96,7 @@ function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz, b
             <span>{formatEventDateTime(req.made_at || req.created_date, tz)}{req.made_at && Date.parse(req.created_date) - Date.parse(req.made_at) > 120000 ? <span className="text-amber-400"> received {formatEventTime(req.created_date, tz, false)}</span> : null}</span>
             {req.form_code && <span>Form {req.form_code}</span>}{req.relay_code && <span>Sheet {req.relay_code}</span>}
             {req.acknowledged_by && <span>ACK {req.acknowledged_by}</span>}
-            <FromNet row={req} tz={tz} />
+            <FromNet row={req} tz={tz} /><Waiting row={req} />
           </div>
           {req.notes && <p className="text-xs text-gray-500 mt-1 italic whitespace-pre-line">{req.notes}</p>}
           {twin && !bulk && (
@@ -123,7 +126,7 @@ export default function ResourceRequests() {
   const types = useList("request_type");
   const { activeEvent, activeEventId } = useEvent();
   const tz = activeEvent?.timezone || "America/Phoenix";
-  const [requests, setRequests] = useState([]);
+  const [records, setRequests] = useState([]), outbox = useOutbox().entries, requests = withEntries("resource_requests", records, outbox, activeEventId, tz);      // with what is still on this device
   const [stations, setStations] = useState([]);
   const [operators, setOperators] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -280,7 +283,7 @@ export default function ResourceRequests() {
     : null;
 
   // Only requests that are on screen count as selected (a filter change never acts on hidden ones)
-  const selected = filtered.filter(r => picked.has(r.id));
+  const selected = filtered.filter(r => picked.has(r.id) && !isNetRow(r.id));
   const toggle = (id) => setPicked(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const setMany = (ids, on) => setPicked(prev => { const n = new Set(prev); ids.forEach(id => on ? n.add(id) : n.delete(id)); return n; });
   const exitBulk = () => { setBulk(false); setPicked(new Set()); setBulkMsg(null); };

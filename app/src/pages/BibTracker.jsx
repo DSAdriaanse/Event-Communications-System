@@ -1,3 +1,6 @@
+import { useOutbox } from "@/lib/outbox";
+import { isNetRow } from "@/lib/netRows";
+import { withEntries } from "@/lib/waitingRows";
 import NetNote from "@/components/NetNote";
 import { steady } from "@/lib/steady";
 import { useEffect, useState, useRef } from "react";
@@ -14,7 +17,7 @@ import BibAddModal from "@/components/bibtracker/BibAddModal";
 export default function BibTracker() {
   const { activeEventId, activeEvent, races } = useEvent();
   const tz = activeEvent?.timezone || "America/Phoenix";
-  const [participants, setParticipants] = useState([]);
+  const [participants, setParticipants] = useState([]), outbox = useOutbox().entries;
   const [stations, setStations] = useState([]);
   const [updates, setUpdates] = useState([]);
   const [stops, setStops] = useState([]);
@@ -93,7 +96,9 @@ export default function BibTracker() {
 
   const inOut = tracksInOut(activeEvent);
   const inStation = (p) => p.status === "Active" && p.last_sighting_type === "In";
-  const filtered = participants.filter(p => {
+  // the list and the numbers count what is still on this device too
+  const shown = withEntries("participants", participants, outbox, activeEventId, tz).sort((a, b) => (parseInt(a.bib_number) || 0) - (parseInt(b.bib_number) || 0) || a.bib_number.localeCompare(b.bib_number));
+  const filtered = shown.filter(p => {
     const matchesSearch = p.bib_number?.toLowerCase().includes(search.toLowerCase()) ||
       p.runner_name?.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = statusFilter === "All" || (statusFilter === "In station" ? inStation(p) : p.status === statusFilter);
@@ -102,12 +107,12 @@ export default function BibTracker() {
   });
 
   const stats = {
-    inStation: participants.filter(inStation).length,
-    total: participants.length,
-    active: participants.filter(p => p.status === "Active").length,
-    dns: participants.filter(p => p.status === "DNS").length,
-    dnf: participants.filter(p => p.status === "DNF").length,
-    completed: participants.filter(p => p.status === "Completed").length,
+    inStation: shown.filter(inStation).length,
+    total: shown.length,
+    active: shown.filter(p => p.status === "Active").length,
+    dns: shown.filter(p => p.status === "DNS").length,
+    dnf: shown.filter(p => p.status === "DNF").length,
+    completed: shown.filter(p => p.status === "Completed").length,
   };
 
   if (!activeEventId) {
@@ -214,7 +219,7 @@ export default function BibTracker() {
             stops={stops}
             races={races}
             loading={loading}
-            onSelect={handleSelectParticipant}
+            onSelect={(p) => { if (!isNetRow(p.id)) handleSelectParticipant(participants.find(x => x.id === p.id) || p); }}
             selectedId={selectedParticipant?.id}
             tz={tz}
           />

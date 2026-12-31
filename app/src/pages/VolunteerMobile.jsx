@@ -1,4 +1,6 @@
-import { setWho } from "@/lib/who";
+import { knownStations, setWho, who } from "@/lib/who";
+import { copyInfo, copyNow, copyTables, openedFromCopy } from "@/api/copy";
+import { loadSession } from "@/components/PinGate";
 import { steady } from "@/lib/steady";
 import { useList } from "@/lib/site";
 import Logo, { BrandName } from "@/components/Logo";
@@ -10,7 +12,7 @@ import { db } from "@/api/ecs";
 import { checkSession, useLive, useOffline } from "@/api/live";
 import OfflineReady from "@/components/OfflineReady";
 import OfflineStart from "@/components/OfflineStart";
-import { dropPhone, fetchPhoneData, keepPhoneData, loadPhone, readPhoneData, resumeToken, savePhone } from "@/lib/phone";
+import { dropPhone, fetchPhoneData, keepPhoneData, loadPhone, phoneData, readPhoneData, resumeToken, savePhone } from "@/lib/phone";
 import { pb, ecsLogin, fetchPublicEvents } from "@/api/pb";
 import RaceTag from "@/components/RaceTag";
 import SightingResult from "@/components/bibtracker/SightingResult";
@@ -18,7 +20,8 @@ import Outbox from "@/components/bibtracker/Outbox";
 import { reachable, useOutbox } from "@/lib/outbox";
 import { enterOther, tracksInOut, typeLabel, usualType, useSightings, withWaiting } from "@/lib/sightings";
 import { isModuleEnabled } from "@/lib/modules";
-import { Radio, MapPin, Hash, Loader2, Plus, List, Search, Lock, LogOut, Eye, EyeOff, ChevronDown } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowLeft, Radio, MapPin, Hash, Loader2, Plus, List, Search, Lock, LogOut, Eye, EyeOff, ChevronDown } from "lucide-react";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 const TABS = [
@@ -474,10 +477,11 @@ function MobileApp({ session, onLogout }) {
   const [tab, setTab] = useState("bib");
   const [event, setEvent] = useState(null);
 
-  const { entries } = useOutbox();
+  const { entries } = useOutbox(), offline = useOffline();
   const leave = () => {
     const n = entries.filter(e => !e.refused).length;
-    if (n && !confirm(`${n} ${n === 1 ? "entry has" : "entries have"} not been sent. They stay on this phone and are sent the next time somebody signs in to this event on it. Leave anyway?`)) return;
+    if (offline && !confirm("Leaving signs this device out, and signing in again needs a connection. What you entered stays here.\n\nLeave anyway?")) return;
+    if (!offline && n && !confirm(`${n} ${n === 1 ? "entry has" : "entries have"} not been sent. They stay on this phone and are sent the next time somebody signs in to this event on it. Leave anyway?`)) return;
     onLogout();
   };
 
@@ -499,7 +503,10 @@ function MobileApp({ session, onLogout }) {
       setEvent(d.event); setRaces(d.races); setOperators(d.operators); setParticipants(d.participants);
       setStations(d.stations.filter(s => s.status !== "Closed"));
     };
-    readPhoneData(session.eventId).then(d => { if (d && !fresh && !gone) show(d); });
+    readPhoneData(session.eventId).then(async d => d || copyTables(session.eventId).then(t => t && phoneData(t))).then(d => {
+      if (gone || fresh) return;
+      if (d) show(d); else setStations(x => (x.length ? x : knownStations(session.eventId)));
+    });
     const fetchAll = async () => {
       if (!pb.authStore.isValid) return;           // signed out: the server would answer with empty lists
       const d = await fetchPhoneData(session.eventId);
@@ -519,14 +526,15 @@ function MobileApp({ session, onLogout }) {
       <div style={{ paddingTop: "calc(1rem + var(--safe))" }} className="page-top flex-none px-4 pb-3 border-b border-gray-800 bg-gray-900 flex items-center justify-between">
         <div>
           <BrandName className="text-xs text-gray-600 uppercase tracking-widest" />
-          <h1 className="text-sm font-bold text-cyan-400 leading-tight">{session.eventName}</h1>
+          <h1 className="text-sm font-bold text-cyan-400 leading-tight">{event?.name || session.eventName}</h1>
           {session.callsign && <p className="text-xs text-gray-500">{session.callsign}{session.stationName ? ` · ${session.stationName}` : ""}</p>}
           <OfflineReady eventId={session.eventId} />
         </div>
         <EventClock tz={event?.timezone} className="ml-auto mr-3 text-base text-white" />
-        <button onClick={leave} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 text-gray-400 text-xs hover:text-red-400 transition-colors">
+        {session.ecs ? <Link to="/Dashboard" data-back-to-ecs className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 text-gray-300 text-xs hover:text-white transition-colors"><ArrowLeft className="w-3.5 h-3.5" /> Full ECS</Link>
+        : <button onClick={leave} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 text-gray-400 text-xs hover:text-red-400 transition-colors">
           <LogOut className="w-3.5 h-3.5" /> Leave
-        </button>
+        </button>}
       </div>
       <div className="flex-none grid border-b border-gray-800 bg-gray-900" style={{ gridTemplateColumns: `repeat(${Math.max(visibleTabs.length, 1)}, minmax(0, 1fr))` }}>
         {visibleTabs.map(({ id, label, icon: Icon }) => (
@@ -713,6 +721,13 @@ function MobileLogin({ onSession, notice }) {
 }
 
 // ─── ROOT ─────────────────────────────────────────────────────────────────────
+/** Somebody who is in full ECS in this tab goes on here as they are, with or without a connection. */
+function fromEcs() {
+  const auth = pb.authStore.isValid || openedFromCopy() ? loadSession() : null, me = who(), copy = copyNow();
+  const eventId = auth && (auth.eventId || copy?.eventId || localStorage.getItem("activeEventId"));
+  return eventId ? { eventId, eventName: copy?.eventId === eventId ? copy.eventName : "", stationId: me.stationId || null, stationName: me.stationName || null, callsign: me.callsign || null, ecs: true } : null;
+}
+
 export default function VolunteerMobile() {
   const [session, setSession] = useState(null);
   const [resolving, setResolving] = useState(true);
@@ -741,6 +756,8 @@ export default function VolunteerMobile() {
           return;
         } catch (err) { if (err.status) return; }       // wrong or missing PIN: the login page
       }
+      const ecs = !urlEventId && fromEcs();
+      if (ecs) { setSession(ecs); checkSession(); return; }
       if (same && resumeToken(same.token ? same : null)) { resume(); checkSession(); return; }
       // an admin's phone: no sign-in is kept, so it only goes on while there is no connection
       if (same && !(await reachable())) resume();
@@ -770,6 +787,6 @@ export default function VolunteerMobile() {
     );
   }
 
-  if (!session) return offline ? <OfflineStart /> : <MobileLogin onSession={enter} notice={notice} />;
+  if (!session) return offline ? <OfflineStart onOpen={copyInfo() ? () => window.location.assign("/Dashboard") : undefined} /> : <MobileLogin onSession={enter} notice={notice} />;
   return <MobileApp session={session} onLogout={handleLogout} />;
 }

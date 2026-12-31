@@ -1,3 +1,4 @@
+import NetNote, { FromNet } from "@/components/NetNote";
 import { onResync } from "@/api/live";
 import { useList } from "@/lib/site";
 import ListSelect from "@/components/ListSelect";
@@ -79,7 +80,8 @@ export default function Frequencies() {
 
   const load = async () => {
     setLoading(true);
-    const all = await db.frequencies.list();
+    let all;
+    try { all = await db.frequencies.list(); } catch { setLoading(false); return; }       // no connection: keep what is there
     const filtered = activeEventId ? all.filter(f => f.event_id === activeEventId) : all;
     filtered.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     setFreqs(filtered);
@@ -130,6 +132,7 @@ export default function Frequencies() {
           </div>
         </div>
 
+        <NetNote col="frequencies" event={activeEvent} />
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
           <div className="hidden md:grid grid-cols-[24px_1fr_1fr_1fr_1fr_1fr_auto] px-4 py-3 border-b border-gray-800 text-xs text-gray-500 font-medium uppercase tracking-wider gap-3">
             <span></span><span>Name</span><span>Freq (MHz)</span><span>Tone</span><span>Mode</span><span>Use</span><span className="text-right">Actions</span>
@@ -161,6 +164,7 @@ export default function Frequencies() {
                             <span className={`text-gray-400 text-sm ${f.tone ? "" : "hidden md:inline"}`}>{f.tone || "—"}</span>
                             <span className="text-gray-400 text-sm">{f.mode}</span>
                             <span className={`text-sm font-medium ${USE_COLORS[f.use] || "text-gray-400"}`}>{f.use}</span>
+                            {f.from_net && <span className="md:col-start-2 md:col-span-5 md:row-start-2"><FromNet row={f} tz={activeEvent?.timezone} /></span>}
                             </div>
                             <div className="flex items-center justify-end gap-2">
                               <button onClick={() => openEdit(f)} className="p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>

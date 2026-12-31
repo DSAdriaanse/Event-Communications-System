@@ -2,6 +2,7 @@
 // What net control sent by radio, laid over a station's lists for reading (app/src/lib/netRows.js), and how a station is in touch (stationLink.js).
 import { withNet } from "../../app/src/lib/netRows.js";
 import { linkOf } from "../../app/src/lib/stationLink.js";
+import { withEntries } from "../../app/src/lib/waitingRows.js";
 import { requestParts } from "../../app/src/lib/update.js";
 let failed = 0;
 const is = (what, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log((ok ? "PASS " : "FAIL ") + what + (ok ? "" : `: got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`)); if (!ok) failed++; };
@@ -29,12 +30,39 @@ is("bibs that are not here", r.slice(2).map((x) => [x.bib_number, x.current_loca
 is("dropped, without a copy", withNet("participants", undefined, c).find((x) => x.bib_number === "7").status, "DNF");
 is("without positions the list stays", withNet("participants", p, { ...c, state: { ...state, pos: null } }), p);
 
+const fq = [{ id: "f1", name: "Main", frequency_mhz: 146.52, use: "Primary Net", tone: "100.0", mode: "FM", repeater_offset: "", remarks: "High ground", sort_order: 0 }, { id: "f2", name: "Tac 2", frequency_mhz: 146.4, use: "Simplex", tone: "", mode: "FM", repeater_offset: "", sort_order: 1 }];
+const FRQ = ["146.5800 | Main | use Primary Net | tone 100.0 | mode FM", "462.6750 | Use this one | offset +5.0 | tone 141.3 | mode GMRS"];
+r = withNet("frequencies", fq, { ...c, state: { ...state, FRQ } });
+is("a changed frequency, a new one, and one that is gone", r.map((x) => [x.id, x.name, x.frequency_mhz, x.use, x.repeater_offset, x.tone, x.mode, x.remarks, !!x.from_net]), [["f1", "Main", 146.58, "Primary Net", "", "100.0", "FM", "High ground", true], ["net-f1", "Use this one", 462.675, "", "+5.0", "141.3", "GMRS", "", true]]);
+is("the same frequency is not marked", withNet("frequencies", fq, { ...c, state: { ...state, FRQ: ["146.5200 | Main | use Primary Net | tone 100.0 | mode FM"] } }), [fq[0]]);
+is("as updates were written at first", withNet("frequencies", undefined, { ...c, state: { ...state, FRQ: ["146.5200 | Primary Net | Main | tone 100.0 | FM"] } }).map((x) => [x.name, x.use, x.tone, x.mode]), [["Main", "Primary Net", "100.0", "FM"]]);
+is("nothing said about frequencies: the list stays", withNet("frequencies", fq, c) === fq, true);
+const asg = [{ id: "a1", operator_callsign: "TEST1", station_name: "Santa Rita", role: "Station Operator", start_time: iso(-60), end_time: iso(60), status: "Active" }, { id: "a2", operator_callsign: "TEST2", station_name: "Freeman", role: "Liaison", start_time: "", end_time: "", status: "Active" }];
+r = withNet("assignments", asg, { ...c, state: { ...state, ASG: ["TEST1 | Station Operator | 31DEC 1040 to 31DEC 1500", "TEST2 | Backup | 31DEC 1500 to 31DEC 2300", "TEST3"] } });
+is("assignments at this station; another station's stay", r.map((x) => [x.id, x.operator_callsign, x.role, x.end_time, x.status, !!x.from_net]), [["a1", "TEST1", "Station Operator", "2026-12-31T22:00:00.000Z", "Active", true], ["a2", "TEST2", "Liaison", "", "Active", false], ["net-a1", "TEST2", "Backup", "2027-01-01T06:00:00.000Z", "Scheduled", true], ["net-a2", "TEST3", "", "", "Active", true]]);
+
 const log = [{ id: "m1", type: "communication", created_date: "2026-12-31T18:20:20Z", content: "Road washed out | mile 47" }];
 r = withNet("event_logs", log, c);
 is("messages: not twice, new ones added", r.map((x) => [x.id, x.content, x.from_station]), [["m1", "Road washed out | mile 47", undefined], ["net-m1", "Ice | is low", "Freeman"]]);
 is("a copy that is newer than the update stays as it is", withNet("resource_requests", mine, { ...c, copyAt: now }) === mine, true);
 is("other lists without a copy: stations as known, the rest empty, never the event", [withNet("aide_stations", undefined, c), withNet("operators", undefined, c), withNet("events", undefined, c)], [stations, [], undefined]);
 is("no update", withNet("resource_requests", undefined, null), undefined);
+
+// what waits on this device, in the same lists
+const id = (n) => String(n).padStart(32, "0").replace(/^0/, "a"), ent = (n, at, x) => ({ clientId: id(n) + n, eventId: "e", at, ...x }), T = (m) => iso(m);
+const talk = ent(1, T(-1), { kind: "log", data: { type: "communication", content: "Hello", from_callsign: "TEST1", to_station: "ALL NET", priority: "Priority" } }), note = ent(2, T(-400), { kind: "log", data: { type: "note", content: "Shift change" } });
+r = withEntries("event_logs", log, [talk, note, { ...talk, eventId: "other" }], "e", tz);
+is("a waiting message and note are in the log, in the order of time, for this event only", r.map((x) => [x.content, x.type, !!x.waiting]), [["Shift change", "note", true], ["Road washed out | mile 47", "communication", false], ["Hello", "communication", true]]);
+is("not twice while the server has it already", withEntries("event_logs", [{ id: talk.clientId.slice(0, 15), created_date: talk.at, content: "Hello" }], [talk], "e", tz).length, 1);
+is("nothing waiting: the same list", withEntries("event_logs", log, [], "e", tz) === log, true);
+const wreq = (n, item, at, x) => ent(n, at, { kind: "request", data: { type: "Water", item, station_name: "Santa Rita", priority: "Urgent", ...x } });
+const wet = [wreq(3, "Bottles", "2026-12-31T18:26:30Z", { quantity: 1, unit: "case" }), wreq(4, "Cups", T(-2))];
+r = withEntries("resource_requests", withNet("resource_requests", undefined, c), wet, "e", tz);
+is("a request that net control answered by radio is shown once, with its status; another one waits", [r.filter((x) => /Bottles/.test(x.item)).map((x) => [x.status, !!x.waiting]), r.filter((x) => x.waiting).map((x) => [x.item, x.status, x.priority])], [[["En Route", false]], [["Cups", "Pending", "Urgent"]]]);
+const wb = (n, bib, type, at, x) => ent(n, at, { bib, type, stationId: "s5", stationName: "Santa Rita", ...x });
+r = withEntries("participants", p, [wb(5, "42", "In", T(-9)), wb(6, "42", "Out", T(-3)), wb(7, "7", "DNF", T(-60)), wb(8, "new1", "Completed", T(-1)), wb(9, "42", "Comment", T(0))], "e", tz);
+is("bibs: the last entry counts, an older one than the server's does not, new bibs are added", r.map((x) => [x.bib_number, x.status, x.last_sighting_type || "", x.current_location_name, x.runner_name || "", !!x.waiting]), [["42", "Active", "Out", "Santa Rita", "Test", true], ["7", "Active", "", "Santa Rita", "", false], ["new1", "Completed", "Completed", "Santa Rita", "", true]]);
+is("none of the lists that went in is changed", [JSON.stringify(mine) === before, p[0].last_sighting_type], [true, "Out"]);
 
 const link = (seen, radio) => { const l = linkOf({ seen: seen === null ? "" : iso(seen), radio: radio === null ? "" : iso(radio), by: "TEST1" }, now); return l && [l.is, Math.round((now - l.since) / min)]; };
 is("online, offline, radio, never", [link(-1, null), link(-12, null), link(-60, -5), link(null, -3000), link(null, null)], [["online", 1], ["offline", 12], ["radio", 5], ["radio", 3000], null]);

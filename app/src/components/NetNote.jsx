@@ -1,5 +1,5 @@
 import { RadioTower } from "lucide-react";
-import { copyInfo } from "@/api/copy";
+import { copyNow } from "@/api/copy";
 import { useOffline } from "@/api/live";
 import { formatEventDate, formatEventDateTime, formatEventTime } from "@/lib/eventTime";
 import { netOn } from "@/lib/fromNet";
@@ -10,7 +10,7 @@ export function netTime(ms, tz) {
 }
 /** On a page whose list has something from net control's last update in it. */
 export default function NetNote({ col, event }) {
-  const offline = useOffline(), u = offline && event ? netOn(col, event.id, Date.parse(copyInfo()?.eventId === event.id ? copyInfo().at : "") || 0) : null;
+  const offline = useOffline(), u = offline && event ? netOn(col, event.id, Date.parse(copyNow()?.eventId === event.id ? copyNow().at : "") || 0) : null;
   if (!u) return null;
   return <p data-net-note className="flex items-start gap-2 text-sm text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 rounded-xl px-4 py-3"><RadioTower className="w-4 h-4 mt-0.5 flex-shrink-0" /><span>With update {u.number} from net control, as of {netTime(u.at, event.timezone)}. Only to look at: it is not sent back.</span></p>;
 }
