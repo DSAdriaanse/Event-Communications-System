@@ -1,10 +1,13 @@
 // Who sees and changes which page (app/src/lib/modules.js). Run: node pocketbase/test/modes.test.mjs
 import assert from "node:assert/strict";
 import { accessOf, accessTable, ENTRY_ONLY, isModuleEnabled, modeFor, MODES, MODULES, STANDARD_ACCESS, storeTable } from "../../app/src/lib/modules.js";
-import { DEFAULT_SECTIONS } from "../../app/src/lib/nav.js";
+import { readFileSync } from "node:fs";
 
 const row = (page, event = {}) => MODES.map((m) => accessOf(event, page, m.id)).join(" ");
-assert.deepEqual(DEFAULT_SECTIONS.slice(0, 3).flatMap((g) => g.items).sort(), MODULES.map((m) => m.page).sort(), "every page of the event sections is in the table");
+// nav.js itself needs the icons of the app, which are not installed where this runs
+const nav = [...readFileSync(new URL("../../app/src/lib/nav.js", import.meta.url), "utf8").matchAll(/^ {2}section\(([^)]*)\)/gm)].map((m) => JSON.parse(`[${m[1]}]`));
+assert.equal(nav.length, 4);
+assert.deepEqual(nav.slice(0, 3).flatMap(([, , ...pages]) => pages).sort(), MODULES.map((m) => m.page).sort(), "every page of the event sections is in the table");
 assert.equal(row("VolunteerMobile"), "modify modify modify"); assert.equal(row("PaperForms"), "modify read off"); assert.equal(row("BulkEntry"), "modify off off"); assert.equal(row("Discussion"), "modify read read"); assert.equal(row("Races"), "modify read off");
 assert.ok(ENTRY_ONLY.every((p) => MODES.every((m) => STANDARD_ACCESS[p][m.id] !== "read")), "pages that are only for entering are never read only");
 assert.equal(accessOf({ disabled_modules: ["Discussion"] }, "Discussion", ""), "modify", "an admin has everything");
