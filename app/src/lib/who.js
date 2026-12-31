@@ -28,6 +28,7 @@ const watch = (f) => {
   watchers.add(f); window.addEventListener("storage", other);
   return () => { watchers.delete(f); window.removeEventListener("storage", other); };
 };
+export const onWho = watch;
 export const useWho = () => useSyncExternalStore(watch, who);
 
 /** Calls fn(who, before) when it changes while a page is open, not when the page opens. */
@@ -38,8 +39,9 @@ export function useWhoChange(fn) {
 }
 
 // The sidebar loads an event's stations when somebody signs in. A page that is opened later, without a connection or a copy, uses them too.
-let known = { eventId: "", stations: [] };
-export const keepStations = (eventId, stations) => { known = { eventId, stations }; };
+let known = { eventId: "", stations: [], operators: [] };
+export const keepStations = (eventId, stations, operators) => { known = { eventId, stations, operators }; };
+export const knownOperators = (eventId) => (known.eventId === eventId ? known.operators : []);
 export const knownStations = (eventId) => (known.eventId === eventId ? known.stations : []);
 
 /** The station of this device in a list of an event's stations. By name too: that is all that older sign-ins kept. */

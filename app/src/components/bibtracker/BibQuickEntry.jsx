@@ -4,11 +4,13 @@ import SightingResult from "@/components/bibtracker/SightingResult";
 import { fromEventLocalInput, getTzAbbr } from "@/lib/eventTime";
 import Outbox from "@/components/bibtracker/Outbox";
 import { useOutbox } from "@/lib/outbox";
-import { useWho, useWhoChange } from "@/lib/who";
+import { knownStations, useWho, useWhoChange } from "@/lib/who";
 import { tracksInOut, usualType, useSightings, withWaiting } from "@/lib/sightings";
 
 /** Bib + Enter. Logs a sighting at the chosen station, now or at a typed time. */
-export default function BibQuickEntry({ event, stations, participants, onSaved }) {
+export default function BibQuickEntry({ event, stations: loaded, participants, onSaved }) {
+  // opened without a connection and without a copy, the page has no list: use the sidebar's, or the entry would lose its station
+  const stations = loaded.length ? loaded : knownStations(event.id);
   const [bibInput, setBibInput] = useState("");
   const [selectedStation, setSelectedStation] = useState(localStorage.getItem("ecs_bib_station") || "");
   const me = useWho();

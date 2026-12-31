@@ -115,8 +115,9 @@ export function enter(entry, waitMs = 4000) {
 
 export const discard = (clientId) => change((all) => all.filter((e) => e.clientId !== clientId));
 export const isWaiting = (clientId) => read().some((e) => e.clientId === clientId);
-/** These are on the sheet with this code. */
-export const putOnSheet = (ids, sheet) => patch(ids, { sheet });
+/** These are on the sheet with this code. station: what the sheet is for. An entry that was logged without one gets it, so that both copies say the same. */
+export const putOnSheet = (ids, sheet, station) => change((all) => all.map((e) => (!ids.includes(e.clientId) ? e
+  : { ...e, sheet, ...(!station?.id ? {} : !e.kind && !e.stationId ? { stationId: station.id, stationName: station.name } : e.kind === "request" && !e.data.station_name ? { data: { ...e.data, station_name: station.name } } : {}) })));
 /** They are in a message for net control (lib/handover.js), which has not been confirmed yet. false: not after all. */
 export const markHanded = (ids, on = true) => patch(ids, { handed: on ? new Date().toISOString() : undefined });
 /** Net control has them by radio; form: the confirmation code. They are still sent, so that net control gets the original. */

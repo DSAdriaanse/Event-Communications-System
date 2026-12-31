@@ -17,7 +17,7 @@ export default function WhoAndWhere({ eventId, className = "px-3" }) {
   const [edit, setEdit] = useState("");
   useEffect(() => {
     let gone = false;
-    const load = () => Promise.all([db.aideStations.filter({ event_id: eventId }), db.operators.filter({ event_id: eventId })]).then(([stations, operators]) => { if (!gone) { setLists({ stations, operators }); keepStations(eventId, stations); } }).catch(() => {});
+    const load = () => Promise.all([db.aideStations.filter({ event_id: eventId }), db.operators.filter({ event_id: eventId })]).then(([stations, operators]) => { if (!gone) { setLists({ stations, operators }); keepStations(eventId, stations, operators); } }).catch(() => {});
     load();
     const refresh = steady(load), offs = [db.aideStations.subscribe(refresh), db.operators.subscribe(refresh)];
     return () => { gone = true; refresh.stop(); offs.forEach((f) => f()); };

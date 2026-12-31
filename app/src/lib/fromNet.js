@@ -4,7 +4,10 @@ import { pb } from "@/api/pb";
 import { plain, stationOfMessage } from "@/lib/exchange";
 import { confirmMessage, messagesOf } from "@/lib/handover";
 import { stationCode } from "@/lib/relay";
+import { setOverlay } from "@/api/copy";
+import { saysSomething, withNet } from "@/lib/netRows";
 import { apply, missingOf, readUpdate } from "@/lib/update";
+import { knownStations } from "@/lib/who";
 
 const KEY = "ecs_updates", KEEP = 5;
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
@@ -29,6 +32,7 @@ export function takeUpdate(raw, { event, station, stations, now }) {
   if (!to) return { error: `This update is for "${u.station}", which is not a station that this device knows.` };
   if (to.id !== station.id) return { error: `This update is for ${plain(to.name)}, and you are at ${plain(station.name)}.` };
   const old = load(), v = old?.eventId === event.id && old.stationId === station.id ? old : { eventId: event.id, stationId: station.id, have: 0, states: {} };
+  Object.assign(v, { stationName: station.name, tz, places: stations.map(({ id, name, station_id }) => ({ id, name, station_id })) });
   if (u.number === v.have) return { ref: u.ref, number: u.number, missing: [], again: true, confirmed: [] };
   if (u.number < v.have) return { error: `Update ${u.number} is older than what you have: update ${v.have}.` };
   if (u.base && !v.states[u.base]) return { error: `Update ${u.number} has only what changed since update ${u.base}, and you have ${v.have ? `update ${v.have}` : "none yet"}. Ask net control for an update with everything.` };
@@ -39,7 +43,22 @@ export function takeUpdate(raw, { event, station, stations, now }) {
   const had = v.states[v.have];
   if (had) ["MSG", "GOT"].forEach((k) => { state[k] = [...had[k], ...state[k].filter((x) => !had[k].includes(x))]; });
   const states = Object.fromEntries([...Object.entries(v.states), [u.number, state]].slice(-KEEP));
-  keep({ eventId: v.eventId, stationId: v.stationId, have: u.number, at: u.sentAt, by: u.by, states });
+  keep({ eventId: v.eventId, stationId: v.stationId, stationName: v.stationName, tz, places: v.places, have: u.number, at: u.sentAt, by: u.by, states });
   const confirmed = messagesOf(event.id).filter((m) => !m.form).flatMap((m) => { const hit = state.GOT.map((x) => x.split(" ")).find(([sheet]) => sheet.toUpperCase() === m.sheet.toUpperCase()); if (!hit) return []; confirmMessage(m, hit[1]); return [m.sheet]; });
   return { ref: u.ref, number: u.number, missing: [], confirmed };
+}
+
+/** What the pages lay over their lists while there is no connection: see lib/netRows.js. null: nothing for this event. */
+function forPages(eventId) {
+  const v = load(), state = v?.eventId === eventId ? v.states[v.have] : null;
+  if (!state) return null;
+  const known = knownStations(eventId), stations = known.length ? known : v.places || [], name = v.stationName || stations.find((s) => s.id === v.stationId)?.name;
+  return name ? { eventId, state, at: v.at, number: v.have, station: { name }, stations, tz: v.tz || "America/Phoenix", now: Date.now() } : null;
+}
+export const startFromNet = () => setOverlay((col, rows, eventId, copyAt) => { const c = forPages(eventId); return c ? withNet(col, rows, { ...c, copyAt }) : rows; });
+
+/** For the note on a page: { number, at } when what it shows has an update in it. copyAt: ms, 0 without a copy. */
+export function netOn(col, eventId, copyAt) {
+  const c = forPages(eventId);
+  return c && c.at > copyAt && saysSomething(col, c.state) ? { number: c.number, at: c.at } : null;
 }

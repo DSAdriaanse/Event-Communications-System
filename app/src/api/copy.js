@@ -35,11 +35,16 @@ const read = () => (held ||= (async () => {
   try { const d = await (await (await caches.open(CACHE)).match(FILE))?.json(); return d?.eventId === info.eventId ? d : null; } catch { return null; }
 })());
 
+// What a station heard from net control by radio, laid over the lists when they are read (lib/fromNet.js). Never stored here.
+let overlay = null;
+export const setOverlay = (fn) => { overlay = fn; };
+const lay = (col, rows, query, d) => (overlay && query?.event_id ? overlay(col, rows, query.event_id, Date.parse(d?.at) || 0) : rows);
+
 /** What the server would have answered, as far as the copy goes. undefined: not in there. */
 export async function fromCopy(col, query, sort, limit) {
-  const d = await read(), rows = d?.tables?.[col];
-  if (!rows || (query?.event_id && query.event_id !== d.eventId)) return undefined;
-  if (!shown) { shown = true; tell(); }
+  const d = await read(), ours = d && !(query?.event_id && query.event_id !== d.eventId), rows = lay(col, ours ? d.tables[col] : undefined, query, ours ? d : null);
+  if (!rows) return undefined;
+  if (ours && !shown) { shown = true; tell(); }
   return localQuery(rows, query, sort, limit);
 }
 export async function countCopy(col, query) {

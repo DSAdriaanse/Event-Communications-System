@@ -113,6 +113,39 @@ check(ji.joined && (await all("resource_requests", ' && relay_code="CB-A9"')).le
 for (const r of o) await answer(r, "mine");
 check((await call("POST", "/api/ecs/relay-form", t, { clientId: id(), eventId: A.id, stationId: st.id, sheet: "CB-A9", again: true, rows: [{ kind: "bib", id: lid(), at: ago(3), bib: "1", type: "Seen", original: { at: "x" } }] })).s === 400, "a broken original is refused");
 
+console.log("--- both are saved: each answer does what its button says");
+for (const [sheet, nco, dev, decision] of [["CB-C1", "853", "835", "mine"], ["CB-C2", "854", "845", "both"], ["CB-C3", "855", "856", "theirs"]]) {
+  await form(sheet, bib(nco, 14)); await phone(dev, 14, { sheet, last: true });
+  const r = (await open()).find((x) => x.sheet === sheet); await answer(r, decision);
+  check((await seen(nco)).length === (decision === "theirs" ? 0 : 1) && (await seen(dev)).length === (decision === "mine" ? 0 : 1) && !(await open()).some((x) => x.sheet === sheet), { mine: "keep NCO record: the device's is deleted", both: "keep both records", theirs: "keep device record: net control's is deleted" }[decision], r);
+}
+await form("CB-C4", bib("857", 13), bib("858", 90)); await phone("857", 13, { sheet: "CB-C4", last: true });
+const lone = (await open()).find((x) => x.sheet === "CB-C4");
+check(!lone.theirs.bib && (await answer(lone, "both")).s === 400, "nothing like it on the device: there are not two to keep", lone);
+await answer(lone, "mine"); check((await seen("858")).length === 1 && (await seen("857")).length === 1, "and keeping it deletes nothing");
+
+console.log("--- both copies, whatever is missing on one of them: never twice");
+const msg = (text, m) => ({ kind: "message", content: text, priority: "Routine", m }), logs = async (text) => (await all("event_logs", ` && type="communication" && content~"${text}"`));
+const talk = async (text, m, sheet, x) => (await call("POST", "/api/ecs/entry", t, { kind: "log", clientId: id(), eventId: A.id, at: ago(m), sheet, relayed: ago(m - 1), ...x, data: { type: "communication", content: text, from_callsign: "TEST1", to_station: "Net Control" } })).j;
+await form("CB-B1", { ...bib("801", 20), type: "Completed" }, bib("802", 19), msg("Road washed out / mile 47", 18), msg("Temp over 100? Sao Jose xhotx", 16), msg("Out of ice", 17), msg("Out of cups", 17));
+const bare = { sheet: "CB-B1", stationId: "", held: 1000 };
+let n1 = (await open()).length, x1 = await phone("801", 20.2, { ...bare, type: "Completed" }), x2 = await phone("802", 19.3, { ...bare, held: 60 * 60e3 });
+check(x1.joined && x2.joined && (await seen("801")).length === 1 && (await seen("802")).length === 1 && (await seen("801"))[0].aide_station_name === "Casa Blanca", "logged without a station, sent for one: the same entry", [x1, x2]);
+let y = [await talk("Road washed out | mile 47", 18.4, "CB-B1"), await talk("Out of cups", 17.1, "CB-B1"), await talk("Temp > 100\u00b0 S\u00e3o Jos\u00e9 *hot*", 16.2, "CB-B1"), await talk("Out of ice", 17.1, "CB-B1", { last: true })], w = await logs("washed out");
+check(y.every((r) => r.joined) && w.length === 1 && w[0].content === "Road washed out | mile 47" && near(w[0].created_date, 18.4) && w[0].form_code && (await logs("Out of ")).length === 2 && (await logs("Temp ")).map((l) => l.content).join() === "Temp > 100\u00b0 S\u00e3o Jos\u00e9 *hot*", "a message is once in the log, with the station's words and time", [y, w]);
+check((await open()).length === n1, "and nothing to review", await open());
+await phone("803", 9, { sheet: "CB-B2", stationId: "", held: 1000 }); await talk("Generator is down", 8, "CB-B2");
+const line = { ...msg("Generator is down", 8), id: id().slice(0, 15) };
+await form("CB-B2", bib("803", 9), line); await form("CB-B2", line);
+await call("POST", "/api/ecs/relay-form", t, { clientId: id(), eventId: A.id, stationId: st.id, sheet: "CB-B2", again: true, rows: [{ ...line, at: ago(8) }] });
+check((await seen("803")).length === 1 && (await seen("803"))[0].aide_station_name === "Casa Blanca" && (await logs("Generator")).length === 1, "the station was back online first: the same, also when the form is saved again", [await seen("803"), await logs("Generator")]);
+await form("CB-B3", msg("Trucks at the gate by noon", 7)); await talk("Water truck is at the gate, trucks leave at noon", 7, "CB-B3");
+w = await logs("gate"); check(w.length === 1 && /by noon\n\(As the station sent it: Water truck/.test(w[0].content), "heard differently: one entry, with both", w);
+await form("CB-B4", msg("Need a medic", 6)); await talk("All quiet here", 6, "CB-B4");
+check((await logs("Need a medic")).length === 1 && (await logs("All quiet")).length === 1, "two different messages stay two");
+await Promise.all([1, 2, 3].map(() => call("POST", "/api/ecs/entry", t, { kind: "log", clientId: "a".repeat(32), eventId: A.id, at: ago(5), data: { type: "communication", content: "Sent three times", from_station: "Casa Blanca" } })));
+check((await logs("Sent three times")).length === 1, "one message that is sent three times");
+
 console.log("--- requests");
 await form("CB-A4", req("Ice", 40), req("Cots", 39, { priority: "Routine" }));
 const [cots] = await all("resource_requests", ' && item="Cots"'), [ice2] = await all("resource_requests", ' && relay_code="CB-A4" && item="Ice"');

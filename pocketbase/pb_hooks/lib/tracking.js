@@ -277,11 +277,14 @@ function bibOf(tx, eventId, bib, label) {
  * A copy of what is here already is joined with it. One that net control corrected or deleted waits on Review (lib/review.js).
  */
 function record(tx, c, e) {
-  const { eventId, type, station, at, clientId, label, form } = c, bib = String(c.bib || "").trim().slice(0, 100), comment = String(c.comment || "").trim().slice(0, 2000);
+  const { eventId, type, at, clientId, label, form } = c, bib = String(c.bib || "").trim().slice(0, 100), comment = String(c.comment || "").trim().slice(0, 2000);
   if (!bib) throw new BadRequestError("Enter a bib number.");
   if (TYPES.indexOf(type) < 0) throw new BadRequestError("Unknown entry type.");
+  const entries = require(`${__hooks}/lib/entries.js`);
+  // logged without a station, and then sent or read out for one: it belongs there, and is the same entry that net control has
+  const station = c.station || (!form && c.sheet ? entries.stationOfSheet(tx, eventId, c.sheet) : null);
   if ((type === "In" || type === "Out") && !station) throw new BadRequestError("Choose a station for in and out times.");
-  const entries = require(`${__hooks}/lib/entries.js`), review = require(`${__hooks}/lib/review.js`);
+  const review = require(`${__hooks}/lib/review.js`);
   const place = station ? station.getString("name") : "", stationId = station ? station.id : "", sheet = c.sheet || "", waited = c.held > entries.LATE_MS || (!!sheet && !form);      // on a sheet: net control may have it already, however short it waited
   const same = c.decided ? null : review.seen(tx, eventId, clientId);
   if (same) {
@@ -305,7 +308,13 @@ function record(tx, c, e) {
     .filter((r) => near(r) <= max).sort((x, y) => near(x) - near(y)));
 
   // the phone got its connection back while net control was still typing the form: it is here already
-  const early = form && !c.anyway && !c.decided ? here("form_code != {:f}", EARLY_MS)[0] : null;
+  let early = form && !c.anyway && !c.decided ? here("form_code != {:f}", EARLY_MS)[0] : null;
+  if (!early && form && sheet && station && !c.decided) {
+    // the same, but it was logged without a station
+    const bare = review.lines(tx, eventId, "kind = 'bib' && via = 'phone' && sheet = {:s} && key = {:k}", { s: sheet, k: review.bibKey(type, "", bib) }, at)
+      .map((l) => findOrNull(tx, "participant_status_updates", l.getString("record_id"))).filter((u) => u && !u.getString("aide_station_id") && near(u) <= EARLY_MS)[0];
+    if (bare) { bare.set("aide_station_id", stationId); bare.set("aide_station_name", place); tx.save(bare); early = bare; }
+  }
   if (early) {
     const own = review.lineOf(tx, early.id, "phone").line;
     review.join(tx, own, clientId);

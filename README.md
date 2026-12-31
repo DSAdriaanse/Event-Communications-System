@@ -164,6 +164,7 @@ END 02-A7
 - At net control, **Bulk Entry > Load text or file** fills in the page. **Nothing is saved until net control has looked through it.** Lines can be corrected or removed; what the station sent stays visible, and is kept, so that the station's own copy does not undo the correction later (it goes to Review).
 - Every line ends with a check code. A damaged or missing line is not taken but named; the station sends "only lines 3" again. There is no confirmation code to read back before the message is complete.
 - A message for another event is refused. Loading the same one twice saves nothing twice, and the originals that go out over the internet later join it.
+- An entry that was logged without a station gets the station of its message, so that both copies are known to be the same. Messages are joined like bibs and requests: one line in the log, whichever copy comes first.
 - Runners are bib numbers only. The page warns when a comment or message has a runner's name in it. The text is not encrypted.
 - Emergencies: call them in by voice.
 
@@ -182,7 +183,7 @@ END 02-U5
 
 - Updates are numbered for each station. "Only what changed since update 4" is taken from what was in update 4, which the server keeps. The station's next message says which update it has (`HAVE 5`), and net control's page then starts from that one. When in doubt, send everything: that works from any state.
 - An update counts only when all its lines are in. One for another station or event, an older one, or one that skips an update is refused, with the reason.
-- At the station it is only to look at. It changes nothing that was entered there, and is never sent back. A confirmation code in it confirms the station's message by itself.
+- At the station it is only to look at. While there is no connection, Resource Requests, Bib Tracker and the Communications Log show it too, marked "net control" with its time. That happens when a page is drawn: nothing of it is stored with the entries or in the offline copy, so it can not be sent back. Once online, the server's records replace it. A confirmation code in it confirms the station's message by itself.
 - The text is not encrypted, and nothing in it proves who sent it. When in doubt, ask by voice.
 
 ### Operator and station
@@ -195,13 +196,22 @@ The operator is chosen from the event's Operators list. "Someone else..." takes 
 
 A switch at the bottom of the sidebar, for a connection that keeps coming and going. While it is on, ECS asks the server nothing and sends nothing: pages answer at once from the copy on the device, and entries wait. An amber bar says so, with **Go online**. It counts for all tabs of that browser, stays on after a reload, and ends with Go online or signing out. Live updates stop too, so the page shows the time of the copy. Emergencies: use the radio.
 
+### How a station is in touch
+
+**Positions** shows for each station:
+
+- **Online**: a device with this station set in the sidebar (or on the volunteer page) is connected. It reports every minute.
+- **Offline for 12 min**: no such device since then. A phone with its screen off counts as offline too.
+- **Radio**: not online, but net control wrote something down for it since, as a form, a message from Radio Exchange or a log entry from that station; with the time.
+- **No contact yet**.
+
 ### Review
 
 What a station reads over the radio also arrives from the phone, once that has a connection again. Copies that agree are joined without asking. **Review** has the few that do not, with both versions next to each other:
 
 - net control corrected or deleted the entry before the phone's copy arrived
 - the two times are more than 5 minutes apart
-- a bib is on the form but not on the phone's sheet, so it was probably heard wrong
+- a bib is on the form but not on the device's sheet, so it was probably heard wrong. If the device has another one at about that time, both are saved, and keeping one deletes the other
 - requests that look the same, and bib entries that do not fit the course
 
 Net control's version stays until somebody decides. A request with a higher priority than net control saw is never held back. Every decision is in the log. The page has a red dot in the sidebar while something waits, and is not there when both Bib Tracker and Resource Requests are switched off.

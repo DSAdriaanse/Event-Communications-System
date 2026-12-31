@@ -3,6 +3,7 @@ import { Check, X } from "lucide-react";
 import { markRelayed, putOnSheet, useOutbox } from "@/lib/outbox";
 import { isEmergency, priorityOf, relayList, sheetCode } from "@/lib/relay";
 import { typeLabel } from "@/lib/sightings";
+import { knownStations, stationIn, who } from "@/lib/who";
 import { formatEventTime, getTzAbbr } from "@/lib/eventTime";
 
 /**
@@ -20,7 +21,8 @@ export default function RelaySheet({ tz, eventId, stations = [], onClose }) {
   useEffect(() => {
     if (!loose) return;
     const id = all.find((e) => e.stationId)?.stationId;
-    putOnSheet(loose.split(","), code || sheetCode(all[0].eventId, stations.find((s) => s.id === id || (!id && s.name === names[0])) || (names[0] && { id, name: names[0] })));
+    const st = stations.find((s) => s.id === id || (!id && s.name === names[0])) || (names[0] ? { id, name: names[0] } : stationIn(stations.length ? stations : knownStations(all[0].eventId), who()));
+    putOnSheet(loose.split(","), code || sheetCode(all[0].eventId, st), names.length > 1 ? null : st);
   }, [loose, code]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const was = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = was; }; }, []);
   const toggle = (id) => setCopied((c) => { const n = new Set(c); if (!n.delete(id)) n.add(id); return n; });

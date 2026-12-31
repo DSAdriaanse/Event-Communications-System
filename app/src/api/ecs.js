@@ -4,6 +4,7 @@
 // Records are returned as plain objects with ISO "T...Z" timestamps.
 import pb from './pb';
 import { onResync, serverDown } from './live';
+import { isNetRow } from '@/lib/netRows';
 import { countCopy, fromCopy, untilDown } from './copy';
 
 const COLLECTIONS = {
@@ -33,7 +34,7 @@ const COLLECTIONS = {
 const SORT = { aide_stations: 'sort_order,station_id', frequencies: 'sort_order,name', operators: 'callsign' };
 
 const PB_DATE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
-const SERVER_FIELDS = ['collectionId', 'collectionName', 'expand'];
+const SERVER_FIELDS = ['collectionId', 'collectionName', 'expand', 'from_net'];        // from_net: lib/netRows.js
 const READONLY_ON_WRITE = ['id', 'created_date', 'updated_date', 'created_by', 'has_pin', 'value_hint', ...SERVER_FIELDS];
 
 /** PocketBase returns "YYYY-MM-DD HH:MM:SS.mmmZ"; the UI expects ISO "T". */
@@ -73,7 +74,9 @@ function buildFilter(query) {
  * A change to what others also change does not wait for a connection: it is refused, and said so on every page (LiveStatus.jsx).
  * quiet: the caller says so itself. A dead link can hang for minutes, so give up after a while.
  */
-async function online(send, quiet) {
+async function online(send, quiet, id) {
+  // heard by radio, not a record of the server: there is nothing to change yet
+  if (isNetRow(id)) { if (!quiet) window.dispatchEvent(new CustomEvent('ecs-not-saved')); throw Object.assign(new Error('This came from net control by radio. Go online to change it.'), { status: 0 }); }
   try { return await send({ signal: AbortSignal.timeout(20000) }); }
   catch (err) {
     if (err?.status) throw err;
@@ -115,8 +118,8 @@ function entity(name) {
     count: (query) => readOr(async () => (await c().getList(1, 1, { filter: buildFilter(query), fields: 'id' })).totalItems, () => countCopy(col, query)),
     get: (id) => readOr(async () => norm(await c().getOne(id)), async () => (await fromCopy(col, { id }))?.[0]),
     create: async (data) => norm(await online((o) => c().create(cleanBody(data, true, col), o))),
-    update: async (id, data, { quiet } = {}) => norm(await online((o) => c().update(id, cleanBody(data, false, col), o), quiet)),
-    delete: async (id) => { await online((o) => c().delete(id, o)); return { success: true }; },
+    update: async (id, data, { quiet } = {}) => norm(await online((o) => c().update(id, cleanBody(data, false, col), o), quiet, id)),
+    delete: async (id) => { await online((o) => c().delete(id, o), false, id); return { success: true }; },
     bulkCreate: async (rows) => Promise.all((rows || []).map((r) => c().create(cleanBody(r, true, col)).then(norm))),
     /**
      * Realtime: returns an unsubscribe function synchronously. callback({type, id, data}).
@@ -246,6 +249,15 @@ export const makeStationUpdate = (update) => post('/api/ecs/station-update', upd
 
 /** { prefix } for the sheet codes of this device at a station: { eventId, stationId, device }. */
 export const fetchPrefix = (who) => post('/api/ecs/relay-prefix', who, 'Could not get a code');
+
+/** This device is connected at a station: { eventId, stationId, callsign }. */
+export const stationHere = (at) => post('/api/ecs/station-here', at, 'Could not report');
+/** { now, stations: { id: { seen, by, radio } } }: see lib/stationLink.js */
+export async function stationLinks(eventId) {
+  const res = await fetch(`/api/ecs/station-links?eventId=${encodeURIComponent(eventId)}`, { headers: { authorization: pb.authStore.token }, signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error(`Could not load the stations (${res.status})`);
+  return res.json();
+}
 
 /** { stations: { id: time the server last got a bib entry from there }, catchingUp: [text] } */
 export async function stationReports(eventId) {

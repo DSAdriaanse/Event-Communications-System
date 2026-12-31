@@ -1,4 +1,5 @@
-import { useWho, useWhoChange } from "@/lib/who";
+import NetNote, { FromNet } from "@/components/NetNote";
+import { knownOperators, knownStations, useWho, useWhoChange } from "@/lib/who";
 import { useList } from "@/lib/site";
 import { enterOther } from "@/lib/sightings";
 import Outbox from "@/components/bibtracker/Outbox";
@@ -60,7 +61,7 @@ export default function Communications() {
       db.aideStations.filter({ event_id: activeEventId }),
       db.operators.filter({ event_id: activeEventId }),
       db.bulletins.filter({ event_id: activeEventId }, "-created_date"),
-    ]); } catch { setLoading(false); return; }     // no connection: keep what is there
+    ]); } catch { setStations((x) => (x.length ? x : knownStations(activeEventId))); setOperators((x) => (x.length ? x : knownOperators(activeEventId))); setLoading(false); return; }     // no connection: keep what is there
     const [logs, sts, ops, bltns] = got;
     setEntries([...logs].reverse());
     setCapped(logs.length === 500);
@@ -285,9 +286,9 @@ export default function Communications() {
                     ) : (
                       <button onClick={() => ack(entry)} className="text-xs text-gray-500 hover:text-cyan-400 border border-gray-700 hover:border-cyan-500/40 px-2 py-0.5 rounded transition-all">ACK</button>
                     )}
-                    <button onClick={() => setEditingEntry(entry)} className="text-gray-600 hover:text-cyan-400 transition-colors p-0.5" title="Edit entry">
+                    {entry.from_net ? <FromNet row={entry} tz={activeEvent?.timezone} /> : <button onClick={() => setEditingEntry(entry)} className="text-gray-600 hover:text-cyan-400 transition-colors p-0.5" title="Edit entry">
                       <Pencil className="w-3 h-3" />
-                    </button>
+                    </button>}
                     <span className="text-xs text-gray-600">{when(entry)}</span>
                   </div>
                 </div>
@@ -312,6 +313,7 @@ export default function Communications() {
       {/* Compose panel */}
       <div className="flex-none bg-gray-900 border-t border-gray-800 px-4 py-2.5 sm:px-6 sm:py-4">
         <div className="max-w-4xl mx-auto space-y-2 sm:space-y-3">
+          <NetNote col="event_logs" event={activeEvent} />
           <Outbox event={activeEvent} sheet={!!me.stationName} stations={stations} />
           {failed && <p role="alert" className="text-sm text-red-400">{failed}</p>}
           {/* Mode toggle */}
