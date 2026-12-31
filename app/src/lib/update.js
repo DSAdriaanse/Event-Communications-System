@@ -13,11 +13,13 @@
 // was in each update, so a difference is taken from what the station has, not from what net control thinks it has.
 //
 //   DUE   bibs expected at this station, with the time (the same as on Race Timing)     NEXT  expected next, no time yet: still at the station before, or no pace known
+//   MAYBE should have been reported at the station before by now, but was not: may be on the way here all the same, with the time that would be
 //   GONE  no longer expected here     POS   last known: station code, entry, day, bib/time     NOPOS  not known anymore
 //   CUT closing times, REQ this station's requests, ASG who is assigned, FRQ frequencies: always the whole list, "NONE" when it is empty
 //   MSG messages for this station or everybody, GOT sheets of this station that net control has, with the confirmation code: only ever added
 import { bibIn, bibOut, checkCode, clock, day, eventCode, flat, plain, sameCode, when, WORD, wrap } from "./exchange.js";
 import { stationCode } from "./relay.js";
+import { DEFAULTS } from "./watch.js";
 
 const LISTS = ["REQ", "CUT", "ASG", "FRQ"], ADDED = ["MSG", "GOT"], BIBS = 7, MIN = 60000;
 export const MESSAGE_HOURS = 12;
@@ -26,18 +28,25 @@ const minute = (ms) => Math.round(ms / MIN) * MIN;
 const chunks = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
 
 /**
- * All that a station should know now: { due: { bib: ms, or 0 without a time }, pos: { bib: "code WORD ms" } or null, MSG, GOT, REQ, CUT, ASG, FRQ: [text] }.
+ * All that a station should know now: { due: { bib: ms, 0 without a time, or -ms for MAYBE }, pos: { bib: "code WORD ms" } or null, MSG, GOT, REQ, CUT, ASG, FRQ: [text] }.
  * rows: from watchAll (lib/watch.js). everyone: with the last known position of every runner.
  */
 export function stateFor({ station, stations, rows, participants, races, stops, requests, logs, assignments, frequencies, forms, everyone, tz, t }) {
   const time = (iso) => (isNaN(Date.parse(iso)) ? "" : `${day(iso, tz)} ${clock(iso, tz)}`), line = (...parts) => parts.map(plain).filter(Boolean).join(" | "), old = (a, b) => (a < b ? -1 : 1);
   const due = {}, pos = everyone ? {} : null, newest = {};
-  rows.forEach(({ p, w }) => {
+  rows.forEach(({ p, race, w }) => {
     if (w.level === "waiting") return;
+    const reach = (s) => w.from + ((s.mile - w.mile) / w.pace) * 60 * MIN;
     // Race Timing looks for somebody who would get here after it closed at the next station, but this is where they come first
     const late = w.skipped?.[0]?.station_id === station.id ? w.skipped[0] : null;
-    if (late) due[bibOut(p.bib_number)] = minute(w.from + ((late.mile - w.mile) / w.pace) * 60 * MIN);
+    if (late) due[bibOut(p.bib_number)] = minute(reach(late));
     else if (w.next?.station_id === station.id) due[bibOut(p.bib_number)] = w.due && w.level !== "in" ? minute(w.due) : 0;
+    else if (w.due && w.level !== "in") {
+      // a station that missed them, or cannot report, must not hide them from the next one
+      const first = w.skipped?.[0] || w.next, ahead = stops.filter((s) => s.race_id === race.id && s.position >= first.position).sort((a, b) => a.position - b.position);
+      const here = ahead.find((s, i) => i && s.station_id === station.id && t - reach(ahead[i - 1]) >= (race.late_min || DEFAULTS.late_min) * MIN);
+      if (here) due[bibOut(p.bib_number)] = -minute(reach(here));
+    }
   });
   if (everyone) participants.forEach((p) => {
     const word = WORD[p.status] || WORD[p.last_sighting_type] || (p.current_location_station_id ? "SEEN" : ""), at = Date.parse(p.last_update_date), st = stations.find((s) => s.id === p.current_location_station_id);
@@ -65,8 +74,8 @@ export function changes(base, next, tz) {
   const list = (k) => { if (JSON.stringify(base?.[k] || []) !== JSON.stringify(next[k])) (next[k].length ? next[k] : ["NONE"]).forEach((x) => out.push(`${k} ${x}`)); };
   list("REQ");
   const grouped = (now, was, headOf, itemOf) => { const g = new Map(); Object.keys(now).filter((b) => now[b] !== was[b]).sort(byBib).forEach((b) => { const h = headOf(now[b]); g.set(h, [...(g.get(h) || []), itemOf(b, now[b])]); }); return g; };
-  const was = base?.due || {}, due = grouped(next.due, was, (v) => (v ? `DUE ${day(iso(v), tz)}` : "NEXT"), (b, v) => (v ? [b, v] : [b, 0]));
-  due.forEach((items, h) => add(h, items.sort((a, b) => a[1] - b[1]).map(([b, v]) => (v ? `${b}/${clock(iso(v), tz)}` : b))));
+  const was = base?.due || {}, due = grouped(next.due, was, (v) => (v ? `${v < 0 ? "MAYBE" : "DUE"} ${day(iso(Math.abs(v)), tz)}` : "NEXT"), (b, v) => (v ? [b, v] : [b, 0]));
+  due.forEach((items, h) => add(h, items.sort((a, b) => Math.abs(a[1]) - Math.abs(b[1])).map(([b, v]) => (v ? `${b}/${clock(iso(Math.abs(v)), tz)}` : b))));
   add("GONE", Object.keys(was).filter((b) => !(b in next.due)).sort(byBib));
   ["CUT", "ASG", "FRQ"].forEach(list);
   const pos = base?.pos || {};
@@ -87,7 +96,7 @@ export function writeUpdate({ ref, eventId, base, tz, station, by, lines, sentAt
 }
 
 const HEAD = /(ECSU(\d+) (([0-9A-Z]+)-U(\d{1,5})) ([0-9A-Z]{5}) FROM (\d{1,5}) (\d{2}[A-Z]{3}) (\d{4}) (\d{1,3}) LINES FOR (.+) BY (\S+)) \*([0-9A-Z]{3})(?![^ ])/i;
-const LINE = /(?<![^ ])(\d{1,3}) ((?:MSG|GOT|REQ|DUE|NEXT|GONE|CUT|ASG|FRQ|POS|NOPOS) .*?) \*([0-9A-Z]{3})(?![^ ])/gi;
+const LINE = /(?<![^ ])(\d{1,3}) ((?:MSG|GOT|REQ|DUE|MAYBE|NEXT|GONE|CUT|ASG|FRQ|POS|NOPOS) .*?) \*([0-9A-Z]{3})(?![^ ])/gi;
 
 /** { error } or { ref, number, base, sentAt (ms), station, by, total, lines: { n: text }, missing: [n] }. Text around it is ignored. */
 export function readUpdate(raw, { eventId, tz, now }) {
@@ -120,6 +129,7 @@ export function apply(base, texts, { tz, now }) {
     if (ADDED.includes(k)) { if (!s[k].includes(rest)) s[k].push(rest); }
     else if (LISTS.includes(k)) { if (!fresh.has(k)) { fresh.add(k); s[k] = []; } if (rest.toUpperCase() !== "NONE") s[k].push(rest); }
     else if (k === "DUE") times(items[0], items.slice(1), (b, at) => { s.due[b] = at; });
+    else if (k === "MAYBE") times(items[0], items.slice(1), (b, at) => { s.due[b] = -at; });
     else if (k === "NEXT") items.forEach((b) => { s.due[b.toUpperCase()] = 0; });
     else if (k === "GONE") items.forEach((b) => { delete s.due[b.toUpperCase()]; });
     else if (k === "POS") { s.pos ||= {}; times(items[2], items.slice(3), (b, at) => { s.pos[b] = `${items[0].toUpperCase()} ${items[1].toUpperCase()} ${at}`; }); }

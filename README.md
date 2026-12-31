@@ -169,7 +169,7 @@ END 02-A7
 
 ### Station Updates: the way back
 
-**Station Updates** (at net control) makes a text for one station: runners due there with the times from Race Timing, also those who will get there after it closes; messages to that station or ALL NET from the last 12 hours; the state of its requests; closing times, assignments and frequencies; and the confirmation codes of its messages that arrived completely. The last known position of every runner is an option. The station loads it on **Offline Station > From net control**.
+**Station Updates** (at net control) makes a text for one station: runners due there with the times from Race Timing, also those who will get there after it closes; runners who are late at the station before and may have been missed there ("maybe on the way"); messages to that station or ALL NET from the last 12 hours; the state of its requests; closing times, assignments and frequencies; and the confirmation codes of its messages that arrived completely. The last known position of every runner is an option. The station loads it on **Offline Station > From net control**.
 
 ```
 ECSU1 02-U5 K7QXP FROM 4 31DEC 2330 4 LINES FOR CASA BLANCA BY N0CALL *7AM

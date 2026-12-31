@@ -72,10 +72,10 @@ function Updates({ event, races }) {
   const next = useMemo(() => (station ? stateFor({ ...data, station, races, rows: watchAll(data.participants, races, data.stops, t), everyone, tz, t }) : null), [data, station, races, everyone, tz, t]);
   const lines = next && state?.base === base ? changes(state.value, next, tz) : null;
   const names = lines && namesIn(lines.filter((l) => /^(MSG|REQ) /.test(l.text)).map((l) => ({ comment: l.text })), data.participants);
-  const has = (k) => lines.some((l) => l.text.startsWith(`${k} `)), due = next && Object.keys(next.due).length;
+  const has = (k) => lines.some((l) => l.text.startsWith(`${k} `)), all = next ? Object.values(next.due) : [], maybe = all.filter((x) => x < 0).length, due = all.length - maybe;
   const parts = lines && [
     ...WHAT.flatMap(([k, one, many]) => { const n = ["MSG", "GOT"].includes(k) ? lines.filter((l) => l.text.startsWith(`${k} `)).length : has(k) ? next[k].length : 0; return n ? [`${n} ${n === 1 ? one : many}`] : has(k) ? [`no ${many} anymore`] : []; }),
-    ...(has("DUE") || has("NEXT") || has("GONE") ? [`${base ? "changes to the " : ""}${due} ${due === 1 ? "runner" : "runners"} due there`] : []), ...(has("POS") || has("NOPOS") ? ["last known positions"] : []),
+    ...(has("DUE") || has("MAYBE") || has("NEXT") || has("GONE") ? [`${base ? "changes to the " : ""}${due} ${due === 1 ? "runner" : "runners"} due there${maybe ? ` and ${maybe} not reported at the station before` : ""}`] : []), ...(has("POS") || has("NOPOS") ? ["last known positions"] : []),
   ];
   const make = async () => {
     setBusy(true); setError("");

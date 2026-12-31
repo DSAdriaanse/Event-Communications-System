@@ -27,7 +27,7 @@ const read = (t, x) => readUpdate(t, { eventId, tz, now, ...x }), got = (base, t
 const s = state(), text = send(null, s), u = read(text);
 console.log(text);
 is("the header", [u.ref, u.number, u.base, u.station, u.by, u.missing, u.sentAt], ["02-U5", 5, 0, "CASA BLANCA", "TEST1", [], now]);
-is("due here, the same times as on Race Timing", sorted(s.due), sorted({ 42: now + 90 * 60e3, 7: now + 120 * 60e3, "A%00205": now + 10 * 60e3, 88: 0 }));
+is("due here, the same times as on Race Timing; one that nobody ever reported is a maybe", sorted(s.due), sorted({ 42: now + 90 * 60e3, 7: now + 120 * 60e3, "A%00205": now + 10 * 60e3, 88: 0, 500: -(now - 200 * 60e3) }));
 is("only messages for this station or all, not its own, not notes, not old ones", s.MSG, ["31DEC 2300 PRIORITY | Net Control | Road washed out / mile 47"]);
 is("sheets that arrived completely, with the last code", s.GOT, ["02-A1 417"]);
 is("its own requests, assignments, closing time, frequencies", [s.REQ, s.ASG, s.CUT, s.FRQ], [["Pending | Water: 20 gallons | 31DEC 2240"], ["TEST2 | Station Operator | 31DEC 2230 to 01JAN 0930"], ["01JAN 0610 | 100 Mile | mile 20"], ["146.5200 | Primary Net | Main | tone 100.0 | FM"]]);
@@ -40,6 +40,10 @@ is("no change, no lines", changes(s, state(), tz), []);
 
 const slow = left("55", -60, 1);
 is("somebody who will get here after it closed", [state({ ...world, participants: [slow] }).due, stateFor({ ...world, station: stations[2], stations, races, stops, rows: watchAll([slow], races, stops, now), tz, t: now }).due], [{ 55: now + 540 * 60e3 }, { 55: now + 1140 * 60e3 }]);
+
+const long = left("66", -300), at = (m, x) => stateFor({ ...world, station: stations[2], stations, races, stops: stops.map((s) => ({ ...s, cutoff: "" })), rows: watchAll([{ ...long, ...x }], races, stops.map((s) => ({ ...s, cutoff: "" })), now + m * 60e3), tz, t: now + m * 60e3 }).due;
+is("late at the station before: maybe on the way to the next one", [at(0), at(-120)], [{ 66: -now }, {}]);
+is("reported there after all: due as usual", at(0, { current_stop_id: "t1", clock_mile: 20, clock_start: iso(-140) }), { 66: now + 10 * 60e3 });
 
 const later = state({ ...world, participants: [runner("42", { ...world.participants[0], current_stop_id: "t1", clock_mile: 20 }), ...world.participants.slice(1), left("77", -1)], requests: [{ ...world.requests[0], status: "En Route" }], assignments: [] }), diff = send(s, later);
 console.log(diff);
@@ -59,7 +63,7 @@ is("asked for again", Object.keys(read(send(null, s, { only: [2, 3] })).lines), 
 
 // any state to any other, and with noise on the way
 let seed = 11; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, pick = (n) => Math.floor(rnd() * n);
-const any = () => { const bibs = () => [...new Set(Array.from({ length: pick(60) }, () => String(1 + pick(600))))], l = (k) => Array.from({ length: pick(4) }, () => `${k} text ${pick(5)}`); return { due: Object.fromEntries(bibs().map((b) => [b, rnd() < 0.2 ? 0 : now + (pick(2000) - 900) * 60e3])), pos: rnd() < 0.3 ? null : Object.fromEntries(bibs().map((b) => [b, `0${1 + pick(9)} ${["IN", "OUT", "DNF"][pick(3)]} ${now - pick(5000) * 60e3}`])), MSG: [], GOT: [], REQ: l("a"), CUT: l("b"), ASG: l("c"), FRQ: l("d") }; };
+const any = () => { const bibs = () => [...new Set(Array.from({ length: pick(60) }, () => String(1 + pick(600))))], l = (k) => Array.from({ length: pick(4) }, () => `${k} text ${pick(5)}`); return { due: Object.fromEntries(bibs().map((b) => [b, rnd() < 0.2 ? 0 : (rnd() < 0.3 ? -1 : 1) * (now + (pick(2000) - 900) * 60e3)])), pos: rnd() < 0.3 ? null : Object.fromEntries(bibs().map((b) => [b, `0${1 + pick(9)} ${["IN", "OUT", "DNF"][pick(3)]} ${now - pick(5000) * 60e3}`])), MSG: [], GOT: [], REQ: l("a"), CUT: l("b"), ASG: l("c"), FRQ: l("d") }; };
 let bad = 0, noisy = 0, wrong = 0;
 for (let i = 0; i < 500; i++) {
   const a = any(), b = any(), t = send(a, b), empty = (x) => (x.pos && !Object.keys(x.pos).length ? { ...x, pos: null } : x), want = JSON.stringify(same(empty(b)));

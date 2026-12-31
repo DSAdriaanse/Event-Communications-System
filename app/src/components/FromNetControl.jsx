@@ -21,7 +21,7 @@ export default function FromNetControl({ event, station, stations, update, logge
     return !r.error;
   };
   const s = update?.state, p = update?.pending, day = (ms) => formatEventDate(new Date(ms).toISOString(), tz), time = (ms) => (day(ms) !== day(Date.now()) ? formatEventDateTime(new Date(ms).toISOString(), tz, false) : formatEventTime(new Date(ms).toISOString(), tz, false));
-  const due = s ? Object.entries(s.due).sort(([a, x], [b, y]) => (x || Infinity) - (y || Infinity) || a.localeCompare(b, undefined, { numeric: true })) : [];
+  const all = s ? Object.entries(s.due).map(([b, x]) => [b, Math.abs(x), x < 0]).sort(([a, x], [b, y]) => (x || Infinity) - (y || Infinity) || a.localeCompare(b, undefined, { numeric: true })) : [], due = all.filter((x) => !x[2]), maybe = all.filter((x) => x[2]);
   const nameOf = (code) => { const l = stations.filter((x) => stationCode(x.station_id, x.name) === code); return l.length === 1 ? l[0].name : code; };
   const Bibs = ({ list }) => <ul className="flex flex-wrap gap-2">{list.map(([b, text]) => <li key={b} data-bib={bibName(b)} title={logged.has(bibName(b).toUpperCase()) ? "Logged here" : undefined} className={`rounded-md border border-gray-800 bg-gray-950 px-2 py-1 text-sm ${logged.has(bibName(b).toUpperCase()) ? "opacity-40 line-through" : ""}`}><b className="font-mono text-white">{bibName(b)}</b>{text && <span className="ml-1.5 text-gray-400">{text}</span>}</li>)}</ul>;
   return (
@@ -34,6 +34,7 @@ export default function FromNetControl({ event, station, stations, update, logge
       {s && <>
         {s.MSG.length > 0 && <Part title="Messages"><Lines list={[...s.MSG].reverse()} /></Part>}
         {due.length > 0 && <Part title="Due here" hint="crossed out: you logged them"><Bibs list={due.map(([b, ms]) => [b, ms ? time(ms) : "no time yet"])} /></Part>}
+        {maybe.length > 0 && <Part title="Maybe on the way" hint="not reported at the station before, may have been missed there"><Bibs list={maybe.map(([b, ms]) => [b, time(ms)])} /></Part>}
         {s.REQ.length > 0 && <Part title="Your requests"><Lines list={s.REQ} /></Part>}
         {s.CUT.length > 0 && <Part title="Closing times"><Lines list={s.CUT} /></Part>}
         {s.ASG.length > 0 && <Part title="Assigned here"><Lines list={s.ASG} /></Part>}
