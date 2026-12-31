@@ -147,6 +147,7 @@ whole or not at all. Then the page is blank for the next one and shows a **confi
 form or enters it on the phone. Requests, bibs and messages keep the code, and the page lists the forms received, so paperwork can be matched later.
 
 - A phone's sheet has a **sheet code** ("CB-A7": the 7th sheet of phone A at Casa Blanca), unique in the event. With the station chosen, "A7" is enough.
+- The page always has the same parts as the paper form. If Resource Requests, Bib Tracker or the Communications Log is switched off for the event, a note says so; entries are still saved.
 - A bib that is here already is left out unless asked. A request that looks like another one is saved and marked, never dropped.
 
 ### Review
