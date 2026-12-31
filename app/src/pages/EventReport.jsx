@@ -1,10 +1,10 @@
 import { suite } from "@/lib/site";
 import { withCopyright } from "@/lib/copyright";
 import { useEffect, useState } from "react";
-import { db, callFunction } from "@/api/ecs";
+import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
-import { FileText, Download, Loader2, WifiOff, Send } from "lucide-react";
-import { buildICS201Html, buildICS204Html, buildICS205AHtml } from "@/lib/icsTemplates";
+import { FileText, Download, Loader2, WifiOff } from "lucide-react";
+import { Link } from "react-router-dom";
 import { escapeDeep, eventForPrint, openPrint } from "@/lib/safeHtml";
 import { formatEventDateTime, formatEventTime, getTzAbbr } from "@/lib/eventTime";
 
@@ -14,104 +14,6 @@ function formatFreqStr(val) {
   if (!val) return "—";
   const n = parseFloat(val);
   return isNaN(n) ? val : n.toFixed(4) + " MHz";
-}
-
-// ── ICS form generators (open print window) ──────────────────────────────────
-
-function exportICS205A(freqs, operators, event, stations = []) {
-  openPrint(buildICS205AHtml({ event, frequencies: freqs, operators, stations }));
-}
-
-function exportICS204(assignments, operators, stations, event) {
-  openPrint(buildICS204Html({ event, assignments, operators }));
-}
-
-function exportICS213(messages, event) {
-  const incidentName = event?.incident_name || event?.name || "Unknown";
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
-<title>ICS 213 - ${incidentName}</title>
-<style>
-  body { font-family: Arial, sans-serif; font-size: 11pt; margin: 15mm; color: #000; }
-  h2 { text-align: center; margin: 0 0 4px; font-size: 14pt; }
-  .subtitle { text-align: center; font-size: 10pt; color: #444; margin-bottom: 16px; }
-  .message-card { border: 1px solid #aaa; border-radius: 4px; margin-bottom: 20px; page-break-inside: avoid; }
-  .message-header { background: #1a1a2e; color: #fff; padding: 6px 12px; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; font-size: 9pt; }
-  .message-header span { display: block; }
-  .message-header .label { font-size: 8pt; opacity: 0.7; }
-  .message-body { padding: 10px 12px; font-size: 10pt; min-height: 60px; }
-  .message-footer { border-top: 1px solid #ddd; padding: 6px 12px; font-size: 9pt; color: #666; display: flex; justify-content: space-between; }
-  .priority-Emergency { border-left: 4px solid #ef4444; }
-  .priority-Priority { border-left: 4px solid #f59e0b; }
-  .priority-Welfare { border-left: 4px solid #3b82f6; }
-  .priority-Routine { border-left: 4px solid #6b7280; }
-  @media print { body { margin: 10mm; } }
-</style></head><body>
-<h2>ICS 213 — Message Form</h2>
-<div class="subtitle">${incidentName} · ${messages.length} messages</div>
-${messages.map(m => `
-<div class="message-card priority-${m.priority}">
-  <div class="message-header">
-    <span><span class="label">FROM</span>${m.from_callsign}${m.from_station ? " / " + m.from_station : ""}</span>
-    <span><span class="label">TO</span>${m.to_station}</span>
-    <span><span class="label">PRIORITY</span>${m.priority}</span>
-    <span><span class="label">DATE/TIME</span>${formatEventDateTime(m.created_date, event?.timezone)}</span>
-  </div>
-  <div class="message-body">${m.content}</div>
-  <div class="message-footer">
-    <span>Type: ${m.message_type}</span>
-    <span>${m.acknowledged ? "✓ Acknowledged by: " + (m.acknowledged_by || "—") : "Not acknowledged"}</span>
-  </div>
-</div>`).join("")}
-</body></html>`;
-  openPrint(html);
-}
-
-function exportICS309(messages, event) {
-  const incidentName = event?.incident_name || event?.name || "Unknown";
-  const date = event?.date || new Date().toISOString().split("T")[0];
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
-<title>ICS 309 - ${incidentName}</title>
-<style>
-  body { font-family: Arial, sans-serif; font-size: 11pt; margin: 20mm; color: #000; }
-  h2 { text-align: center; margin: 0 0 4px; font-size: 14pt; }
-  .subtitle { text-align: center; font-size: 10pt; color: #444; margin-bottom: 16px; }
-  .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; margin-bottom: 16px; font-size: 10pt; }
-  table { width: 100%; border-collapse: collapse; font-size: 9pt; }
-  th { background: #1a1a2e; color: #fff; padding: 6px 8px; text-align: left; border: 1px solid #333; }
-  td { padding: 5px 8px; border: 1px solid #bbb; vertical-align: top; }
-  tr:nth-child(even) td { background: #f5f5f5; }
-  .footer { margin-top: 12px; font-size: 9pt; color: #666; text-align: right; }
-  @media print { body { margin: 10mm; } }
-</style></head><body>
-<h2>ICS 309 — Communications Log</h2>
-<div class="subtitle">${suite()}</div>
-<div class="meta">
-  <span><strong>Incident Name:</strong> ${incidentName}</span>
-  <span><strong>Date:</strong> ${date}</span>
-  <span><strong>Net Control:</strong> ${event?.net_control_callsign || ""}</span>
-</div>
-<table>
-  <thead><tr><th>Time</th><th>From</th><th>From Station</th><th>To</th><th>Priority</th><th>Type</th><th>ACK</th><th>Message</th></tr></thead>
-  <tbody>
-    ${[...messages].sort((a,b) => new Date(a.created_date) - new Date(b.created_date)).map(m => `<tr>
-      <td style="white-space:nowrap">${formatEventTime(m.created_date, event?.timezone)}</td>
-      <td><strong>${m.from_callsign}</strong></td>
-      <td>${m.from_station || ""}</td>
-      <td>${m.to_station}</td>
-      <td>${m.priority}</td>
-      <td>${m.message_type}</td>
-      <td>${m.acknowledged ? "✓" : ""}</td>
-      <td>${m.content}</td>
-    </tr>`).join("")}
-  </tbody>
-</table>
-<div class="footer">Total messages: ${messages.length} · Generated ${new Date().toLocaleString("en-US", { timeZone: event?.timezone || "America/Phoenix" })} ${getTzAbbr(event?.timezone)} · ${suite()} — ICS 309</div>
-</body></html>`;
-  openPrint(html);
-}
-
-function exportICS201(event, stations, assignments, operators, frequencies, resourceRequests = [], participants = []) {
-  openPrint(buildICS201Html({ event, stations, assignments, operators, frequencies, resourceRequests, participants }));
 }
 
 function downloadOfflineSnapshot(event, data) {
@@ -284,105 +186,6 @@ function downloadOfflineSnapshot(event, data) {
   URL.revokeObjectURL(url);
 }
 
-function exportOpenResourceRequests(resourceRequests, event) {
-  const incidentName = event?.incident_name || event?.name || "Unknown";
-  const open = [...(resourceRequests || [])]
-    .filter(r => !["Fulfilled", "Cancelled"].includes(r.status))
-    .sort((a, b) => (a.station_name || "").localeCompare(b.station_name || ""));
-
-  const priorityBorder = { Emergency: "#dc2626", Urgent: "#d97706", Routine: "#374151" };
-
-  const cards = open.length ? open.map((r, i) => `
-  <div class="card" style="border-left: 5px solid ${priorityBorder[r.priority] || "#374151"};">
-    <div class="card-header">
-      <div class="card-num">Request #${i + 1}</div>
-      <div class="card-station">${r.station_name || "Unknown Station"}</div>
-      <div class="card-priority priority-${r.priority}">${r.priority}</div>
-      <div class="card-status status-${(r.status || "").replace(" ", "")}">${r.status}</div>
-    </div>
-    <div class="card-body">
-      <div class="field-row">
-        <div class="field"><span class="label">1. Incident Name</span><span class="value">${incidentName}</span></div>
-        <div class="field"><span class="label">2. Date/Time Opened</span><span class="value">${formatEventDateTime(r.made_at || r.created_date, event?.timezone)}</span></div>
-        <div class="field"><span class="label">3. Requested By</span><span class="value">${r.requested_by || "—"}</span></div>
-      </div>
-      <div class="field-row">
-        <div class="field wide"><span class="label">4. Resource Type / Category</span><span class="value">${r.type}</span></div>
-        <div class="field wide"><span class="label">5. Item / Description</span><span class="value">${r.item}</span></div>
-        <div class="field narrow"><span class="label">6. Quantity</span><span class="value">${r.quantity ? r.quantity + (r.unit ? " " + r.unit : "") : "—"}</span></div>
-      </div>
-      <div class="field-row">
-        <div class="field wide"><span class="label">7. Delivery Location / Aide Station</span><span class="value">${r.station_name || "—"}</span></div>
-        <div class="field wide"><span class="label">8. Additional Notes / Special Instructions</span><span class="value">${r.notes || "—"}</span></div>
-      </div>
-      <div class="field-row">
-        <div class="field"><span class="label">9. Fulfilled By</span><span class="value">${r.fulfilled_by || "—"}</span></div>
-        <div class="field"><span class="label">10. Current Status</span><span class="value">${r.status}</span></div>
-      </div>
-    </div>
-  </div>`).join("") : `<p style="color:#888;font-style:italic;text-align:center;padding:40px">No open resource requests.</p>`;
-
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
-<title>ICS 213RR — Resource Request — ${incidentName}</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: Arial, sans-serif; font-size: 10pt; color: #000; background: #fff; padding: 15mm; }
-  .page-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid #1e293b; padding-bottom: 8px; margin-bottom: 6px; }
-  .form-id { font-size: 22pt; font-weight: bold; color: #1e293b; letter-spacing: -0.5px; }
-  .form-title { font-size: 13pt; font-weight: bold; color: #1e293b; }
-  .form-subtitle { font-size: 9pt; color: #555; }
-  .incident-bar { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px 12px; margin-bottom: 16px; display: flex; gap: 24px; font-size: 9pt; }
-  .incident-bar strong { color: #1e293b; }
-  .card { border: 1px solid #cbd5e1; border-radius: 6px; margin-bottom: 16px; page-break-inside: avoid; overflow: hidden; }
-  .card-header { background: #1e293b; color: #fff; display: flex; align-items: center; gap: 12px; padding: 7px 12px; font-size: 9.5pt; }
-  .card-num { font-weight: bold; min-width: 80px; }
-  .card-station { flex: 1; font-weight: bold; font-size: 11pt; }
-  .card-priority, .card-status { padding: 2px 10px; border-radius: 999px; font-size: 8.5pt; font-weight: bold; }
-  .priority-Emergency { background: #dc2626; color: #fff; }
-  .priority-Urgent { background: #d97706; color: #fff; }
-  .priority-Routine { background: #64748b; color: #fff; }
-  .status-Pending { background: #fef3c7; color: #92400e; }
-  .status-Approved { background: #dbeafe; color: #1e40af; }
-  .status-EnRoute { background: #ede9fe; color: #5b21b6; }
-  .card-body { padding: 10px 12px; }
-  .field-row { display: flex; gap: 12px; margin-bottom: 8px; }
-  .field { display: flex; flex-direction: column; flex: 1; border: 1px solid #e2e8f0; border-radius: 3px; padding: 5px 8px; background: #fafafa; }
-  .field.wide { flex: 2; }
-  .field.narrow { flex: 0.5; }
-  .label { font-size: 7.5pt; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 3px; }
-  .value { font-size: 10pt; color: #1e293b; font-weight: 500; min-height: 18px; }
-  .footer { text-align: center; font-size: 8pt; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 10px; margin-top: 20px; }
-  @media print { body { padding: 10mm; } .card { page-break-inside: avoid; } }
-</style></head><body>
-
-<div class="page-header">
-  <div>
-    <div class="form-id">ICS 213RR</div>
-    <div class="form-title">Resource Request</div>
-    <div class="form-subtitle">${suite()}</div>
-  </div>
-  <div style="text-align:right">
-    <div style="font-size:11pt;font-weight:bold;color:#1e293b">${incidentName}</div>
-    <div style="font-size:9pt;color:#555">${event?.name || ""}${event?.start_datetime ? " · " + formatEventDateTime(event.start_datetime, event?.timezone) : (event?.date ? " · " + event.date : "")}</div>
-    <div style="font-size:9pt;color:#888">Generated: ${new Date().toLocaleString("en-US", { timeZone: event?.timezone || "America/Phoenix" })} ${getTzAbbr(event?.timezone)}</div>
-  </div>
-</div>
-
-<div class="incident-bar">
-  <span><strong>Incident:</strong> ${incidentName}</span>
-  ${event?.net_control_callsign ? `<span><strong>Net Control:</strong> ${event.net_control_callsign}</span>` : ""}
-  <span><strong>Open Requests:</strong> ${open.length}</span>
-  <span><strong>Sorted by:</strong> Aide Station</span>
-</div>
-
-${cards}
-
-<div class="footer">ICS 213RR · Resource Request Form · ${suite()} · ${new Date().toLocaleString("en-US", { timeZone: event?.timezone || "America/Phoenix" })} ${getTzAbbr(event?.timezone)}</div>
-</body></html>`;
-
-  openPrint(html);
-}
-
 function exportBibReport(participants, bibUpdates, event) {
   const incidentName = event?.incident_name || event?.name || "Unknown";
   const date = event?.date || new Date().toISOString().split("T")[0];
@@ -490,14 +293,6 @@ export default function EventReport() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const [issuing, setIssuing] = useState(null);
-
-  const issueForm = async (form_type) => {
-    setIssuing(form_type);
-    const res = await callFunction("sendICSEmail", { event_id: activeEventId, form_type });
-    setIssuing(null);
-    alert(`${form_type} issued to ${res.data.sent} operator(s): ${res.data.recipients.join(", ")}`);
-  };
 
   const loadData = async () => {
     if (!activeEventId) return;
@@ -733,42 +528,6 @@ export default function EventReport() {
     );
   }
 
-  const icsButtons = data ? [
-    {
-      label: "ICS 201 — Operational Briefing",
-      desc: "Snapshot of incident info, stations & initial assignments",
-      onClick: () => exportICS201(eventForPrint(activeEvent), safe().stations, safe().assignments, safe().operators, safe().frequencies, safe().resourceRequests, safe().participants),
-      issueKey: "ICS201",
-      reportId: 1,
-    },
-    {
-      label: "ICS 204 — Assignment List",
-      desc: "Full operator assignments with roles, times & contact info",
-      onClick: () => exportICS204(safe().assignments, safe().operators, safe().stations, eventForPrint(activeEvent)),
-      issueKey: "ICS204",
-      reportId: 2,
-    },
-    {
-      label: "ICS 205A — Communications List",
-      desc: "Frequency plan with tones, modes & channel assignments + operator roster with contact info",
-      onClick: () => exportICS205A(safe().frequencies, safe().operators, eventForPrint(activeEvent), safe().stations),
-      issueKey: "ICS205A",
-      reportId: 3,
-    },
-    {
-      label: "ICS 213RR — Open Resource Requests",
-      desc: "Open resource requests sorted by aide station",
-      onClick: () => exportOpenResourceRequests(safe().resourceRequests, eventForPrint(activeEvent)),
-      reportId: 6,
-    },
-    {
-      label: "ICS 309 — Communications Log",
-      desc: "Chronological log of all net traffic",
-      onClick: () => exportICS309(safe().messages, eventForPrint(activeEvent)),
-      reportId: 5,
-    },
-  ] : [];
-
   return (
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-2xl mx-auto space-y-8">
@@ -896,41 +655,7 @@ export default function EventReport() {
               </div>
             )}
 
-            {/* ICS Forms section */}
-            <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
-              <div>
-                <h2 className="text-white font-semibold">ICS Forms</h2>
-                <p className="text-gray-500 text-xs mt-1">Download individual standardized ICS forms for this event</p>
-              </div>
-              <div className="space-y-2">
-                {icsButtons.map(({ label, desc, onClick, issueKey, reportId }) => (
-                  <div key={label} className="flex items-stretch gap-2">
-                    <button onClick={onClick}
-                      className="flex-1 min-w-0 flex items-center justify-between gap-3 px-3 sm:px-4 py-3 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-cyan-500/30 rounded-lg text-left transition-all group">
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <span className="mt-0.5 flex-shrink-0 w-5 h-5 rounded bg-gray-700 group-hover:bg-cyan-500/20 text-gray-400 group-hover:text-cyan-400 text-xs font-bold flex items-center justify-center transition-colors">{reportId}</span>
-                        <div className="min-w-0 break-words">
-                          <div className="text-sm font-medium text-white group-hover:text-cyan-300 transition-colors">{label}</div>
-                          <div className="text-xs text-gray-500 mt-0.5">{desc}</div>
-                        </div>
-                      </div>
-                      <Download className="w-4 h-4 text-gray-500 group-hover:text-cyan-400 flex-shrink-0 transition-colors" />
-                    </button>
-                    {issueKey && (
-                      <button
-                        onClick={() => issueForm(issueKey)}
-                        disabled={issuing === issueKey}
-                        title={`Email ${label} to all operators`}
-                        className="flex items-center gap-1.5 px-3 py-2 bg-violet-700 hover:bg-violet-600 disabled:bg-gray-700 text-white text-xs font-semibold rounded-lg transition-all flex-shrink-0"
-                      >
-                        {issuing === issueKey ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                        Issue
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
+            <p className="text-sm text-gray-500 text-center">The ICS forms are on <Link to="/PaperForms" className="text-cyan-400 hover:underline">Paper Forms</Link>.</p>
           </>
         )}
       </div>

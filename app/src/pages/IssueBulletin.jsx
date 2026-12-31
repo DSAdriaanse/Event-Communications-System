@@ -1,4 +1,3 @@
-import { suite } from "@/lib/site";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import RichText from "@/components/RichText";
@@ -6,7 +5,8 @@ import { db, callFunction } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { Send, Download, ArrowLeft, FileText, CheckCircle } from "lucide-react";
 import { createPageUrl } from "@/utils";
-import { cleanRich, escapeDeep, escapeHtml, openPrint } from "@/lib/safeHtml";
+import { bulletinPaper } from "@/lib/paperForms";
+import { openPrint } from "@/lib/safeHtml";
 
 const PRIORITIES = ["Routine", "Welfare", "Priority", "Emergency"];
 
@@ -16,56 +16,6 @@ const PRIORITY_COLORS = {
   Priority: "border-amber-600",
   Emergency: "border-red-600",
 };
-
-function buildICS213PrintHtml({ bulletin, eventName, issuedBy }) {
-  const CSS = `
-    body { font-family: Arial, sans-serif; font-size: 11pt; color: #111; max-width: 780px; margin: 0 auto; padding: 20px; }
-    h2 { margin: 0 0 4px; font-size: 16pt; color: #0891b2; }
-    .subtitle { font-size: 10pt; color: #444; margin-bottom: 16px; }
-    .header-block { border: 2px solid #1a1a2e; border-radius: 4px; margin-bottom: 16px; overflow: hidden; }
-    .header-title { background: #1a1a2e; color: #fff; padding: 6px 12px; font-size: 12pt; font-weight: bold; letter-spacing: 0.05em; }
-    .field-row { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid #ccc; }
-    .field-row.single { grid-template-columns: 1fr; }
-    .field { padding: 6px 10px; border-right: 1px solid #ccc; }
-    .field:last-child { border-right: none; }
-    .field .label { font-size: 8pt; color: #888; margin-bottom: 2px; }
-    .field .value { font-size: 11pt; font-weight: bold; min-height: 18px; }
-    .message-box { border: 2px solid #1a1a2e; border-radius: 4px; padding: 12px; min-height: 120px; font-size: 11pt; line-height: 1.6; white-space: pre-wrap; margin-bottom: 16px; }
-    .sig-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
-    .sig-box { border: 1px solid #ccc; border-radius: 4px; padding: 8px 12px; }
-    .sig-box .label { font-size: 8pt; color: #888; }
-    .sig-box .value { font-size: 10pt; min-height: 20px; border-bottom: 1px dotted #999; margin-top: 4px; }
-    .issued-by { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 6px; padding: 10px 14px; margin-bottom: 16px; font-size: 10pt; }
-    .footer { margin-top: 20px; font-size: 9pt; color: #666; border-top: 1px solid #ddd; padding-top: 8px; }
-  `;
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>ICS 213 — ${bulletin.subject}</title>
-<style>${CSS}</style></head><body>
-<h2>ICS 213 — General Message (Bulletin)</h2>
-<div class="subtitle">${suite()} · ${eventName}</div>
-<div class="issued-by">📢 <strong>Issued by:</strong> ${issuedBy} · ${new Date().toLocaleString('en-US', { timeZone: 'America/Phoenix' })}</div>
-<div class="header-block">
-  <div class="header-title">ICS 213 — GENERAL MESSAGE</div>
-  <div class="field-row">
-    <div class="field"><div class="label">1. To</div><div class="value">${bulletin.to || 'All Operators'}</div></div>
-    <div class="field"><div class="label">2. From</div><div class="value">${bulletin.from_name || ''}</div></div>
-  </div>
-  <div class="field-row">
-    <div class="field"><div class="label">3. Subject</div><div class="value">${bulletin.subject}</div></div>
-    <div class="field"><div class="label">4. Date / Time</div><div class="value">${bulletin.date || ''} ${bulletin.time || ''}</div></div>
-  </div>
-  <div class="field-row">
-    <div class="field"><div class="label">5. Message Number</div><div class="value">${bulletin.message_number || '—'}</div></div>
-    <div class="field"><div class="label">6. Priority</div><div class="value">${bulletin.priority}</div></div>
-  </div>
-</div>
-<div class="message-box">${bulletin.message}</div>
-<div class="sig-row">
-  <div class="sig-box"><div class="label">Approved By / Signature</div><div class="value">${bulletin.approved_by || ''}</div></div>
-  <div class="sig-box"><div class="label">Reply</div><div class="value">${bulletin.reply || ''}</div></div>
-</div>
-<div class="footer">${suite()} — ICS 213 General Message · Generated ${new Date().toLocaleString()}</div>
-</body></html>`;
-}
 
 export default function IssueBulletin() {
   const navigate = useNavigate();
@@ -136,15 +86,7 @@ Sent to ${sent} operator(s) via email.`;
     setSending(false);
   };
 
-  const downloadPDF = () => {
-    if (!result) return;
-    const html = buildICS213PrintHtml({
-      bulletin: { ...escapeDeep(result.bulletin), message: cleanRich(result.bulletin.message) },
-      eventName: escapeHtml(activeEvent?.name),
-      issuedBy: escapeHtml(form.from_name || 'NCO'),
-    });
-    openPrint(html);
-  };
+  const downloadPDF = () => { if (result) openPrint(bulletinPaper(activeEvent, result.bulletin)); };
 
   if (result) {
     return (

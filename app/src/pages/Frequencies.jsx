@@ -3,11 +3,10 @@ import NetNote, { FromNet } from "@/components/NetNote";
 import { onResync } from "@/api/live";
 import { useList } from "@/lib/site";
 import ListSelect from "@/components/ListSelect";
-import { suite } from "@/lib/site";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
-import { escapeDeep, eventForPrint, openPrint } from "@/lib/safeHtml";
+import { Link } from "react-router-dom";
 import { Plus, Edit2, Trash2, X, Save, Zap, Download, GripVertical } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 
@@ -22,53 +21,6 @@ const USE_COLORS = {
 };
 
 const empty = { name: "", frequency_mhz: "", tone: "", mode: "", use: "Primary Net", repeater_offset: "", remarks: "", notes: "" };
-
-function exportICS205A(freqs, event) {
-  const date = event?.date || new Date().toISOString().split("T")[0];
-  const incidentName = event?.incident_name || event?.name || "Unknown";
-  const preparedBy = event?.net_control_callsign || "";
-
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
-<title>ICS 205A - ${incidentName}</title>
-<style>
-  body { font-family: Arial, sans-serif; font-size: 11pt; margin: 20mm; color: #000; }
-  h2 { text-align: center; margin: 0 0 4px; font-size: 14pt; }
-  .subtitle { text-align: center; font-size: 10pt; color: #444; margin-bottom: 16px; }
-  .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; margin-bottom: 16px; font-size: 10pt; }
-  table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
-  th { background: #1a1a2e; color: #fff; padding: 6px 8px; text-align: left; border: 1px solid #333; }
-  td { padding: 5px 8px; border: 1px solid #bbb; vertical-align: top; }
-  tr:nth-child(even) td { background: #f5f5f5; }
-  .footer { margin-top: 12px; font-size: 9pt; color: #666; text-align: right; }
-  @media print { body { margin: 10mm; } }
-</style></head><body>
-<h2>ICS 205A — Communications List</h2>
-<div class="subtitle">${suite()}</div>
-<div class="meta">
-  <span><strong>Incident Name:</strong> ${incidentName}</span>
-  <span><strong>Date Prepared:</strong> ${date}</span>
-  <span><strong>Prepared By (NCS):</strong> ${preparedBy}</span>
-</div>
-<table>
-  <thead><tr><th>#</th><th>Function/Channel</th><th>Freq (MHz)</th><th>Tone/NAC</th><th>Offset</th><th>Mode</th><th>Use</th><th>Remarks</th></tr></thead>
-  <tbody>
-    ${freqs.map((f, i) => `<tr>
-      <td>${i + 1}</td>
-      <td>${f.name}</td>
-      <td style="font-family:monospace">${Number(f.frequency_mhz).toFixed(4)}</td>
-      <td>${f.tone || ""}</td>
-      <td>${f.repeater_offset || "Simplex"}</td>
-      <td>${f.mode}</td>
-      <td>${f.use}</td>
-      <td>${f.remarks || f.notes || ""}</td>
-    </tr>`).join("")}
-  </tbody>
-</table>
-<div class="footer">${suite()} &mdash; ICS 205A</div>
-</body></html>`;
-
-  openPrint(html);
-}
 
 export default function Frequencies() {
   const modes = useList("frequency_mode");
@@ -122,10 +74,10 @@ export default function Frequencies() {
           </div>
           <div className="flex items-center gap-2">
             {freqs.length > 0 && (
-              <button onClick={() => exportICS205A(escapeDeep(freqs), eventForPrint(activeEvent))}
+              <Link to="/PaperForms?ics=ICS205A"
                 className="flex items-center gap-2 whitespace-nowrap px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 font-medium rounded-lg text-sm transition-all">
-                <Download className="w-4 h-4" /> ICS-205A
-              </button>
+                <Download className="w-4 h-4" /> ICS 205A
+              </Link>
             )}
             <button onClick={openNew} className="edit-only flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
               <Plus className="w-4 h-4" /> Add Frequency

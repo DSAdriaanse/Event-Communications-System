@@ -291,44 +291,6 @@ function sendToAll(recipients, subject, page) {
   return { sent: sentTo.length, recipients: recipients.map((o) => o.email), errors, success: errors.length === 0 };
 }
 
-function bulletinHtml(event, b, issuer, tz) {
-  const forms = require(`${__hooks}/lib/emailForms.js`);
-  const issued = `<div class="issued-by">\u{1F4E2} <strong>Issued by:</strong> ${brand.esc(brand.who())} · ${tzlib.fmtFull(new Date(), tz)}</div>`;
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>ICS 213 — ${b.subject || ""}</title>
-<style>${forms.CSS}
-.header-block{border:2px solid #1a1a2e;border-radius:4px;margin-bottom:16px;overflow:hidden}
-.header-title{background:#1a1a2e;color:#fff;padding:6px 12px;font-size:12pt;font-weight:bold}
-.field-row{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #ccc}
-.field{padding:6px 10px;border-right:1px solid #ccc}
-.field:last-child{border-right:none}
-.field .label{font-size:8pt;color:#888;margin-bottom:2px}
-.field .value{font-size:11pt;font-weight:bold;min-height:18px}
-.message-box{border:2px solid #1a1a2e;border-radius:4px;padding:12px;min-height:80px;font-size:11pt;line-height:1.6;white-space:pre-wrap;margin-bottom:16px}
-</style></head><body>
-<h2>ICS 213 — General Message (Bulletin)</h2>
-<div class="subtitle">${brand.suite()} · ${event.name || ""}</div>
-${issued}
-<div class="header-block">
-  <div class="header-title">ICS 213 — GENERAL MESSAGE</div>
-  <div class="field-row">
-    <div class="field"><div class="label">1. To</div><div class="value">${b.to || "All Operators"}</div></div>
-    <div class="field"><div class="label">2. From</div><div class="value">${b.from_name || issuer || ""}</div></div>
-  </div>
-  <div class="field-row">
-    <div class="field"><div class="label">3. Subject</div><div class="value">${b.subject || ""}</div></div>
-    <div class="field"><div class="label">4. Date / Time</div><div class="value">${b.date || ""} ${b.time || ""}</div></div>
-  </div>
-  <div class="field-row">
-    <div class="field"><div class="label">5. Message Number</div><div class="value">${b.message_number || "—"}</div></div>
-    <div class="field"><div class="label">6. Priority</div><div class="value">${b.priority || "Routine"}</div></div>
-  </div>
-</div>
-<div class="message-box">${(b.message || "").replace(/\n/g, "<br>")}</div>
-${b.approved_by ? `<div style="border:1px solid #ccc;border-radius:4px;padding:8px 12px;margin-bottom:16px"><div style="font-size:8pt;color:#888">Approved By / Signature</div><div style="font-size:11pt;font-weight:bold">${b.approved_by}</div></div>` : ""}
-<div class="footer">${brand.suite()} — ICS 213 General Message · Generated ${tzlib.fmtFull(new Date(), tz)}</div>
-</body></html>`;
-}
-
 function sendICSEmail(e) {
   const b = body(e);
   const eventId = b.event_id;
@@ -347,37 +309,25 @@ function sendICSEmail(e) {
 
   if (formType === "BULLETIN") {
     if (recipients.length === 0) return e.json(200, empty);
-    const html = bulletinHtml(escapeDeep(event), Object.assign(escapeDeep(b), { message: b.message }), escapeDeep(authLabel(e)), tz);
+    const html = icsDocument("ICS213", event, `Sent by ${brand.esc(brand.who())}`, [Object.assign({}, b, { from_name: b.from_name || authLabel(e) })]);
     return e.json(200, sendToAll(recipients, `${incidentName}: [BULLETIN] ${b.subject || "General Message"}`, html));
   }
 
-  const forms = require(`${__hooks}/lib/emailForms.js`);
-  const issuedBy = `<div class="issued-by">\u{1F4E2} <strong>Issued by:</strong> ${brand.esc(brand.who())} · ${tzlib.fmtFull(new Date(), tz)}</div>`;
-  const get = (col) => escapeDeep(byEvent(col, eventId));
-  const stations = get("aide_stations");
-  const assignments = get("assignments");
-  const frequencies = get("frequencies");
-  const safeOperators = escapeDeep(operators);
-  const safeEvent = escapeDeep(event);
-  let subject; let html;
-  if (formType === "ICS201") {
-    subject = `${incidentName}: ICS 201 — Operational Briefing`;
-    html = forms.buildICS201Html({
-      event: safeEvent, stations, assignments, operators: safeOperators, frequencies,
-      resourceRequests: get("resource_requests"),
-      participants: get("participants"), issuedBy,
-    });
-  } else if (formType === "ICS204") {
-    subject = `${incidentName}: ICS 204 — Assignment List`;
-    html = forms.buildICS204Html({ event: safeEvent, assignments, operators: safeOperators, issuedBy });
-  } else if (formType === "ICS205A") {
-    subject = `${incidentName}: ICS 205A — Communications List`;
-    html = forms.buildICS205AHtml({ event: safeEvent, frequencies, operators: safeOperators, stations, issuedBy });
-  } else {
-    return err(e, 400, "Unknown form_type");
-  }
+  const form = require(`${__hooks}/lib/icsForms.js`).ICS.find((f) => f.id === formType && f.mail);
+  if (!form) return err(e, 400, "Unknown form_type");
   if (recipients.length === 0) return e.json(200, empty);
-  return e.json(200, sendToAll(recipients, subject, html));
+  const html = icsDocument(form.id, event, `Sent by ${brand.esc(brand.who())}`);
+  return e.json(200, sendToAll(recipients, `${incidentName}: ${form.name}`, html));
+}
+
+/** One ICS form of an event (its plain record), as a page. bulletins: only these, instead of all. */
+function icsDocument(id, event, note, bulletins) {
+  const forms = require(`${__hooks}/lib/icsForms.js`), tz = event.timezone || "America/Phoenix", d = { event: escapeDeep(event) };
+  ["aide_stations", "assignments", "operators", "frequencies", "resource_requests", "participants"].forEach((c) => { d[c] = escapeDeep(byEvent(c, event.id)); });
+  d.messages = escapeDeep(byEvent("event_logs", event.id).filter((m) => m.type === "communication"));
+  d.bulletins = (bulletins || byEvent("bulletins", event.id)).map((b) => Object.assign(escapeDeep(b), { message: String(b.message || "") }));      // written with the rich text editor
+  const f = { at: (x) => tzlib.fmtShort(x, tz), full: (x) => tzlib.fmtYear(x, tz), zone: tzlib.zoneName(new Date(), tz) };
+  return forms.paperDocument(`${forms.ICS.find((x) => x.id === id).name}: ${d.event.name}`, forms.icsForm(id, d, f, note).join(""));
 }
 
 // ------------------------------------------------------------ generatePrintableReport
@@ -429,12 +379,8 @@ function generatePrintableReport(e) {
 
   let html;
   switch (String(reportType)) {
-    case "1": html = R.buildICS201Html({ event, stations, assignments, operators, frequencies, resourceRequests, participants }); break;
-    case "2": html = R.buildICS204Html({ event, assignments, operators }); break;
-    case "3": html = R.buildICS205AHtml({ event, frequencies, operators, stations }); break;
-    case "4": html = R.buildICS213Html({ event, messages }); break;
-    case "5": html = R.buildICS309Html({ event, messages }); break;
-    case "6": html = R.buildResourceRequestsHtml({ event, resourceRequests }); break;
+    case "1": case "2": case "3": case "4": case "5": case "6":
+      html = icsDocument(["ICS201", "ICS204", "ICS205A", "ICS213", "ICS309", "ICS213RR"][reportType - 1], plain(rec)); break;
     case "7": html = R.buildBibReportHtml({ event, participants, bibUpdates }); break;
     case "8": html = R.buildOfflineSnapshotHtml({ event, messages, stations, assignments, frequencies, operators }); break;
     case "9": html = R.buildFullReportHtml({ event, messages, allLogs, stations, assignments, frequencies, operators, resourceRequests, participants, bibUpdates }); break;

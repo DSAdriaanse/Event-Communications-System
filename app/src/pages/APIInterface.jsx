@@ -9,7 +9,7 @@ const REPORTS = [
   { id: "1", label: "ICS 201 — Incident Briefing", desc: "Situational overview: stations, assignments, resource requests, and participants." },
   { id: "2", label: "ICS 204 — Assignment List", desc: "All operator-to-station assignments with roles and timing." },
   { id: "3", label: "ICS 205A — Communications List", desc: "Full frequency plan with tones, modes, and ConOps." },
-  { id: "4", label: "ICS 213 — General Message Log", desc: "Chronological communications log with priority tiers." },
+  { id: "4", label: "ICS 213 — General Message", desc: "Every bulletin that was issued, one to a page. Radio messages are on ICS 309." },
   { id: "5", label: "ICS 309 — Communications Log", desc: "Formatted net traffic log for ICS recordkeeping." },
   { id: "6", label: "Resource Requests (ICS 213RR)", desc: "All open and closed resource requests for the event." },
   { id: "7", label: "Bib Report", desc: "Participant list with status updates and station sightings." },
