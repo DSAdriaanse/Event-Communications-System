@@ -343,7 +343,7 @@ function LayoutInner({ children, currentPageName }) {
       </aside>
 
       {/* Mobile header */}
-      <div style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingLeft: "max(1rem, env(safe-area-inset-left, 0px))", paddingRight: "max(0.5rem, env(safe-area-inset-right, 0px))" }} className={`lg:hidden fixed top-[var(--bar)] left-0 right-0 z-50 bg-gray-900 border-b border-gray-800 h-auto flex items-center justify-between ${currentPageName === "BibMobile" ? "hidden" : ""}`}>
+      <div style={{ paddingTop: "var(--safe)", paddingLeft: "max(1rem, env(safe-area-inset-left, 0px))", paddingRight: "max(0.5rem, env(safe-area-inset-right, 0px))" }} className={`lg:hidden fixed top-[var(--bar)] left-0 right-0 z-50 bg-gray-900 border-b border-gray-800 h-auto flex items-center justify-between ${currentPageName === "BibMobile" ? "hidden" : ""}`}>
         <div className="flex items-center gap-2 min-w-0">
           <Logo box="w-6 h-6 rounded" icon="w-4 h-4" />
           <span className="text-sm font-bold text-white truncate">{`${branding.short} ${branding.app_short}`.trim()}</span>
@@ -356,7 +356,7 @@ function LayoutInner({ children, currentPageName }) {
 
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 z-40 bg-black/60 cursor-pointer" onClick={() => setMobileOpen(false)}>
-          <div style={{ paddingTop: "calc(4rem + var(--bar) + env(safe-area-inset-top, 0px))" }} className="w-60 h-full bg-gray-900 border-r border-gray-800 overflow-y-auto cursor-default" onClick={e => e.stopPropagation()}>
+          <div style={{ paddingTop: "calc(4rem + var(--bar) + var(--safe))" }} className="w-60 h-full bg-gray-900 border-r border-gray-800 overflow-y-auto cursor-default" onClick={e => e.stopPropagation()}>
             <div className="px-3 py-2">
               {isAdmin ? <EventSelector /> : activeEvent && (
                 <div className="py-1">
@@ -382,7 +382,7 @@ function LayoutInner({ children, currentPageName }) {
 
       {/* Main content */}
       <main className={`flex-1 min-w-0 overflow-x-auto pt-0 lg:pt-0 min-h-screen transition-all duration-300 ${currentPageName === "BibMobile" ? "" : (sidebarCollapsed ? "lg:ml-14" : "lg:ml-60")}`}>
-        <div style={currentPageName === "BibMobile" ? undefined : { paddingTop: "calc(3rem + env(safe-area-inset-top, 0px))" }} className={`${currentPageName === "BibMobile" ? "" : "lg:!pt-0"} h-full`}>
+        <div style={currentPageName === "BibMobile" ? undefined : { paddingTop: "calc(3rem + var(--safe))" }} className={`${currentPageName === "BibMobile" ? "" : "lg:!pt-0"} h-full`}>
           {pageDisabled ? (
             <div className="min-h-[60vh] flex items-center justify-center p-6">
               <div className="max-w-sm text-center space-y-2">

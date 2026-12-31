@@ -6,11 +6,15 @@ import Copyright from "@/components/Copyright";
 import { useEffect, useRef, useState } from "react";
 import { SIGNED_OUT } from "@/components/PinGate";
 import { db } from "@/api/ecs";
+import { checkSession, useLive, useOffline } from "@/api/live";
+import OfflineReady from "@/components/OfflineReady";
+import OfflineStart from "@/components/OfflineStart";
+import { dropPhone, fetchPhoneData, keepPhoneData, loadPhone, readPhoneData, resumeToken, savePhone } from "@/lib/phone";
 import { pb, ecsLogin, fetchPublicEvents } from "@/api/pb";
 import RaceTag from "@/components/RaceTag";
 import SightingResult from "@/components/bibtracker/SightingResult";
 import Outbox from "@/components/bibtracker/Outbox";
-import { useOutbox } from "@/lib/outbox";
+import { reachable, useOutbox } from "@/lib/outbox";
 import { enterOther, tracksInOut, typeLabel, usualType, useSightings, withWaiting } from "@/lib/sightings";
 import { isModuleEnabled } from "@/lib/modules";
 import { Radio, MapPin, Hash, Loader2, Plus, List, Search, Lock, LogOut, Eye, EyeOff, ChevronDown } from "lucide-react";
@@ -411,7 +415,9 @@ function BibDetailCard({ participant }) {
         <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mb-2">Station History</p>
         {loading ? (
           <div className="text-center py-2"><Loader2 className="w-4 h-4 animate-spin mx-auto text-gray-600" /></div>
-        ) : !history || history.length === 0 ? (
+        ) : !history ? (
+          <p className="text-xs text-gray-600 text-center py-2">Not available offline.</p>
+        ) : history.length === 0 ? (
           <p className="text-xs text-gray-600 text-center py-2">No history recorded.</p>
         ) : (
           history.map(u => (
@@ -467,13 +473,6 @@ function MobileApp({ session, onLogout }) {
   const [tab, setTab] = useState("bib");
   const [event, setEvent] = useState(null);
 
-  useEffect(() => {
-    const fetchEvent = () => db.events.get(session.eventId).then(setEvent).catch(() => {});
-    fetchEvent();
-    const unsub = db.events.subscribe((e) => { if (e.type === "resync" || e.id === session.eventId) fetchEvent(); });
-    return unsub;
-  }, [session.eventId]);
-
   const { entries } = useOutbox();
   const leave = () => {
     const n = entries.filter(e => !e.refused).length;
@@ -492,37 +491,36 @@ function MobileApp({ session, onLogout }) {
   const [participants, setParticipants] = useState([]);
   const [races, setRaces] = useState([]);
 
+  // What this device took along first, then what the server has now, which is taken along in turn (lib/phone.js).
   useEffect(() => {
-    const fetchAll = () => Promise.all([
-      db.aideStations.filter({ event_id: session.eventId }),
-      db.operators.filter({ event_id: session.eventId }),
-      db.participants.filter({ event_id: session.eventId }),
-      db.races.filter({ event_id: session.eventId }, "sort_order"),
-    ]).then(([sts, ops, ps, rs]) => {
-      setRaces(rs);
-      setStations(sts.filter(s => s.status !== "Closed"));
-      setOperators(ops);
-      setParticipants(ps);
-    }).catch(() => {});
-    fetchAll();
-    // live updates: other volunteers and net control change participants/stations
+    let gone = false, fresh = false;
+    const show = (d) => {
+      setEvent(d.event); setRaces(d.races); setOperators(d.operators); setParticipants(d.participants);
+      setStations(d.stations.filter(s => s.status !== "Closed"));
+    };
+    readPhoneData(session.eventId).then(d => { if (d && !fresh && !gone) show(d); });
+    const fetchAll = async () => {
+      if (!pb.authStore.isValid) return;           // signed out: the server would answer with empty lists
+      const d = await fetchPhoneData(session.eventId);
+      if (gone) return;
+      fresh = true; show(d); keep(d);
+    };
+    let latest = null;
+    const write = steady(() => keepPhoneData(session.eventId, latest), 1000, 15000), keep = (d) => { latest = d; write(); };
     const refresh = steady(fetchAll);
-    const unsubs = [
-      db.participants.subscribe(refresh),
-      db.aideStations.subscribe(refresh),
-      db.operators.subscribe(refresh),
-      db.races.subscribe(refresh),
-    ];
-    return () => { refresh.stop(); unsubs.forEach(u => u()); };
+    fetchAll().catch(() => {});
+    const unsubs = [db.events, db.participants, db.aideStations, db.operators, db.races].map(c => c.subscribe(refresh));
+    return () => { gone = true; refresh.stop(); unsubs.forEach(u => u()); };
   }, [session.eventId]);
 
   return (
     <div className="min-h-screen bg-gray-950 flex flex-col">
-      <div className="flex-none px-4 pt-4 pb-3 border-b border-gray-800 bg-gray-900 flex items-center justify-between">
+      <div style={{ paddingTop: "calc(1rem + var(--safe))" }} className="flex-none px-4 pb-3 border-b border-gray-800 bg-gray-900 flex items-center justify-between">
         <div>
           <BrandName className="text-xs text-gray-600 uppercase tracking-widest" />
           <h1 className="text-sm font-bold text-cyan-400 leading-tight">{session.eventName}</h1>
           {session.callsign && <p className="text-xs text-gray-500">{session.callsign}{session.stationName ? ` · ${session.stationName}` : ""}</p>}
+          <OfflineReady eventId={session.eventId} />
         </div>
         <EventClock tz={event?.timezone} className="ml-auto mr-3 text-base text-white" />
         <button onClick={leave} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 text-gray-400 text-xs hover:text-red-400 transition-colors">
@@ -719,47 +717,51 @@ function MobileLogin({ onSession, notice }) {
 export default function VolunteerMobile() {
   const [session, setSession] = useState(null);
   const [resolving, setResolving] = useState(true);
+  const live = useLive(), offline = useOffline();
+  const [notice, setNotice] = useState("");
+  const leaving = useRef(false);
+
+  // this device remembers who is at which station, so the page opens again as it was, with or without a connection
+  const enter = (s) => { leaving.current = false; setNotice(""); setSession(s); savePhone(s, pb.authStore.token); };
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const urlEventId = params.get("eventId");
-    const urlPin = params.get("pin");
-    const urlStationId = params.get("stationId");
-    const urlCallsign = params.get("callsign");
+    const urlEventId = params.get("eventId"), urlPin = params.get("pin");
+    const kept = loadPhone(), same = kept && (!urlEventId || kept.eventId === urlEventId) ? kept : null;
+    const resume = () => { const { token, ...s } = same; setSession(s); };
+    (async () => {
+      if (urlEventId && (urlPin !== null || !same?.token)) {
+        // from the login page or a link: the server checks the PIN
+        try {
+          const r = await ecsLogin({ mode: "event", eventId: urlEventId, pin: urlPin || "" });
+          // do not leave the PIN in the address bar / history
+          params.delete("pin");
+          const q = params.toString();
+          window.history.replaceState(null, "", window.location.pathname + (q ? `?${q}` : ""));
+          enter({ eventId: urlEventId, eventName: r.eventName, stationId: params.get("stationId") || null, callsign: params.get("callsign") || null, stationName: params.get("stationId") ? localStorage.getItem("ecs_station_name") || null : null });
+          return;
+        } catch (err) { if (err.status) return; }       // wrong or missing PIN: the login page
+      }
+      if (same && resumeToken(same.token ? same : null)) { resume(); checkSession(); return; }
+      // an admin's phone: no sign-in is kept, so it only goes on while there is no connection
+      if (same && !(await reachable())) resume();
+    })().finally(() => setResolving(false));
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
-    if (urlEventId) {
-      // Auto-login from PinGate URL params (server verifies the PIN)
-      ecsLogin({ mode: "event", eventId: urlEventId, pin: urlPin || "" }).then(r => {
-        // do not leave the PIN in the address bar / history
-        params.delete("pin");
-        const q = params.toString();
-        window.history.replaceState(null, "", window.location.pathname + (q ? `?${q}` : ""));
-        setSession({
-          eventId: urlEventId,
-          eventName: r.eventName,
-          stationId: urlStationId || null,
-          callsign: urlCallsign || null,
-          stationName: localStorage.getItem("ecs_station_name") || null,
-        });
-      }).catch(() => {
-        // wrong/missing PIN: show the login screen instead
-      }).finally(() => setResolving(false));
-    } else {
-      // No URL params — show the standalone login screen
-      setResolving(false);
-    }
-  }, []);
+  useEffect(() => {
+    if (!live || !session || pb.authStore.token) return;
+    let gone = false;
+    reachable().then((ok) => { if (ok && !gone) { setNotice("You are back online. Sign in to send what is waiting."); setSession(null); } });
+    return () => { gone = true; };
+  }, [live, session]);
 
   // Session cancelled (PIN changed) or expired: back to the login screen, saying why
-  const [notice, setNotice] = useState("");
-  const leaving = useRef(false);
   useEffect(() => pb.authStore.onChange((token) => {
     if (token) return;
     setSession(cur => { if (cur && !leaving.current) setNotice(SIGNED_OUT); return null; });
   }), []);
 
-  const handleLogout = () => { leaving.current = true; pb.authStore.clear(); setSession(null); setNotice(""); };
-  const enter = (s) => { leaving.current = false; setNotice(""); setSession(s); };
+  const handleLogout = () => { leaving.current = true; dropPhone(); pb.authStore.clear(); setSession(null); setNotice(""); };
 
   if (resolving) {
     return (
@@ -769,6 +771,6 @@ export default function VolunteerMobile() {
     );
   }
 
-  if (!session) return <MobileLogin onSession={enter} notice={notice} />;
+  if (!session) return offline ? <OfflineStart /> : <MobileLogin onSession={enter} notice={notice} />;
   return <MobileApp session={session} onLogout={handleLogout} />;
 }

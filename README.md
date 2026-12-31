@@ -160,6 +160,16 @@ form or enters it on the phone. Requests, bibs and messages keep the code, and t
   with it, and a bib gets the phone's time. What only looks the same is marked on Resource Requests: **Same request** or **Keep both**.
 - The log counts what a station is catching up on, and Race Timing says when nothing has come in from a station where bibs are overdue.
 
+### Opening ECS without a connection
+
+Needs **https**. After a visit the browser keeps the program on the device, so ECS opens again without a connection. Signing in on a phone also takes along
+one event: its stations, callsigns, bibs and races (not the messages or anything else), and which station the person is at. An event's sign-in is kept until
+they press **Leave**, sign out, or the PIN changes. The PIN itself and an admin's sign-in are not kept: an admin can enter things offline and signs in again to send them.
+
+- Before leaving coverage: open the volunteer page and look for **Opens offline** under the event's name.
+- Opened without a connection, ECS offers **Continue** at that station. The rest of ECS needs a connection.
+- On an iPhone, add ECS to the Home Screen and sign in from there. Safari may clear what it stored for a site that was not used for 7 days.
+
 ### Paper Forms
 Blank forms to print before the event: the **Station Relay Form** (same parts and order as Bulk Entry), a **Bib Log**, **Resource Requests** and a **Radio Log**.
 Each page has the event, dates, net control callsign and time zone on it, and for a station its name, frequencies, miles and closing times. Print them again
