@@ -17,6 +17,7 @@ jobs:
         working-directory: app
       - run: npm run build
         working-directory: app
+      - run: node pocketbase/test/offline-copy.test.mjs
 
   deploy-scripts:
     runs-on: ubuntu-latest

@@ -26,11 +26,15 @@ pb.beforeSend = (url, options) => {
 
 /** Server-verified PIN login. mode: "admin" | "event". Returns {role,eventId,eventName}. */
 export async function ecsLogin({ mode, eventId, pin }) {
-  const res = await fetch('/api/ecs/login', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ mode, eventId, pin }),
-  });
+  let res;
+  try {
+    res = await fetch('/api/ecs/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ mode, eventId, pin }),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch { throw Object.assign(new Error('No connection to the server. Signing in needs one.'), { status: 0 }); }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(body.message || `Login failed (${res.status})`);
@@ -43,7 +47,7 @@ export async function ecsLogin({ mode, eventId, pin }) {
 
 /** Events visible on the login screens (no PINs, no briefing text). */
 export async function fetchPublicEvents() {
-  const res = await fetch('/api/ecs/public-events');
+  const res = await fetch('/api/ecs/public-events', { signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error(`Could not load events (${res.status})`);
   return res.json();
 }

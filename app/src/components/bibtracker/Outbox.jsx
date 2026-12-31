@@ -8,7 +8,7 @@ import { typeLabel } from "@/lib/sightings";
 import { formatEventTime } from "@/lib/eventTime";
 
 const WHY = {
-  offline: "No connection. They are sent when this phone is back in range, as long as this page is open.",
+  offline: "No connection. They are sent when ECS is open and this phone is back in range.",
   signin: "Sign in again to send them.",
   event: "Some belong to another event. Sign in to that event to send them.",
 };
