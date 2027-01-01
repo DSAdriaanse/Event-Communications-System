@@ -98,7 +98,7 @@ async function devices(s, part = 0) {
 /** What is in the event, without what is different each time. */
 async function result(s) {
   const [u, p, r, l, o, as, st, rev, arr, ph] = await Promise.all(["participant_status_updates", "participants", "resource_requests", "event_logs", "operators", "assignments", "aide_stations", "reviews", "arrivals", "relay_forms"].map((c) => list(call, who.su, c, s.ev)));
-  const name = Object.fromEntries(st.map((x) => [x.id, x.name])), form = Object.fromEntries(ph.map((x, i) => [x.code, x.sheet || "paper"])), clean = (t) => String(t).replace(/(Confirmation code|Form:|form) (\d+)/g, (m, a, b) => `${a} ${form[b] || "?"}`);
+  const name = Object.fromEntries(st.map((x) => [x.id, x.name])), form = Object.fromEntries(ph.map((x, i) => [x.code, x.sheet || "paper"])), clean = (t) => String(t).replace(/([A-Z][a-z]{2} \d{1,2}, )?\d\d:\d\d/g, "(time)").replace(/(Confirmation code|Form:|form) (\d+)/g, (m, a, b) => `${a} ${form[b] || "?"}`);
   const ev = (await call("GET", rows("events", s.ev), who.su)).j, made = (x) => ["11", "12", "13", "99"].includes(x.bib_number) || x.item === "Water boxes";          // from full-event.mjs, at other times each run
   const min = (t, x) => (x && made(x) ? "" : Math.round((Date.parse(t) - Date.parse(s.at(0))) / 1000));
   return {
