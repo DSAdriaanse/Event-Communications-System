@@ -26,6 +26,7 @@ import { EventProvider, useEvent } from "@/components/EventContext";
 import { PinGateProvider, useAuth } from "@/components/PinGate";
 import { accessOf, isCopy, isModuleEnabled, modeFor, modeName, MODULES, NAMES, VIEW_ONLY } from "@/lib/modules";
 import { PageContext, setMode, useMode } from "@/lib/mode";
+import { ManualButton } from "@/components/ManualWindow";
 
 const MODULE_PAGES = MODULES.map(m => m.page);
 
@@ -320,6 +321,7 @@ function LayoutInner({ children, currentPageName }) {
           )}
           {!sidebarCollapsed && activeEventId && <OfflineReady all eventId={activeEventId} />}
           {activeEventId && <WorkOffline small={sidebarCollapsed} eventId={activeEventId} className="px-2 py-1.5 text-xs" />}
+          <ManualButton page={currentPageName} small={sidebarCollapsed} className="px-2 py-1.5 text-xs text-gray-600" />
           {!sidebarCollapsed && (
             <button
               onClick={() => setTheme(t => t === "dark" ? "hc" : "dark")}

@@ -201,6 +201,12 @@ The Communications Log, Resource Requests and Bib Entry show an entry in their l
 
 Somebody who is signed in to full ECS goes on in Mobile Entry as the operator and station in the sidebar, also offline, with **Full ECS** to go back. On a phone that signed in to Mobile Entry itself, **Leave** signs out, and asks first when there is no connection to sign in again.
 
+### The manual inside ECS
+
+**Manual** at the bottom of the sidebar opens [docs/MANUAL.md](docs/MANUAL.md) at the part about the page you are on: in a window of its own beside ECS on a computer, over the page on a phone. It is on the sign-in pages too, has a search, prints, and works without a connection. The address is `/Manual`, without signing in.
+
+The file is the only source; it is put in when ECS is built. After changing a diagram run `node docs/diagrams/make.mjs` (needs `@mermaid-js/mermaid-cli`), or the build stops.
+
 ### ICS forms
 
 **Bulletins** has every bulletin that was issued, apart from the log: to search, read and print, as a list or on ICS 213 (one, all, or what was searched for). It works without a connection from the copy on the device, with what came by radio. Bulletins are issued there too, in a mode that can modify the page; the number is suggested. One that was interrupted can be issued again without being there twice. The Communications Log keeps one line for each, which opens it.

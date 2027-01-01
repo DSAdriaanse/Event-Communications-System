@@ -1,4 +1,4 @@
-/** The address of a heading, made the way GitHub does, so that the links in docs/MANUAL.md can be checked. */
+/** The address of a heading, made the way GitHub does, so that links in docs/MANUAL.md work there and in ECS. */
 export const slugs = () => {
   const used = new Map();
   return (text) => {
