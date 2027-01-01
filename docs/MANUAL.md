@@ -329,7 +329,12 @@ It also prints the **ICS forms**, filled in from ECS as it is at that moment: 20
 
 #### Dashboard
 
-The event at a glance: counts of personnel, stations, assignments and messages, whether an emergency is open, and the state of each operator and station. Everything on it opens the page behind it.
+The event at a glance: counts of personnel, stations, assignments and messages, whether an emergency is open, and the state of each operator and station. The cards and lists open the page behind them.
+
+**The event so far** shows what everybody did together: participants tracked, times logged, miles covered, the typical pace, radio messages, requests fulfilled, stations reporting, people logging, the busiest station, and who is out front in each race. Good to read out on a quiet net.
+
+- **Typical pace** is the one in the middle: half of the participants are faster, half slower. One typing error does not move it. Entries that Timing questions are not counted.
+- **Out front** is from what stations logged. It is not an official result, and it has bib numbers only.
 
 #### NCO Task Assistant
 
@@ -683,7 +688,7 @@ Red dots show where something is waiting. The one at **Timing** flashes while so
   1. Press **Open local backup**. Sign in there with the event PIN, and press **Go local**.
   2. Say on the radio: *"All stations, net control is local. Work offline and relay by radio. Repeat what you entered after"* and the time that ECS shows.
   3. Work as always, with Station Data Entry for what comes in.
-  4. When ECS says that the main server is back and steady, pick a quiet moment and press **Go back**. Read what it will do, and answer its questions.
+  4. When ECS says that the main server is back and steady, pick a quiet moment and press **Go back**. Read what it will do, and answer its questions. A list with a clock shows how far it is. Leave the page open until it says that it is done.
   5. Say on the radio: *"All stations, net control is back. Go online."*
   6. Go on at the main address, and look at Data Review.
 
