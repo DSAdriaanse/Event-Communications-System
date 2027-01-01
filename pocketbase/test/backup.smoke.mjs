@@ -47,8 +47,9 @@ const { ev } = await fullEvent(who).then((x) => (x.ev ? x : { ev: x.event || x }
 const evToken = (await call("POST", "/api/ecs/login", null, { mode: "event", eventId: ev.id, pin: "7391" })).j.token;
 
 // ---- the key
-check((await call("GET", "/api/ecs/backup/events")).s === 401 && (await call("GET", "/api/ecs/backup/status", evToken)).s === 403 && (await call("POST", "/api/ecs/backup/key", evToken, { on: true })).s === 403, "without a key nothing is given, and only an admin makes one");
-const key = (await call("POST", "/api/ecs/backup/key", admin, { on: true })).j.key;
+check((await call("GET", "/api/ecs/backup/events")).s === 401 && (await call("GET", "/api/ecs/backup/status", evToken)).s === 403 && (await call("POST", "/api/ecs/backup/key", evToken, { name: "Pi" })).s === 403, "without a key nothing is given, and only an admin makes one");
+const makeKey = (name) => call("POST", "/api/ecs/backup/key", admin, { name }), main1 = async () => (await call("GET", "/api/ecs/backup/status", admin)).j.main;
+const key = (await makeKey("Net control")).j.key;
 const withKey = (k) => fetch(`${process.env.PB_URL}/api/ecs/backup/event?id=${ev.id}`, { headers: { authorization: `Bearer ${k}` } });
 check(key.length === 48 && !(await call("GET", "/api/ecs/backup/status", admin)).x.includes(key), "the key is shown once");
 check((await withKey(key)).status === 403, "an event that is not switched on is not given");
@@ -111,7 +112,17 @@ for (const l of ["down", "cut", "changed", "other", "hotspot"]) { link = l; st =
 link = ""; asked = []; st = (await run()).j; check(mine().state === "ok" && mine().older.length === 2 && !asked.some((u) => u.includes("/file")), "then the new one, without fetching files again", [mine(), asked]);
 await same("with odd characters, a new bib and a deleted one, the same again");
 check((await on("PATCH", rows("aide_stations", station.id), admin2, { name: "x" })).s === 403, "and still only to read");
-const seenThere = (await call("GET", "/api/ecs/backup/status", admin)).j.main; check(seenThere.seen.copies[ev.id].at === mine().at && seenThere.seen.copies[ev.id].state === "ok", "the main server knows which copy there is", seenThere);
+const seenThere = (await main1()).keys[0].seen; check(seenThere.copies[ev.id].at === mine().at && seenThere.copies[ev.id].state === "ok" && !seenThere.shared, "the main server knows which copy there is", seenThere);
+
+// ---- more than one backup server
+check((await makeKey("net control")).s === 400 && (await makeKey(" ")).s === 400, "every key has a name of its own");
+const spare = (await makeKey("Spare")).j.key, report = (k, server, at) => fetch(`${process.env.PB_URL}/api/ecs/backup/done`, { method: "POST", headers: { authorization: `Bearer ${k}`, "content-type": "application/json" }, body: JSON.stringify({ server, every: 5, copies: [{ id: ev.id, at, state: "late", why: "Made-up trouble" }] }) });
+check((await withKey(spare)).status === 200, "a second one gets the event with its own key");
+await report(spare, "spare1", "2026-01-01T00:00:00.000Z"); let two = await main1();
+check(two.keys.length === 2 && two.keys[0].seen.copies[ev.id].state === "ok" && two.keys[1].seen.copies[ev.id].why === "Made-up trouble", "trouble of one is not hidden by the other", two);
+await report(spare, "spare1", ""); const quiet = !(await main1()).keys[1].seen.shared; await report(spare, "spare2", ""); check(quiet && (await main1()).keys[1].seen.shared, "two servers with the same key are noticed");
+await call("POST", "/api/ecs/backup/key", admin, { revoke: two.keys[1].id }); two = await main1();
+check((await withKey(spare)).status === 401 && (await withKey(key)).status === 200 && two.keys.length === 1, "one key taken back: the other goes on", two);
 
 // ---- a changed PIN
 await call("PATCH", rows("events", ev.id), admin, { new_pin: "5555" }); await run();
@@ -141,7 +152,7 @@ st = (await run({ allow: ev.id })).j; await same("until the admin says so");
 // ---- off again
 await call("PATCH", rows("events", ev.id), admin, { backup: false }); st = (await run()).j; check(mine().state === "off" && (await exists()) && (await on("PATCH", rows("events", ev.id), admin2, { location: "x" })).s === 403, "switched off: no more copies, the last one stays", mine());
 await call("PATCH", rows("events", ev.id), admin, { backup: true }); st = (await run()).j; check(mine().state === "ok", "and on again");
-await call("POST", "/api/ecs/backup/key", admin, { on: false }); check((await withKey(key)).status === 401, "a key that is taken back opens nothing");
+await call("POST", "/api/ecs/backup/key", admin, { revoke: (await main1()).keys[0].id }); check((await main1()) === null && (await withKey(key)).status === 401, "a key that is taken back opens nothing");
 st = (await run()).j; check(mine().state === "late" && /does not accept/.test(mine().why), "and the backup server says so", mine());
 asked = []; await on("POST", "/api/ecs/backup/source", admin2, { on: false }); await run(); check(asked.length === 0, "turned off: it asks nothing");
 await on("DELETE", rows("events", ev.id), admin2); await on("DELETE", rows("events", own.id), admin2); await call("DELETE", rows("events", ev.id), admin);

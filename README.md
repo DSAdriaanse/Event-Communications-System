@@ -235,11 +235,12 @@ All of it is imported or nothing; a mistake in an edited file is named. In an ed
 
 Optional. A second ECS, such as a Raspberry Pi at net control, keeps a copy of events from this one, to read when the internet or this server is gone. Without it, nothing in ECS is different. Everybody goes on working on the main server.
 
-1. On the main server: **ECS Configuration > Backup server > Make a key**. It is shown once.
+1. On the main server: **ECS Configuration > Backup server**, give the second server a name, **Make a key**. It is shown once.
 2. Still there: **Events**, edit the event, **Backup server: Keep a copy**. This is per event, and off by default.
 3. On the second server: **ECS Configuration > Backup server > Set up**, with the address and the key. It copies at once, and then every 5 minutes (1 to 60).
 
 - The backup server asks, the main server only answers. So the backup server needs no public address, no open port and no certificate: plain `http` on your own network is enough. The main server needs `https`, unless it is on your own network.
+- There can be more than one, each with its own name and key. The main server shows for each what it has and when it was last heard from, and warns when two use the same key. A key that is taken back stops that one only. All of them get every event that is switched on.
 - Every round it asks whether anything changed, and if so takes the **whole** event: from one moment, with a checksum, and saved all at once or not at all. It is checked again after saving. When something goes wrong, the copy from before stays, with its time and a warning, and it is tried again every minute.
 - A copy can only be read. Every page says how old it is. The event's PIN works there too. Other events on the backup server can be used as always, to practice for example. **Duplicate** makes an event of its own out of a copy.
 - The last 3 copies are kept, and one of each hour for 12 hours. An admin can save those as an event file: a way back after a mistake on the main server.

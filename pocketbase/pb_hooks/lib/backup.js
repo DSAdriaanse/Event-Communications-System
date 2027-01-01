@@ -55,9 +55,18 @@ const sizeOf = (fs, path) => { try { return Number(fs.attributes(path).size); } 
 
 // ------------------------------------------------------------------------------ the main server answers
 
+// Every backup server has a key of its own, so that one that is lost can be shut out without the others.
+const KEYS = 20, seenOf = (id) => `seen:${id}`;
+/** [{ id, name, hash, hint, made }] */
+function keys() {
+  const list = setting("keys"), old = list ? null : setting("key");        // from before there could be more than one
+  return list || (old ? [{ id: "first", name: "Backup server", ...old }] : []);
+}
+/** The key that came with the request. */
 function keyed(e) {
-  const sent = String(e.request.header.get("Authorization") || "").replace(/^Bearer /, ""), key = setting("key");
-  if (!key || !sent || !$security.equal($security.sha256(sent), key.hash)) throw new UnauthorizedError("This backup key is not valid.");
+  const sent = String(e.request.header.get("Authorization") || "").replace(/^Bearer /, ""), hash = sent ? $security.sha256(sent) : "", k = hash && keys().find((x) => $security.equal(hash, x.hash));
+  if (!k) throw new UnauthorizedError("This backup key is not valid.");
+  return k;
 }
 function offered(id) {
   const ev = one($app, "events", "id = {:i} && backup = true", { i: id });
@@ -93,12 +102,12 @@ function file(e) {
   return withFiles((fs) => { fs.serve(e.response, e.request, pathOf($app, f), "file"); });
 }
 
-/** POST /api/ecs/backup/done { every, copies: [{ id, at, state, why }] }: how it went, to show it here too */
+/** POST /api/ecs/backup/done { server, every, copies: [{ id, at, state, why }] }: how it went, to show it here too */
 function done(e) {
-  keyed(e);
-  const b = e.requestInfo().body || {}, copies = {};
+  const k = keyed(e), b = e.requestInfo().body || {}, copies = {}, was = setting(seenOf(k.id)), server = String(b.server || "").slice(0, 40);
   (Array.isArray(b.copies) ? b.copies : []).slice(0, 200).forEach((c) => { copies[String(c.id).slice(0, 40)] = { at: String(c.at || "").slice(0, 40), state: String(c.state || "").slice(0, 20), why: String(c.why || "").slice(0, 300) }; });
-  keep("seen", { at: iso(), every: Number(b.every) || 5, copies });
+  // two servers with one key: then this says nothing about either of them
+  keep(seenOf(k.id), { at: iso(), every: Number(b.every) || 5, server, shared: was && was.server !== server ? iso() : (was && was.shared) || "", copies });
   return e.json(200, { ok: true });
 }
 
@@ -225,7 +234,7 @@ function round() {
       }
     });
     rows.forEach((r) => { if (!list.events.some((ev) => ev.id === r.getString("event_id"))) { if (r.getString("copied_at")) put(r, "off", "Not switched on anymore on the main server."); else if (!r.isNew()) $app.delete(r); } });
-    try { ask(src, "/api/ecs/backup/done", { every: src.every, copies: rows.filter((r) => r.getString("state") !== "off").map((r) => ({ id: r.getString("event_id"), at: r.getString("copied_at") ? r.getString("at") : "", state: r.getString("state"), why: r.getString("why") })) }); }
+    try { ask(src, "/api/ecs/backup/done", { server: src.id, every: src.every, copies: rows.filter((r) => r.getString("state") !== "off").map((r) => ({ id: r.getString("event_id"), at: r.getString("copied_at") ? r.getString("at") : "", state: r.getString("state"), why: r.getString("why") })) }); }
     catch (err) { problem = problem || String(err.message || err); }
     keep("round", { at: iso(), ok: problem ? was.ok || "" : iso(), problem, clock });
   } finally { $app.store().remove(BUSY); }
@@ -270,37 +279,47 @@ const admin = (e) => { if (!e.auth || e.auth.getString("role") !== "admin") thro
 /** GET /api/ecs/backup/status */
 function status(e) {
   admin(e);
-  const key = setting("key"), src = setting("source");
+  const list = keys(), src = setting("source");
   return e.json(200, {
     now: iso(),
-    main: key ? { hint: key.hint, made: key.made, seen: setting("seen"), events: $app.findRecordsByFilter("events", "backup = true", "name", 0, 0).map((r) => ({ id: r.id, name: r.getString("name") })) } : null,
+    main: list.length ? { keys: list.map((k) => ({ id: k.id, name: k.name, hint: k.hint, made: k.made, seen: setting(seenOf(k.id)) })), events: $app.findRecordsByFilter("events", "backup = true", "name", 0, 0).map((r) => ({ id: r.id, name: r.getString("name") })) } : null,
     source: src ? { on: src.on, url: src.url, hint: src.key.slice(-4), every: src.every } : null,
     round: src ? setting("round") : null,
     copies: $app.findRecordsByFilter("backup_copies", "id != ''", "name", 0, 0).map((r) => ({ id: r.getString("event_id"), name: r.getString("name"), at: r.getString("copied_at") ? r.getString("at") : "", state: r.getString("state"), why: r.getString("why"), records: r.getInt("records"), older: older(r.getString("event_id")).map((c) => ({ id: c.id, at: c.at, records: c.records })) })),
   });
 }
 
-/** POST /api/ecs/backup/key { on }: a new key, shown this once, or none */
+/** POST /api/ecs/backup/key { name }: a key for one more backup server, shown this once. { revoke: id }: take one back */
 function key(e) {
   admin(e);
-  const on = !!(e.requestInfo().body || {}).on, k = on ? $security.randomString(48) : "";
-  keep("key", on ? { hash: $security.sha256(k), hint: k.slice(-4), made: iso() } : null);
-  keep("seen", null);
+  const b = e.requestInfo().body || {}, list = keys();
+  if (b.revoke) {
+    keep("keys", list.filter((k) => k.id !== b.revoke));
+    const seen = one($app, "backup_settings", "key = {:k}", { k: seenOf(String(b.revoke)) });
+    if (seen) $app.delete(seen);
+    return status(e);
+  }
+  const name = String(b.name || "").trim();
+  if (!name || name.length > 40) throw new BadRequestError("Give the backup server a name of at most 40 characters.");
+  if (list.some((k) => k.name.toLowerCase() === name.toLowerCase())) throw new BadRequestError(`There is a key for "${name}" already. Take that one back first, or use another name.`);
+  if (list.length >= KEYS) throw new BadRequestError(`There can be ${KEYS} keys.`);
+  const k = $security.randomString(48);
+  keep("keys", [...list, { id: $security.randomString(12), name, hash: $security.sha256(k), hint: k.slice(-4), made: iso() }]);
   return e.json(200, { key: k });
 }
 
 /** POST /api/ecs/backup/source { on, url, key, every }: key "" keeps the one that is there */
 function source(e) {
   admin(e);
-  const b = e.requestInfo().body || {}, old = setting("source") || {}, mine = setting("key");
+  const b = e.requestInfo().body || {}, old = setting("source") || {};
   const url = String(b.url || "").trim().replace(/\/+$/, ""), k = String(b.key || "").trim() || (url === old.url ? old.key : "") || "", every = Math.round(Number(b.every) || 5);
   if (!b.on) { if (old.url) keep("source", { ...old, on: false }); return status(e); }
   if (!/^https?:\/\/[a-z0-9.\-\[\]:]+$/i.test(url)) throw new BadRequestError("The address looks like https://ecs.example.org, without anything after it.");
   if (!/^https:/i.test(url) && !LAN.test(url)) throw new BadRequestError("Use https. Without it, the key and the PINs could be read on the way.");
   if (!k) throw new BadRequestError("Paste the key from the main server.");
   if (every < 1 || every > 60) throw new BadRequestError("Every 1 to 60 minutes.");
-  if (mine && $security.equal($security.sha256(k), mine.hash)) throw new BadRequestError("This is the key of this server itself. It goes on the other one.");
-  keep("source", { on: true, url, key: k, every });
+  if (keys().some((x) => $security.equal($security.sha256(k), x.hash))) throw new BadRequestError("This is the key of this server itself. It goes on the other one.");
+  keep("source", { on: true, id: old.id || $security.randomString(20), url, key: k, every });
   round();
   return status(e);
 }
