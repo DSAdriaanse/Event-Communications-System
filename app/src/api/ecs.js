@@ -362,3 +362,5 @@ export const backupCopyFile = async (id) => { const { head, records } = await as
 export const goLocal = (body) => ask('/api/ecs/backup/local', body);
 /** For everybody on the event. On the main server: { state: "" | "local" | "quiet", since }. On the backup server: { up: since when the main server answers, clock: seconds that this server is ahead } */
 export const netState = (eventId) => ask(`/api/ecs/backup/net?eventId=${eventId}`);
+/** Bring net control's work back to the main server: { eventId, by, go, answers }. Without go only what would happen. -> { done, added, changed, deleted, joined, review, asks } */
+export const goBack = (body) => ask('/api/ecs/backup/back', body);

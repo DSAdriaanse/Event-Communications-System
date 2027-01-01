@@ -112,6 +112,8 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8093/api/health >/dev/null && break; sleep 1; done
           PB_URL=http://127.0.0.1:8090 PB_URL2=http://127.0.0.1:8092 PB_URL3=http://127.0.0.1:8093 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234 ECS_ADMIN_PIN=246810 \
             node pocketbase/test/local.smoke.mjs || { cat serve2.log serve3.log; exit 1; }
+          PB_URL=http://127.0.0.1:8090 PB_URL2=http://127.0.0.1:8092 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234 ECS_ADMIN_PIN=246810 \
+            node pocketbase/test/back.smoke.mjs || { cat serve2.log; exit 1; }
       - name: Races and courses
         run: PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/races.smoke.mjs
       - name: Runner tracking

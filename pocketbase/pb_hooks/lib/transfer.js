@@ -165,4 +165,5 @@ function allow(tx, lists) {
   Object.keys(mine.LISTS).forEach((key) => { if (Array.isArray(lists[key]) && lists[key].length) mine.add(tx, key, lists[key].map(String)); });
 }
 
-module.exports = { VERSION, collections, raw, fileOf, allow, read, start, part, finish };
+const bytesOf = (base64) => Buffer.from(base64, "base64");
+module.exports = { VERSION, collections, raw, fileOf, bytesOf, allow, read, start, part, finish };

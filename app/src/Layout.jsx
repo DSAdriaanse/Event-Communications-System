@@ -407,7 +407,8 @@ function LayoutInner({ children, currentPageName }) {
       {/* Main content */}
       <main className={`flex-1 min-w-0 overflow-x-auto pt-0 lg:pt-0 min-h-screen transition-all duration-300 ${currentPageName === "BibMobile" ? "" : (sidebarCollapsed ? "lg:ml-14" : "lg:ml-60")}`}>
         <div style={currentPageName === "BibMobile" ? undefined : { paddingTop: "calc(3rem + var(--safe))" }} className={`${currentPageName === "BibMobile" ? "" : "lg:!pt-0"} h-full`}>
-          {pageDisabled && isCopy(activeEvent) && <CopyBar event={activeEvent} />}
+          {/* one place for all pages: its windows stay open when the page under it opens or closes */}
+          {activeEvent?.copy && !["Events", "Configuration"].includes(currentPageName) && <CopyBar event={activeEvent} />}
           {pageDisabled ? (
             <div className="min-h-[60vh] flex items-center justify-center p-6">
               <div className="max-w-sm text-center space-y-2">
@@ -434,7 +435,6 @@ function LayoutInner({ children, currentPageName }) {
               </div>
             )}
             {/* kept, not removed: a half-filled form is still there afterwards */}
-            {activeEvent?.copy && !["Events", "Configuration"].includes(currentPageName) && <CopyBar event={activeEvent} />}
             {activeEvent?.backup && !activeEvent.copy && activeEvent.status === "Active" && !closed && <NetBar event={activeEvent} />}
             {readOnly && !closed && !isCopy(activeEvent) && <p data-read-only className="px-4 sm:px-6 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400 bg-gray-900 border-b border-gray-800">Read only for {modeName(mode)}.{other && <button type="button" data-switch-mode onClick={() => setMode(other, isAdmin)} className="text-cyan-400 hover:underline">Switch to {modeName(other)} to edit</button>}</p>}
             <div data-access={readOnly ? "read" : undefined} className={closed ? "hidden" : "contents"}><PageContext.Provider value={currentPageName}>{children}</PageContext.Provider></div>

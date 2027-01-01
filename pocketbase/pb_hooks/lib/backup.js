@@ -19,11 +19,11 @@ const transfer = () => require(`${__hooks}/lib/transfer.js`);
 const iso = (ms) => new Date(ms === undefined ? Date.now() : ms).toISOString();
 const one = (app, col, filter, bind) => app.findRecordsByFilter(col, filter, "", 1, 0, bind)[0] || null;
 
-function setting(key) { const r = one($app, "backup_settings", "key = {:k}", { k: key }); return r ? JSON.parse(r.getString("value") || "null") : null; }
-function keep(key, value) {
-  const r = one($app, "backup_settings", "key = {:k}", { k: key }) || new Record($app.findCollectionByNameOrId("backup_settings"));
+function setting(key, app) { const r = one(app || $app, "backup_settings", "key = {:k}", { k: key }); return r ? JSON.parse(r.getString("value") || "null") : null; }
+function keep(key, value, app) {
+  const db = app || $app, r = one(db, "backup_settings", "key = {:k}", { k: key }) || new Record(db.findCollectionByNameOrId("backup_settings"));
   r.set("key", key); r.set("value", JSON.stringify(value));
-  $app.save(r);
+  db.save(r);
 }
 
 // ------------------------------------------------------------------------------ an event as text, the same on both servers
@@ -73,7 +73,7 @@ function keyed(e) {
 }
 /** Switched on, or net control works on it here and a spare follows. */
 function offered(id) {
-  const ev = one($app, "events", "id = {:i}", { i: id }), row = ev ? rowOf($app, id) : null, local = !!row && row.getString("state") === "local";
+  const ev = one($app, "events", "id = {:i}", { i: id }), row = ev ? rowOf($app, id) : null, local = works(row);
   if (!ev || (!ev.getBool("backup") && !local)) throw new ForbiddenError("This event is not switched on for the backup server.");
   return { ev, local: local ? row : null };
 }
@@ -84,7 +84,7 @@ function events(e) {
     const first = all.find((k) => k.id === r.getString("backup_primary"));
     return { id: r.id, name: r.getString("name"), primary: first ? first.name : "", mine: first ? first.id === me.id : all.length === 1 };
   });
-  $app.findRecordsByFilter("backup_copies", "state = 'local'", "", 0, 0).forEach((r) => list.push({ id: r.getString("event_id"), name: r.getString("name"), primary: "", mine: false, local: { at: r.getString("local_at"), by: r.getString("local_by") } }));
+  $app.findRecordsByFilter("backup_copies", "state = 'local' || state = 'sending'", "", 0, 0).forEach((r) => list.push({ id: r.getString("event_id"), name: r.getString("name"), primary: "", mine: false, local: { at: r.getString("local_at"), by: r.getString("local_by") } }));
   return e.json(200, { ecs_backup: VERSION, time: iso(), events: list });
 }
 
@@ -129,9 +129,9 @@ function call(src, path, body, seconds) {
   let r;
   try { r = $http.send({ url: src.url + path, method: body ? "POST" : "GET", timeout: seconds || 30, headers: { Authorization: `Bearer ${src.key}`, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }); }
   catch (err) { console.log("[ecs] backup:", String(err)); throw new Error(`${host(src.url)} does not answer.`); }
-  if (r.statusCode === 401) throw new Error("The main server does not accept this key.");
+  if (r.statusCode === 401) { const err = new Error("The main server does not accept this key."); err.refused = true; throw err; }
   if (r.statusCode === 404 && path.indexOf("/file") < 0) throw new Error("The main server has an older version of ECS. Update it first.");
-  if (r.statusCode !== 200) throw new Error((r.json && r.json.message) || `${host(src.url)} answered ${r.statusCode}.`);
+  if (r.statusCode !== 200) { const err = new Error((r.json && r.json.message) || `${host(src.url)} answered ${r.statusCode}.`); err.refused = r.statusCode >= 400 && r.statusCode < 500 && !!r.json; throw err; }
   return r;
 }
 function ask(src, path, body, seconds) {
@@ -235,7 +235,7 @@ function dropCopies(list, stay) {
 function put(row, state, why) {
   $app.runInTransaction((tx) => {
     const now = row.isNew() ? rowOf(tx, row.getString("event_id")) : one(tx, "backup_copies", "id = {:i}", { i: row.id });
-    if (now && now.getString("state") === "local") return;
+    if (works(now)) return;
     if (row.getString("state") === state && row.getString("why") === why && now && ["at", "primary", "mine", "source", "local_at"].every((k) => now.getString(k) === row.getString(k))) return;
     row.set("state", state); row.set("why", why);
     tx.save(row);
@@ -247,7 +247,7 @@ const fresh = (ev) => { const r = rowOf($app, ev.id) || new Record($app.findColl
 function tryCopy(src, ev) {
   let row = fresh(ev);
   const meant = () => { if (src.main) { row.set("primary", ev.primary || ""); row.set("mine", !!ev.mine); } };
-  if (row.getString("state") === "local") { if (row.getString("primary") !== ev.primary || row.getBool("mine") !== !!ev.mine) { meant(); $app.save(row); } return ""; }
+  if (works(row)) { if (row.getString("primary") !== ev.primary || row.getBool("mine") !== !!ev.mine) { meant(); $app.save(row); } return ""; }
   meant();
   try { copyOne(src, ev, row); put(row, row.getString("source") === "follow" ? "follow" : "ok", ""); return ""; }
   catch (err) {
@@ -262,7 +262,7 @@ function tryCopy(src, ev) {
 
 const report = (src, every, want) => {
   const rows = $app.findRecordsByFilter("backup_copies", "id != ''", "name", 0, 0).filter(want);
-  ask(src, "/api/ecs/backup/done", { server: src.id, every, copies: rows.map((r) => ({ id: r.getString("event_id"), at: r.getString("copied_at") ? r.getString("at") : "", since: r.getString("local_at"), state: r.getString("state"), why: r.getString("why") })) });
+  ask(src, "/api/ecs/backup/done", { server: src.id, every, copies: rows.map((r) => ({ id: r.getString("event_id"), at: r.getString("copied_at") ? r.getString("at") : "", since: r.getString("local_at"), state: works(r) ? "local" : r.getString("state"), why: r.getString("why") })) });
 };
 
 /** All events that are switched on. Never throws: what went wrong is kept, and shown. nearOnly: only look at the server that is followed */
@@ -313,9 +313,10 @@ function round(nearOnly) {
 function tick() {
   const src = setting("source");
   if (!src || !src.on) return;
+  unfinished(src);
   const last = setting("round"), past = last ? Date.now() - Date.parse(last.at) : Infinity;
   // every minute while net control works here, to know when the main server is back. A server that is followed is also asked every minute
-  const local = $app.findRecordsByFilter("backup_copies", "state = 'local'", "", 1, 0).length > 0;
+  const local = $app.findRecordsByFilter("backup_copies", "state = 'local' || state = 'sending' || state = 'late'", "", 1, 0).length > 0;
   if (!last || last.problem || local || past < 0 || past >= src.every * MINUTE - 30000) round();
   else if (src.follow) round(true);
 }
@@ -323,18 +324,21 @@ function tick() {
 // ------------------------------------------------------------------------------ nobody changes a copy
 
 const rowOf = (app, eventId) => one(app, "backup_copies", "event_id = {:e}", { e: eventId });
-const isLocal = (app, eventId) => { const r = rowOf(app, eventId); return !!r && r.getString("state") === "local"; };
+/** "sending": the work is on its way to the main server. Nobody changes it then, and no copy may come in. */
+const WORK = ["local", "sending"], works = (r) => !!r && WORK.indexOf(r.getString("state")) >= 0;
+const isLocal = (app, eventId) => works(rowOf(app, eventId));
 /** When this event came from another server: { at, copied_at, state, why, primary, mine, local: { at, by } while net control works on it here }. Else null. */
 function copyOf(app, eventId) {
   let r;
   try { r = one(app, "backup_copies", "event_id = {:e} && copied_at != ''", { e: eventId }); }
   catch (err) { if (/no such table|no rows|missing or invalid collection/i.test(String(err))) return null; throw err; }      // a database that is still being set up
   if (!r) return null;
-  const state = r.getString("state"), local = state === "local";
-  return { at: r.getString("at"), copied_at: r.getString("copied_at"), state, why: r.getString("why"), primary: r.getString("primary"), mine: r.getBool("mine"), follow: r.getString("source") === "follow" ? r.getString("local_at") : "", local: local ? { at: r.getString("local_at"), by: r.getString("local_by") } : null };
+  const state = r.getString("state"), local = works(r);
+  return { at: r.getString("at"), copied_at: r.getString("copied_at"), state, why: r.getString("why"), primary: r.getString("primary"), mine: r.getBool("mine"), follow: r.getString("source") === "follow" ? r.getString("local_at") : "", local: local ? { at: r.getString("local_at"), by: r.getString("local_by") } : null, unsure: !!r.getString("package") };
 }
 function refuse(app, eventId) {
   const c = eventId && copyOf(app, eventId);
+  if (c && c.state === "sending") throw new ForbiddenError("The work is on its way to the main server. Nothing can be changed until that is done.");
   if (c && !c.local) throw new ForbiddenError("This event is a copy from the main server. It can only be read here.");
 }
 function guard(app, rec) {
@@ -360,14 +364,12 @@ function goLocal(e) {
   $app.runInTransaction((tx) => {
     const row = rowOf(tx, id);
     if (!row || !row.getString("copied_at")) throw new BadRequestError("This event is not a copy.");
-    if (row.getString("state") === "local") return;                    // somebody else just did
+    if (works(row)) return;                                            // somebody else just did
     if (!b.take && (!row.getBool("mine") || row.getString("source") === "follow")) throw new ApiError(409, "Another server is meant for this.");
     const inherited = row.getString("source") === "follow" ? row.getString("base") : "", from = row.getString("local_at"), at = row.getString("at");
     if (!inherited) {
-      const s = snapshot(tx, id), lists = {};
-      require(`${__hooks}/lib/lists.js`).all().forEach((l) => { lists[l.key] = l.items; });
       tx.db().newQuery("DELETE FROM backup_older WHERE event_id = {:e} AND kind = 'base'").bind({ e: id }).execute();
-      row.set("base", keepCopy(tx, { event_id: id, kind: "base", at, records: row.getInt("records"), files: withFiles((fs) => filesIn(tx, s).map((f) => ({ ...f, size: sizeOf(fs, pathOf(tx, f)) }))), data: JSON.stringify({ columns: s.columns, rows: s.rows, lists }) }).id);
+      row.set("base", keepNow(tx, id, "base", at).id);
     }
     row.set("state", "local"); row.set("why", ""); row.set("source", ""); row.set("local_at", iso()); row.set("local_by", by);
     tx.save(row);
@@ -377,6 +379,20 @@ function goLocal(e) {
   return e.json(200, { ok: true });
 }
 
+/** The event as it is on this server now, as one of the older copies. */
+function keepNow(tx, id, kind, at, s) {
+  const now = s || snapshot(tx, id), lists = {};
+  require(`${__hooks}/lib/lists.js`).all().forEach((l) => { lists[l.key] = l.items; });
+  return keepCopy(tx, { event_id: id, kind, at, records: count(now.rows), files: withFiles((fs) => filesIn(tx, now).map((f) => ({ ...f, size: sizeOf(fs, pathOf(tx, f)) }))), data: JSON.stringify({ columns: now.columns, rows: now.rows, lists }) });
+}
+/** Net control is done here: a copy again, to be fetched. */
+function closeLocal(tx, row, why) {
+  tx.db().newQuery("DELETE FROM backup_older WHERE event_id = {:e} AND (kind = 'base' OR kind = 'sent')").bind({ e: row.getString("event_id") }).execute();
+  ["base", "local_at", "local_by", "digest", "package", "after"].forEach((k) => row.set(k, ""));
+  row.set("state", "late"); row.set("why", why); row.set("allowed", true);
+  tx.save(row);
+}
+
 /** POST /api/ecs/backup/drop { eventId }: stop working here and copy again. What was done here is kept as an event file only. Admins */
 function drop(e) {
   admin(e);
@@ -384,13 +400,8 @@ function drop(e) {
   $app.runInTransaction((tx) => {
     const row = rowOf(tx, id);
     if (!row || row.getString("state") !== "local") throw new BadRequestError("Nobody works on this event here.");
-    const s = snapshot(tx, id), lists = {};
-    require(`${__hooks}/lib/lists.js`).all().forEach((l) => { lists[l.key] = l.items; });
-    keepCopy(tx, { event_id: id, kind: "work", at: iso(), records: count(s.rows), files: withFiles((fs) => filesIn(tx, s).map((f) => ({ ...f, size: sizeOf(fs, pathOf(tx, f)) }))), data: JSON.stringify({ columns: s.columns, rows: s.rows, lists }) });
-    tx.db().newQuery("DELETE FROM backup_older WHERE event_id = {:e} AND kind = 'base'").bind({ e: id }).execute();
-    ["base", "local_at", "local_by", "digest"].forEach((k) => row.set(k, ""));
-    row.set("state", "late"); row.set("why", "Waiting for a new copy from the main server.");
-    tx.save(row);
+    keepNow(tx, id, "work", iso());
+    closeLocal(tx, row, "Waiting for a new copy from the main server.");
   });
   round();
   return status(e);
@@ -418,6 +429,184 @@ function keepOn(rec) {
   if (keys().some((k) => { const seen = setting(seenOf(k.id)); return seen && seen.copies[rec.id] && seen.copies[rec.id].state === "local"; })) throw new BadRequestError("Net control works on the backup server now. This can be switched off when that is over.");
 }
 
+// ------------------------------------------------------------------------------ and back to the main server
+
+const NOT_SURE = "The main server did not confirm that it has the work. Nothing is lost. Net control can go on here, and try again when the connection is steady.";
+
+/** What net control did: what differs between the copy it started from and the event as it is here now (s). In the order in which it was added. */
+function workOf(tx, id, base, s) {
+  const was = JSON.parse(base.getString("data")), rows = {};
+  Object.keys(s.columns).forEach((c) => {
+    if (JSON.stringify(was.columns[c]) !== JSON.stringify(s.columns[c])) throw new BadRequestError("ECS was updated while net control worked here. Save the work as an event file, and ask the administrator.");
+    const differ = (a, b) => { const l = arrayOf(new DynamicModel({ j: "" })); tx.db().newQuery("SELECT value AS j FROM json_each({:a}) WHERE value NOT IN (SELECT value FROM json_each({:b}))").bind({ a, b }).all(l); return l.map((x) => JSON.parse(x.j)); };
+    const i = s.columns[c].indexOf("id"), now = differ(s.rows[c], was.rows[c]), old = differ(was.rows[c], s.rows[c]), before = {}, after = {};
+    old.forEach((r) => { before[r[i]] = r; }); now.forEach((r) => { after[r[i]] = r; });
+    const order = {};
+    if (now.length) { const l = arrayOf(new DynamicModel({ id: "", n: 0 })); tx.db().newQuery(`SELECT id, rowid AS n FROM \`${c}\` WHERE ${idOf(c)} = {:e}`).bind({ e: id }).all(l); l.forEach((x) => { order[x.id] = x.n; }); }
+    rows[c] = { added: now.filter((r) => !before[r[i]]).sort((a, b) => order[a[i]] - order[b[i]]), changed: now.filter((r) => before[r[i]]).map((r) => [before[r[i]], r]), deleted: old.filter((r) => !after[r[i]]) };
+  });
+  const lists = {};
+  require(`${__hooks}/lib/lists.js`).all().forEach((l) => { lists[l.key] = l.items; });
+  return { columns: s.columns, rows, lists, people: JSON.parse(was.rows.participants).map((r) => r[was.columns.participants.indexOf("id")]) };
+}
+
+/** Whether the main server took an earlier package whose answer was lost. Then that is where the work starts from. When it says no, it will not take that one anymore either. */
+function settleLast(src, id) {
+  const row = rowOf($app, id), pack = row ? row.getString("package") : "";
+  if (!pack) return null;
+  const a = ask(src, "/api/ecs/backup/took", { eventId: id, package: pack });
+  let done = null;
+  $app.runInTransaction((tx) => {
+    const now = rowOf(tx, id), sent = one(tx, "backup_older", "event_id = {:e} && kind = 'sent'", { e: id });
+    if (a.taken && sent && JSON.stringify(JSON.parse(sent.getString("data")).rows) === JSON.stringify(snapshot(tx, id).rows)) { done = a.result; finish(tx, now); return; }
+    if (a.taken && sent) {
+      tx.db().newQuery("DELETE FROM backup_older WHERE event_id = {:e} AND kind = 'base'").bind({ e: id }).execute();
+      sent.set("kind", "base"); tx.save(sent);
+      now.set("base", sent.id); now.set("after", pack);
+    } else tx.db().newQuery("DELETE FROM backup_older WHERE event_id = {:e} AND kind = 'sent'").bind({ e: id }).execute();
+    now.set("package", ""); now.set("state", "local");
+    tx.save(now);
+  });
+  return done;
+}
+function finish(tx, row) {
+  keepNow(tx, row.getString("event_id"), "work", iso());
+  closeLocal(tx, row, "The work is on the main server. Waiting for a new copy from there.");
+}
+
+/**
+ * POST /api/ecs/backup/back { eventId, go, answers }. Without go: what would happen: { added, changed, deleted, joined, review, asks }. With go:
+ * { done, ... } or { asks } when a person has to decide first. Nothing can be changed here from the moment that the work is sent until the answer is there.
+ */
+function back(e) {
+  const b = e.requestInfo().body || {}, id = String(b.eventId || ""), src = setting("source");
+  require(`${__hooks}/lib/tracking.js`).access(e, id);
+  if (!src || !src.on) throw new BadRequestError("This server is not a backup server.");
+  const busy = `ecs_back_${id}`, since = $app.store().get(busy);
+  if (since && Date.now() - since < BUSY_MS) throw new ApiError(409, "Somebody is doing this already.");
+  const first = rowOf($app, id);
+  if (!works(first)) throw new BadRequestError("Net control does not work on this event here.");
+  $app.store().set(busy, Date.now());
+  try {
+    let before = null;
+    try { before = settleLast(src, id); } catch (err) { throw new BadRequestError(String(err.message || err)); }
+    if (before) { copyAgain(id); return e.json(200, { done: true, ...before }); }
+    let w = null, files = [], base = "";
+    const pack = b.go ? $security.randomString(20) : "";
+    $app.runInTransaction((tx) => {
+      const row = rowOf(tx, id), from = one(tx, "backup_older", "id = {:i}", { i: row.getString("base") });
+      if (!from) throw new BadRequestError("The copy that net control started from is gone. Save the work as an event file, and ask the administrator.");
+      const s = snapshot(tx, id);
+      w = workOf(tx, id, from, s);
+      base = from.getString("at");
+      const held = {}; (JSON.parse(from.getString("files") || "[]") || []).forEach((f) => { held[`${f.c}/${f.id}/${f.name}`] = true; });
+      files = filesIn(tx, s).filter((f) => !held[`${f.c}/${f.id}/${f.name}`]);
+      if (!b.go) return;
+      tx.db().newQuery("DELETE FROM backup_older WHERE event_id = {:e} AND kind = 'sent'").bind({ e: id }).execute();
+      keepNow(tx, id, "sent", iso(), s);
+      row.set("state", "sending"); row.set("package", pack);
+      tx.save(row);
+    });
+    const text = JSON.stringify(w), again = () => $app.runInTransaction((tx) => { const row = rowOf(tx, id); tx.db().newQuery("DELETE FROM backup_older WHERE event_id = {:e} AND kind = 'sent'").bind({ e: id }).execute(); row.set("package", ""); row.set("state", "local"); tx.save(row); });
+    let out = null;
+    try {
+      if (b.go) withFiles((fs) => files.forEach((f) => ask(src, "/api/ecs/backup/putfile", { eventId: id, c: f.c, id: f.id, name: f.name, size: sizeOf(fs, pathOf($app, f)), base64: transfer().fileOf($app, `${$app.findCollectionByNameOrId(f.c).baseFilesPath()}/${f.id}`, f.name).base64 }, 300)));
+      out = ask(src, "/api/ecs/backup/work", { eventId: id, package: pack, after: first.getString("after") || rowOf($app, id).getString("after"), since: first.getString("local_at"), from: base, by: String(b.by || "").slice(0, 40), answers: b.answers || {}, sum: $security.sha256(text), work: text }, 300);
+    } catch (err) {
+      if (!b.go) throw new BadRequestError(String(err.message || err));
+      if (err.refused) { again(); throw new BadRequestError(String(err.message || err)); }
+      // no answer: it may have arrived all the same
+      for (let i = 0; i < 3 && !out; i++) {
+        sleep(1500);
+        try { const was = settleLast(src, id); out = was ? { done: true, ...was } : { missed: true }; } catch (_) { /* still no connection */ }
+      }
+      if (out && out.done) { copyAgain(id); return e.json(200, out); }
+      if (!out) $app.runInTransaction((tx) => { const row = rowOf(tx, id); row.set("state", "local"); tx.save(row); });          // the package is remembered, and asked for next time
+      throw new BadRequestError(out ? "The connection was lost on the way. The main server has nothing of it. Nothing is lost here: try again." : NOT_SURE);
+    }
+    if (!b.go) return e.json(200, out);
+    if (!out.done) { again(); return e.json(200, out); }
+    $app.runInTransaction((tx) => finish(tx, rowOf(tx, id)));
+    copyAgain(id);
+    return e.json(200, out);
+  } finally { $app.store().remove(busy); }
+}
+/** At once, when there is no round going on. Otherwise that one, or the next, brings it. */
+const copyAgain = () => round();
+
+/** This server stopped while it sent the work: open it again, and ask what became of it. */
+function unfinished(src) {
+  $app.findRecordsByFilter("backup_copies", "state = 'sending'", "", 0, 0).forEach((r) => {
+    const id = r.getString("event_id"), since = $app.store().get(`ecs_back_${id}`);
+    if (since && Date.now() - since < BUSY_MS) return;
+    try { settleLast({ ...src }, id); } catch (_) { $app.runInTransaction((tx) => { const row = rowOf(tx, id); if (row.getString("state") === "sending") { row.set("state", "local"); tx.save(row); } }); }
+  });
+}
+
+// the main server
+
+/** POST /api/ecs/backup/putfile { eventId, c, id, name, size, base64 }: a document that net control added. Nothing points to it until the work is in */
+function putFile(e) {
+  keyed(e);
+  const b = e.requestInfo().body || {}, f = { c: String(b.c || ""), id: String(b.id || ""), name: String(b.name || "") };
+  offered(String(b.eventId || ""));
+  if (transfer().collections($app).indexOf(f.c) < 0 || !fileFields($app, f.c).length || !/^[a-z0-9]{15}$/.test(f.id) || !/^[^\/\\]{1,255}$/.test(f.name) || f.name.indexOf("..") >= 0) throw new BadRequestError("This is not a file of an event.");
+  if (one($app, f.c, "id = {:i}", { i: f.id })) return e.json(200, { ok: true });       // it is here already
+  const bytes = transfer().bytesOf(String(b.base64 || ""));
+  if (bytes.length !== Number(b.size)) throw new BadRequestError(`The file ${f.name} did not arrive whole.`);
+  withFiles((fs) => fs.upload(bytes, pathOf($app, f)));
+  return e.json(200, { ok: true });
+}
+
+/** POST /api/ecs/backup/work { eventId, package, after, since, from, by, answers, sum, work }: all of it, or nothing. Without package: only tell what would happen */
+function work(e) {
+  const k = keyed(e), b = e.requestInfo().body || {}, id = String(b.eventId || ""), pack = String(b.package || ""), text = String(b.work || "");
+  const ev = one($app, "events", "id = {:i} && backup = true", { i: id });
+  if (!ev) throw new ForbiddenError("This event is not switched on for the backup server.");
+  if ($security.sha256(text) !== b.sum) throw new BadRequestError("The work did not arrive whole.");
+  const w = JSON.parse(text), names = ["events"].concat(transfer().collections($app));
+  if (Object.keys(w.columns).length !== names.length || names.some((n) => JSON.stringify(w.columns[n]) !== JSON.stringify(columns($app, n)))) throw new BadRequestError(OTHER);
+  let out = null;
+  try {
+    $app.runInTransaction((tx) => {
+      const was = pack && setting(`package:${pack}`, tx);
+      if (was && was.refused) throw new BadRequestError("This was given up on before.");
+      if (was) { out = { done: true, ...was.result }; return; }
+      if (pack) {
+        tx.db().newQuery("DELETE FROM backup_older WHERE id IN (SELECT id FROM backup_older WHERE event_id = {:e} AND kind = 'before' ORDER BY at DESC LIMIT -1 OFFSET 9)").bind({ e: id }).execute();
+        keepNow(tx, id, "before", iso());
+      }
+      transfer().allow(tx, w.lists || {});
+      const last = b.after ? setting(`package:${String(b.after)}`, tx) : null;
+      const r = require(`${__hooks}/lib/merge.js`).merge(tx, id, { ...w, ids: last ? last.ids : {} }, b.answers || {});
+      out = { added: r.added, changed: r.changed, deleted: r.deleted, joined: r.joined, review: r.review, asks: r.asks };
+      if (!pack || r.asks.length) throw new Error("undo");
+      delete out.asks;
+      const tz = ev.getString("timezone") || "America/Phoenix", fmt = require(`${__hooks}/lib/tz.js`).fmtTz;
+      require(`${__hooks}/lib/entries.js`).log(tx, id, k.name, { from_callsign: String(b.by || "").slice(0, 40), content: `[Net control] Back on the main server. Work on the backup server "${k.name}" since ${fmt(String(b.since || iso()), tz)} was brought back: ${out.added} added, ${out.changed} changed, ${out.deleted} deleted.${out.review ? ` To review: ${out.review}.` : ""}` });
+      keep(`package:${pack}`, { event: id, at: iso(), ids: r.ids, result: out }, tx);
+      const seen = setting(seenOf(k.id), tx);
+      if (seen && seen.copies[id]) { seen.copies[id].state = "ok"; keep(seenOf(k.id), seen, tx); }          // stations are not told anymore
+      out.done = true;
+    });
+  } catch (err) { if (!out || (pack && !(out.asks || []).length)) throw err; }
+  if (out.done) { $app.store().set(MERGED + id, iso()); $app.save($app.findRecordById("events", id)); }
+  return e.json(200, out);
+}
+const MERGED = "ecs_merged_";
+/** When work was brought back into this event, since the server started: open pages fetch everything again when it changes. */
+const mergedAt = (id) => $app.store().get(MERGED + id) || "";
+
+/** POST /api/ecs/backup/took { eventId, package }: { taken, result }. Not taken: then it is not taken later either, should it still be on its way */
+function took(e) {
+  keyed(e);
+  const b = e.requestInfo().body || {}, pack = String(b.package || "");
+  if (!/^[A-Za-z0-9]{20}$/.test(pack)) throw new BadRequestError("Unknown package.");
+  let was = null;
+  $app.runInTransaction((tx) => { was = setting(`package:${pack}`, tx); if (!was) keep(`package:${pack}`, { event: String(b.eventId || "").slice(0, 40), at: iso(), refused: true }, tx); });
+  return e.json(200, was && !was.refused ? { taken: true, result: was.result } : { taken: false });
+}
+
 const forgetOlder = (eventId) => dropCopies(older(eventId), {});
 
 // ------------------------------------------------------------------------------ ECS Configuration
@@ -430,7 +619,7 @@ function status(e) {
   const list = keys(), src = setting("source");
   return e.json(200, {
     now: iso(),
-    main: list.length ? { keys: list.map((k) => ({ id: k.id, name: k.name, hint: k.hint, made: k.made, seen: setting(seenOf(k.id)) })), events: $app.findRecordsByFilter("events", "backup = true", "name", 0, 0).map((r) => ({ id: r.id, name: r.getString("name"), primary: r.getString("backup_primary") })) } : null,
+    main: list.length ? { keys: list.map((k) => ({ id: k.id, name: k.name, hint: k.hint, made: k.made, seen: setting(seenOf(k.id)) })), events: $app.findRecordsByFilter("events", "backup = true", "name", 0, 0).map((r) => ({ id: r.id, name: r.getString("name"), primary: r.getString("backup_primary") })), before: $app.findRecordsByFilter("backup_older", "kind = 'before'", "-at", 50, 0).map((r) => ({ id: r.id, event: r.getString("event_id"), at: r.getString("at"), records: r.getInt("records") })) } : null,
     source: src ? { on: src.on, url: src.url, hint: src.key.slice(-4), every: src.every, follow: src.follow && src.follow.url ? { url: src.follow.url, hint: src.follow.key.slice(-4) } : null } : null,
     round: src ? setting("round") : null,
     copies: $app.findRecordsByFilter("backup_copies", "id != ''", "name", 0, 0).map((r) => ({ id: r.getString("event_id"), name: r.getString("name"), at: r.getString("copied_at") ? r.getString("at") : "", state: r.getString("state"), why: r.getString("why"), records: r.getInt("records"), since: r.getString("local_at"), by: r.getString("local_by"), older: older(r.getString("event_id")).filter((c) => c.kind !== "base").map((c) => ({ id: c.id, at: c.at, records: c.records, kind: c.kind })) })),
@@ -471,7 +660,7 @@ function source(e) {
   admin(e);
   const b = e.requestInfo().body || {}, old = setting("source") || {}, every = Math.round(Number(b.every) || 5), f = b.follow || {};
   if (!b.on) {
-    if ($app.findRecordsByFilter("backup_copies", "state = 'local'", "", 1, 0).length) throw new BadRequestError("Net control works on this server now.");
+    if ($app.findRecordsByFilter("backup_copies", "state = 'local' || state = 'sending'", "", 1, 0).length) throw new BadRequestError("Net control works on this server now.");
     if (old.url) keep("source", { ...old, on: false });
     return status(e);
   }
@@ -524,4 +713,4 @@ function olderOne(e) {
   return e.json(200, { head: { format: "ecs-event", version: transfer().VERSION, exported_at: r.getString("at"), event: read("events")[0], collections: order.filter((n) => records[n]), fields, lists: d.lists }, records });
 }
 
-module.exports = { events, event, file, done, tick, goLocal, drop, net, keepOn, copyOf, refuse, guard, forget, forgetOlder, status, key, source, run, olderOne };
+module.exports = { events, event, file, done, tick, goLocal, drop, back, putFile, work, took, mergedAt, net, keepOn, copyOf, refuse, guard, forget, forgetOlder, status, key, source, run, olderOne };

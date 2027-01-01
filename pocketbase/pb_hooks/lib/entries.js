@@ -45,6 +45,9 @@ function catchUp(tx, eventId, station, kind, at, label, held, what) {
   tx.save(rec);
 }
 
+/** c.quiet: the line was here before (lib/merge.js). */
+const tell = (c) => (c.quiet ? () => {} : catchUp);
+
 // ---- sheet codes
 
 /** POST /api/ecs/relay-prefix { eventId, stationId, device } -> { prefix: "CB-A" }. The same phone at the same station keeps its prefix. */
@@ -130,7 +133,7 @@ function request(tx, c) {
   const priority = str("priority", 20) || "Routine", label = c.label;
   const line = { kind: "request", client_id: c.decided ? "" : c.id, via: via || (c.sheet ? "phone" : ""), sheet: c.sheet, form: inc.form_code, key: type, at: c.at, last: !!c.last, data: { type, item, priority, notes: inc.notes, quantity: inc.quantity, unit: inc.unit, station_name: stationName, requested_by: inc.requested_by, at: iso(c.at) } };
   const joinLine = (rec) => { const own = review.lineOf(tx, rec.id, c.form ? "phone" : "radio").line; review.join(tx, own, c.id); review.arrived(tx, c.eventId, { ...line, record_id: rec.id, joined: own ? own.getString("client_id") : "copy" }); };
-  const near = (list) => list.sort((x, y) => Math.abs(madeAt(x) - c.at) - Math.abs(madeAt(y) - c.at));
+  const near = (list) => list.sort((x, y) => Math.abs(madeAt(x) - c.at) - Math.abs(madeAt(y) - c.at) || (x.id < y.id ? -1 : 1));
 
   // read out from this sheet, and typed in by net control
   const read = c.form || !(c.sheet || c.heard) ? [] : near(tx.findRecordsByFilter("resource_requests", "event_id = {:e} && via = 'radio' && phone_id = '' && type = {:t} && ((relay_code != '' && relay_code = {:s}) || (form_code != '' && form_code = {:f}))", "", 0, 0, { e: c.eventId, t: type, s: c.sheet, f: c.heard }));
@@ -141,7 +144,7 @@ function request(tx, c) {
     join(tx, same, inc);
     tx.save(same);
     joinLine(same);
-    catchUp(tx, c.eventId, stationName, "requests", c.at, label, undefined, "here");
+    tell(c)(tx, c.eventId, stationName, "requests", c.at, label, undefined, "here");
     return { id: same.id, joined: true };
   }
 
@@ -165,14 +168,14 @@ function request(tx, c) {
     join(tx, first.rec, inc);
     tx.save(first.rec);
     joinLine(first.rec);
-    if (via === "phone") catchUp(tx, c.eventId, stationName, "requests", c.at, label, undefined, "here");
+    if (via === "phone") tell(c)(tx, c.eventId, stationName, "requests", c.at, label, undefined, "here");
     return { id: first.rec.id, joined: true };
   }
   if (first) {
     const kept = review.arrived(tx, c.eventId, { ...line, joined: first.l.getString("client_id") });
     review.hold(tx, c.eventId, { kind: "request", reason: "deleted", line: first.l, mine: null, theirs: line.data, sheet: c.sheet, form: inc.form_code || first.l.getString("form"), arrivalId: kept.id });
     review.join(tx, first.l, c.id);
-    if (via === "phone") catchUp(tx, c.eventId, stationName, "requests", c.at, label, undefined, "review");
+    if (via === "phone") tell(c)(tx, c.eventId, stationName, "requests", c.at, label, undefined, "review");
     return { review: true };
   }
 
@@ -194,7 +197,7 @@ function request(tx, c) {
   tx.save(r);
   review.arrived(tx, c.eventId, { ...line, record_id: r.id });
   require(`${__hooks}/lib/changes.js`).logNewRequest(tx, label, r, twin ? `May be the same as: ${twin.getString("item")}` : "");
-  if (via === "phone" && !c.decided) catchUp(tx, c.eventId, stationName, "requests", c.at, label);
+  if (via === "phone" && !c.decided) tell(c)(tx, c.eventId, stationName, "requests", c.at, label);
   return { id: r.id, duplicate: twin ? twin.getString("item") : "" };
 }
 
@@ -279,7 +282,7 @@ function message(tx, c) {
     tx.save(rec);
     review.join(tx, other.line, c.id);
     arrived(rec.id);
-    if (!c.form) catchUp(tx, c.eventId, rec.getString("from_station"), "messages", c.at, c.label, undefined, "here");
+    if (!c.form) tell(c)(tx, c.eventId, rec.getString("from_station"), "messages", c.at, c.label, undefined, "here");
     return { id: rec.id, joined: true };
   }
   const v = { id: c.id, type, content: c.relayed ? `${content}\n(Also read out over the radio, ${clock(tx, c.eventId, c.relayed)}${c.heard ? `, form ${c.heard}` : ""})` : content, created_date: iso(c.at), received_at: c.now - c.at > LATE_MS ? iso(c.now) : "" };
@@ -290,7 +293,7 @@ function message(tx, c) {
   if (type === "communication" && !v.acknowledged && !tx.findRecordById("events", c.eventId).getBool("nco_needs_ack") && fromNetControl(tx, c.eventId, v.from_callsign, v.from_station, c.at)) { v.acknowledged = true; v.acknowledged_by = v.from_callsign || v.from_station; }
   log(tx, c.eventId, c.label, v);
   arrived(c.id);
-  if (type === "communication" && !c.form) catchUp(tx, c.eventId, v.from_station, "messages", c.at, c.label);
+  if (type === "communication" && !c.form) tell(c)(tx, c.eventId, v.from_station, "messages", c.at, c.label);
   return { id: c.id };
 }
 
@@ -419,4 +422,4 @@ function stationReports(e) {
   return e.json(200, { stations, catchingUp });
 }
 
-module.exports = { LATE_MS, catchUp, entry, log, reconcile, requestAgain, relayForm, relayPrefix, stationCode, stationOfSheet, stationReports };
+module.exports = { LATE_MS, catchUp, entry, log, message, reconcile, request, requestAgain, relayForm, relayPrefix, stationCode, stationOfSheet, stationReports };

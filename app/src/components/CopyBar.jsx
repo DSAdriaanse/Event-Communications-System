@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { TriangleAlert } from "lucide-react";
-import { goLocal, netState } from "@/api/ecs";
+import { goBack, goLocal, netState } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
+import GoBack from "@/components/GoBack";
 import { formatEventDate, formatEventDateTime, formatEventTime } from "@/lib/eventTime";
 import { useMode } from "@/lib/mode";
 import { useWho } from "@/lib/who";
@@ -26,19 +27,23 @@ export function useNet(eventId, on) {
 
 /** On the backup server, over every page of an event from the main server: how old it is, and the button to work on it when the main server is gone. */
 export default function CopyBar({ event }) {
-  const { at, state, why, local, mine, primary, follow } = event.copy, tz = event.timezone, mode = useMode(), net = useNet(event.id, true), [open, setOpen] = useState(false);
+  const { at, state, why, local, mine, primary, follow, unsure } = event.copy, tz = event.timezone, mode = useMode(), net = useNet(event.id, true), [open, setOpen] = useState("");          // "local" | "back": the window that is open
   const mayAct = mode === "nco" || mode === "", meant = mine && !follow;
   const bar = "px-4 sm:px-6 py-2 text-xs border-b flex flex-wrap items-center gap-x-3 gap-y-1";
-  if (local) return <p data-copy-bar="local" role="status" className={`${bar} text-cyan-200 bg-cyan-500/10 border-cyan-500/30`}>
+  const shut = () => setOpen(""), back = open === "back" && <GoBack key="back" event={event} up={net?.up} send={goBack} close={shut} />;
+  if (local) return <><p data-copy-bar={state} role="status" className={`${bar} text-cyan-200 bg-cyan-500/10 border-cyan-500/30`}>
     <span><b>Net control works on this server since {clock(local.at, tz)}.</b> Stations&apos; entries are as of {clock(at, tz)}, and after that what came by radio.</span>
-    {net?.up && <span data-main-up>The main server answers again since {clock(net.up, tz)}.</span>}
-  </p>;
+    {state === "sending" ? <b>The work is on its way to the main server. Nothing can be changed until that is done.</b> : net?.up ? <span data-main-up>The main server answers since {clock(net.up, tz)}.</span> : net && <span>The main server does not answer.</span>}
+    {state !== "sending" && unsure && <span className="text-amber-300">It is not known yet whether the main server has the work that was sent.</span>}
+    {mayAct && state !== "sending" && net?.up && <button type="button" data-go-back onClick={() => setOpen("back")} className="px-3 py-1 rounded-md bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold">Go back</button>}
+  </p>{back}</>;
   return <>
     <p data-copy-bar={state} role="status" className={`${bar} ${state === "ok" ? "text-gray-300 bg-gray-900 border-gray-800" : "text-amber-300 bg-amber-500/10 border-amber-500/30"}`}>
       <span><b>Backup server: everything here is as of {clock(at, tz)}.</b> {follow ? `Net control works on the other backup server since ${clock(follow, tz)}. This is a copy of that,` : "It is a copy,"} and can only be read. {state !== "ok" && why}</span>
-      {mayAct && <button type="button" data-go-local onClick={() => setOpen(true)} className="px-3 py-1 rounded-md bg-gray-800 hover:bg-gray-700 text-gray-100 font-semibold">{meant ? "Go local" : "Take over"}</button>}
+      {mayAct && <button type="button" data-go-local onClick={() => setOpen("local")} className="px-3 py-1 rounded-md bg-gray-800 hover:bg-gray-700 text-gray-100 font-semibold">{meant ? "Go local" : "Take over"}</button>}
     </p>
-    {open && <GoLocal event={event} net={net} meant={meant} primary={primary} at={clock(at, tz)} since={follow && clock(follow, tz)} close={() => setOpen(false)} />}
+    {back}
+    {open === "local" && <GoLocal event={event} net={net} meant={meant} primary={primary} at={clock(at, tz)} since={follow && clock(follow, tz)} close={shut} />}
   </>;
 }
 
@@ -59,7 +64,7 @@ function GoLocal({ event, net, meant, primary, at, since, close }) {
       {!meant && !since && <Warn>{primary ? `"${primary}" is meant for this.` : "No server was chosen for this."} Make sure that net control works on one server only.</Warn>}
       {off > 90 && <Warn>The clock of this server was {off > 5400 ? `${Math.round(off / 3600)} h` : `${Math.round(off / 60)} min`} {net.clock > 0 ? "ahead" : "behind"}. Set it right first, or the times of your entries are wrong.</Warn>}
       <div className="border border-gray-700 rounded-lg p-3 space-y-1"><p className="text-xs text-gray-500">Say on the radio</p><p data-radio-call className="text-white">&quot;All stations, net control is local. Work offline and relay by radio. Repeat what you entered after {at}.&quot;</p></div>
-      <Warn>Bringing this work back to the main server is not built yet. Until then, use this to practice.</Warn>
+      <p className="text-xs text-gray-500">When the main server is back: <b>Go back</b>, in the bar at the top, brings this work there.</p>
       {error && <p role="alert" className="text-red-400">{error}</p>}
       <div className="flex justify-end gap-3"><button type="button" onClick={close} className="px-4 py-2 rounded-lg font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200">Cancel</button><button type="button" autoFocus onClick={go} disabled={busy} className="px-4 py-2 rounded-lg font-semibold bg-cyan-500 hover:bg-cyan-400 text-gray-950 disabled:opacity-40">{meant ? "Go local" : "Take over"}</button></div>
     </div>

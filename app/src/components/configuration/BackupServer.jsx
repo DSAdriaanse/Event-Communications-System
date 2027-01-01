@@ -54,6 +54,9 @@ export default function BackupServer() {
             {m.events.map((e) => { const c = k.seen.copies[e.id]; return <div key={e.id} data-backup-event>{e.name}: last copy {at(c?.at, e.id)}{c?.state === "local" ? <Warn>Net control works there since {at(c.since, e.id)}.</Warn> : c?.state === "follow" ? ", from the other backup server" : c && c.state !== "ok" && <Warn>{c.why}</Warn>}</div>; })}
           </>}
         </div>)}
+        {m?.before.length > 0 && <details className="text-xs"><summary className="cursor-pointer text-gray-500 hover:text-gray-300">Events as they were before net control&apos;s work was brought back ({m.before.length})</summary>
+          <ul className="mt-2 space-y-1 text-gray-400">{m.before.map((o) => <li key={o.id} className="flex flex-wrap items-center gap-x-3"><span>{events.find((x) => x.id === o.event)?.name}, {at(o.at, o.event)}, {o.records.toLocaleString("en-US")} records</span><button type="button" disabled={!!busy} onClick={() => download(o)} className="flex items-center gap-1 text-cyan-400 hover:text-cyan-300"><Download className="w-3.5 h-3.5" /> Save event file</button></li>)}</ul>
+        </details>}
         {key && <div role="status" className="space-y-1"><p className="text-xs text-amber-400">Copy the key for {key.name} now. It is not shown again.</p><input aria-label="Backup key" readOnly value={key.key} onFocus={(e) => e.target.select()} className={`${field} w-full font-mono text-xs`} /></div>}
         <form onSubmit={(e) => { e.preventDefault(); newKey(); }} className="flex flex-wrap gap-3">
           <input required maxLength={40} aria-label="Name of the backup server" placeholder="Name, such as Net control Pi" value={name} onChange={(e) => setName(e.target.value)} className={`${field} w-64 max-w-full`} />
@@ -99,7 +102,7 @@ export default function BackupServer() {
           {c.state === "lost" && <button type="button" disabled={!!busy} onClick={() => confirm(`Copy "${c.name}" from the main server again, and do not follow the other backup server anymore? Only do this when the work that was done there is not needed, or is back on the main server.`) && act("run", () => changeBackup("run", { leave: c.id }))} className={side}>Copy from the main server instead</button>}
           {c.older.length > 0 && <details><summary className="cursor-pointer text-gray-500 hover:text-gray-300">Copies that are kept ({c.older.length})</summary>
             <p className="mt-2 text-gray-500">For a mistake on the main server: save one as an event file, and import it there under Data Export.</p>
-            <ul className="mt-2 space-y-1">{c.older.map((o) => <li key={o.id} className="flex flex-wrap items-center gap-x-3"><span>{o.kind === "work" && "Work that was dropped, "}{at(o.at, c.id)}, {o.records.toLocaleString("en-US")} records</span><button type="button" disabled={!!busy} onClick={() => download(o)} className="flex items-center gap-1 text-cyan-400 hover:text-cyan-300"><Download className="w-3.5 h-3.5" /> Save event file</button></li>)}</ul>
+            <ul className="mt-2 space-y-1">{c.older.map((o) => <li key={o.id} className="flex flex-wrap items-center gap-x-3"><span>{o.kind === "work" && "Net control's work, "}{at(o.at, c.id)}, {o.records.toLocaleString("en-US")} records</span><button type="button" disabled={!!busy} onClick={() => download(o)} className="flex items-center gap-1 text-cyan-400 hover:text-cyan-300"><Download className="w-3.5 h-3.5" /> Save event file</button></li>)}</ul>
           </details>}
         </div>)}
       </div>
