@@ -67,20 +67,34 @@ function save(e) {
         if (n && old && rec.getString(n[0]) !== old) renames.push([old, rec.getString(n[0]), rec.id]);
       });
       if (conflicts.length) throw new Error("conflicts");
-      // all at once, so that two names can be swapped
-      if (renames.length) {
-        const [, field, link] = NAMED[table], left = {};
-        tx.findRecordsByFilter(table, "event_id = {:e}", "", 0, 0, { e: eventId }).forEach((x) => { left[x.getString(NAMED[table][0]).toLowerCase()] = x.id; });
-        tx.findRecordsByFilter("assignments", "event_id = {:e}", "", 0, 0, { e: eventId }).forEach((a) => {
-          const hit = renames.find(([old, , id]) => (a.getString(link) ? a.getString(link) === id : true) && a.getString(field).toLowerCase() === old.toLowerCase());
-          // another one still has the old name, and this was perhaps about that one
-          if (!hit || (!a.getString(link) && left[hit[0].toLowerCase()] && !renames.some((x) => x[1].toLowerCase() === hit[0].toLowerCase()))) return;
-          a.set(field, hit[1]); tx.save(a); out.renamed++;
-        });
-      }
+      out.renamed = follow(tx, table, eventId, renames);
     });
   } catch (err) { if (conflicts.length) return e.json(409, { message: "Somebody else changed some of this meanwhile.", conflicts }); throw err; }
   return e.json(200, out);
 }
 
-module.exports = { save, FIELDS };
+/** Assignments go along when a callsign or the name of a position changes. renames: [[old, new, id]], all at once, so that two names can be swapped. Returns how many. */
+function follow(tx, table, eventId, renames) {
+  if (!NAMED[table] || !renames.length) return 0;
+  const [name, field, link] = NAMED[table], low = (x) => String(x).trim().toLowerCase(), left = {};
+  let n = 0;
+  tx.findRecordsByFilter(table, "event_id = {:e}", "", 0, 0, { e: eventId }).forEach((x) => { if (!renames.some((r) => r[2] === x.id)) left[low(x.getString(name))] = true; });
+  tx.findRecordsByFilter("assignments", "event_id = {:e}", "", 0, 0, { e: eventId }).forEach((a) => {
+    const id = a.getString(link), hit = renames.find((r) => (id ? id === r[2] : true) && low(a.getString(field)) === low(r[0]));
+    // another one still has the old name, and this was perhaps about that one
+    if (!hit || (!id && left[low(hit[0])])) return;
+    a.set(field, hit[1]); tx.save(a); n++;
+  });
+  return n;
+}
+
+/** The same when it is changed on its own page: both are saved, or neither. */
+function renamed(e) {
+  const table = e.record.collection().name, name = NAMED[table][0], old = e.record.original().getString(name), now = e.record.getString(name);
+  if (!old || !now || old === now) return e.next();
+  const app = e.app;
+  try { app.runInTransaction((tx) => { e.app = tx; follow(tx, table, e.record.getString("event_id"), [[old, now, e.record.id]]); e.next(); }); }
+  finally { e.app = app; }
+}
+
+module.exports = { save, renamed, FIELDS };
