@@ -222,6 +222,8 @@ routerAdd("POST", "/api/ecs/station-update", (e) => require(`${__hooks}/lib/upda
 routerAdd("POST", "/api/ecs/relay-prefix", (e) => require(`${__hooks}/lib/entries.js`).relayPrefix(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/station-here", (e) => require(`${__hooks}/lib/links.js`).here(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/station-links", (e) => require(`${__hooks}/lib/links.js`).list(e), REQUIRE_AUTH);
+// assignments refer to people and positions by name
+onRecordUpdateRequest((e) => require(`${__hooks}/lib/datatable.js`).renamed(e), "operators", "aide_stations");
 routerAdd("POST", "/api/ecs/data-table", (e) => require(`${__hooks}/lib/datatable.js`).save(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/event-stats", (e) => require(`${__hooks}/lib/stats.js`).eventStats(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/station-reports", (e) => require(`${__hooks}/lib/entries.js`).stationReports(e), REQUIRE_AUTH);

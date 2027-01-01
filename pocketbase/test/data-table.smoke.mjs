@@ -36,6 +36,15 @@ const was = by(ops, "id", o1.id); r = await save("operators", [], [{ key: o1.id,
 r = await save("operators", [], [{ key: o1.id, id: o1.id, was }]); check(r.s === 200 && r.j.deleted === 0, "deleted already");
 r = await save("operators", [], [{ key: o3.id, id: o3.id, was: { ...o3 } }]); check(r.s === 409 && by(await list("operators"), "id", o3.id), "not deleted when somebody else changed it", r);
 
+{ // the same on the pages of Personnel and Positions
+  const E = { event_id: A.id }, make = async (c, b) => (await call("POST", R(c), A.t, { ...E, ...b })).j, op = await make("operators", { callsign: "REN1", full_name: "Ren" }), po = await make("aide_stations", { name: "Old Name", station_id: "77" }), as1 = await make("assignments", { operator_callsign: "ren1", station_name: "Old Name" }), other = await make("assignments", { operator_callsign: "REN10", station_name: "Old Name Two" });
+  const look = async (x) => { const a = (await call("GET", R("assignments", x.id), A.t)).j; return `${a.operator_callsign}|${a.station_name}`; };
+  let x = await call("PATCH", R("operators", op.id), A.t, { callsign: "REN2", phone: "1" }); const y = await call("PATCH", R("aide_stations", po.id), A.t, { name: "New Name" });
+  check(x.s === 200 && x.j.callsign === "REN2" && x.j.phone === "1" && y.s === 200 && await look(as1) === "REN2|New Name" && await look(other) === "REN10|Old Name Two", "renamed on its own page: its assignments go along, others do not", [x.j, y.j, await look(as1), await look(other)]);
+  x = await call("PATCH", R("operators", op.id), A.t, { callsign: "REN3", status: "Nonsense" }); check(x.s === 400 && await look(as1) === "REN2|New Name", "a change that is refused changes no assignment", [x, await look(as1)]);
+  const twin = await make("operators", { callsign: "REN2", full_name: "Twin" }); await call("PATCH", R("operators", twin.id), A.t, { callsign: "REN4" }); check(await look(as1) === "REN2|New Name", "two with the same callsign: the assignment stays with the one who keeps it", await look(as1));
+  x = await call("PATCH", R("operators", op.id), A.t, { notes: "n" }); check(x.s === 200 && await look(as1) === "REN2|New Name", "nothing else moves it");
+}
 check((await save("operators", [add({ callsign: "X", full_name: "X" })], [], A, B.t)).s >= 400 && (await save("operators", [add({ callsign: "X", full_name: "X" })], [], A, null)).s >= 400, "not for another event, or without signing in");
 r = await save("operators", [change(o3, { notes: "stolen" }, {})], [], B, B.t); check(r.s === 409 && by(await list("operators"), "id", o3.id).notes === "x", "and not a record of another event", r);
 check((await save("events", [change({ id: A.id }, { name: "x" }, {})])).s === 400 && (await save("operators", [change(o3, { event_id: B.id }, {})])).s === 400 && (await save("operators", [])).s === 400, "only these tables and columns");
