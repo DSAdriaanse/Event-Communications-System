@@ -293,7 +293,7 @@ function record(tx, c, e) {
   }
   const data = { bib, type, station: stationId, station_name: place, at: iso(at), comment, by: c.by, ...(c.anyway ? { anyway: true } : {}) };
   const line = { kind: "bib", client_id: clientId, via: form ? "radio" : waited ? "phone" : "", sheet, form, key: review.bibKey(type, stationId, bib), at, data, last: !!c.last };
-  const count = (what) => { if (!form && !c.decided) entries.catchUp(tx, eventId, place, "bibs", at, label, c.held, what); };
+  const count = (what) => { if (!form && !c.decided && !c.quiet) entries.catchUp(tx, eventId, place, "bibs", at, label, c.held, what); };
   const hold = (reason, first, rec) => {
     const other = rec ? rec.id : "", mine = rec ? review.bibNow(tx, rec) : null;
     const kept = review.arrived(tx, eventId, { ...line, record_id: other, joined: first ? first.getString("client_id") : "copy" });
@@ -309,6 +309,8 @@ function record(tx, c, e) {
 
   // the phone got its connection back while net control was still typing the form: it is here already
   let early = form && !c.anyway && !c.decided ? here("form_code != {:f}", EARLY_MS)[0] : null;
+  // from the same sheet it is the same one, also when the time was heard wrong
+  if (!early && form && sheet && !c.anyway && !c.decided) early = here("form_code = ''", HEARD_MS).filter((r) => { const own = review.lineOf(tx, r.id, "phone").line; return !!own && own.getString("sheet") === sheet; })[0] || null;
   if (!early && form && sheet && station && !c.decided) {
     // the same, but it was logged without a station
     const bare = review.lines(tx, eventId, "kind = 'bib' && via = 'phone' && sheet = {:s} && key = {:k}", { s: sheet, k: review.bibKey(type, "", bib) }, at)

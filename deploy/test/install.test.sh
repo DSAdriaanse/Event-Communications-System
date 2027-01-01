@@ -415,7 +415,7 @@ comp() {  # comp <nginx accepts it: 0|1>, works on $TMP/ng/sites-available/ecs
   ( export SERVER_SH_SOURCE_ONLY=1 NGINX_DIR="$TMP/ng"; source "$HERE/server.sh"
     NAME=ecs; STAGE="$TMP/ngstage"
     nginx() { return $((1 - OKAY)); }; systemctl() { echo "CALLED:systemctl $*"; }
-    OKAY=$1; add_compression; echo "EXIT=$?" ) 2>&1
+    OKAY=$1; ${2:-add_compression}; echo "EXIT=$?" ) 2>&1
 }
 mkdir -p "$TMP/ng/sites-available" "$TMP/ngstage/deploy"; cp "$HERE/nginx.conf" "$TMP/ngstage/deploy/"
 site="$TMP/ng/sites-available/ecs"
@@ -425,6 +425,10 @@ ok "update: the lines are added once, before client_max_body_size, and Nginx rel
 cp "$site" "$TMP/once"; out=$(comp 1); ok "update: nothing happens the second time" "cmp -s $site $TMP/once && ! echo \"\$out\" | grep -q CALLED"
 before; cp "$site" "$TMP/was"; out=$(comp 0); ok "update: when Nginx refuses, the old file is back and the update goes on" "cmp -s $site $TMP/was && echo \"\$out\" | grep -q 'EXIT=0' && ! echo \"\$out\" | grep -q CALLED"
 echo "server { listen 80; }" > "$site"; out=$(comp 1); ok "update: a file that looks different is left alone" "[ \"\$(cat $site)\" = 'server { listen 80; }' ] && echo \"\$out\" | grep -q 'EXIT=0'"
+older() { { sed 's/proxy_read_timeout 300s/proxy_read_timeout 120s/' "$HERE/nginx.conf"; echo "# a line that certbot wrote"; } > "$site"; }
+older; out=$(comp 1 wait_longer); ok "update: Nginx waits longer for an answer, the rest stays" "grep -q 'proxy_read_timeout 300s;' $site && grep -q 'proxy_read_timeout 3h;' $site && grep -q 'certbot wrote' $site && echo \"\$out\" | grep -q 'reload nginx'"
+cp "$site" "$TMP/once"; out=$(comp 1 wait_longer); ok "update: once is enough" "cmp -s $site $TMP/once && ! echo \"\$out\" | grep -q CALLED"
+older; cp "$site" "$TMP/was"; out=$(comp 0 wait_longer); ok "update: refused by Nginx, the old file is back" "cmp -s $site $TMP/was && echo \"\$out\" | grep -q 'EXIT=0'"
 rm -f "$site"; out=$(comp 1); ok "update: without an Nginx site nothing happens" "[ \"\$out\" = 'EXIT=0' ]"
 
 echo "--- generated config"

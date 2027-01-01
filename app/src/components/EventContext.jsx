@@ -81,6 +81,14 @@ export function EventProvider({ children }) {
     });
   }, [isCopy, activeEventId]);   // eslint-disable-line react-hooks/exhaustive-deps
 
+  // On the main server: net control's work from the backup server came in the same way.
+  const merged = activeEvent?.merged || "", seen = useRef({ id: "", merged: "" });
+  useEffect(() => {
+    const was = seen.current;
+    seen.current = { id: activeEventId, merged };
+    if (was.id === activeEventId && merged && merged !== was.merged) resync();
+  }, [activeEventId, merged]);
+
   return (
     <EventContext.Provider value={{ events, activeEvent, activeEventId, races, selectEvent, loadEvents, loading }}>
       {children}

@@ -65,7 +65,14 @@ routerAdd("GET", "/api/ecs/backup/events", (e) => require(`${__hooks}/lib/backup
 routerAdd("GET", "/api/ecs/backup/event", (e) => require(`${__hooks}/lib/backup.js`).event(e));
 routerAdd("GET", "/api/ecs/backup/file", (e) => require(`${__hooks}/lib/backup.js`).file(e));
 routerAdd("POST", "/api/ecs/backup/done", (e) => require(`${__hooks}/lib/backup.js`).done(e), $apis.bodyLimit(256 * 1024));
+routerAdd("POST", "/api/ecs/backup/putfile", (e) => require(`${__hooks}/lib/backup.js`).putFile(e), $apis.bodyLimit(100 * 1024 * 1024));
+routerAdd("POST", "/api/ecs/backup/work", (e) => require(`${__hooks}/lib/backup.js`).work(e), $apis.bodyLimit(100 * 1024 * 1024));
+routerAdd("POST", "/api/ecs/backup/took", (e) => require(`${__hooks}/lib/backup.js`).took(e));
+routerAdd("POST", "/api/ecs/backup/back", (e) => require(`${__hooks}/lib/backup.js`).back(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/backup/status", (e) => require(`${__hooks}/lib/backup.js`).status(e), REQUIRE_AUTH);
+routerAdd("GET", "/api/ecs/backup/net", (e) => require(`${__hooks}/lib/backup.js`).net(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/backup/local", (e) => require(`${__hooks}/lib/backup.js`).goLocal(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/backup/drop", (e) => require(`${__hooks}/lib/backup.js`).drop(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/backup/older", (e) => require(`${__hooks}/lib/backup.js`).olderOne(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/backup/key", (e) => require(`${__hooks}/lib/backup.js`).key(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/backup/source", (e) => require(`${__hooks}/lib/backup.js`).source(e), REQUIRE_AUTH);
@@ -76,6 +83,7 @@ cronAdd("ecs_backup", "* * * * *", () => {
 // Nobody changes an event that is a copy, whichever way they try. A copy comes in by SQL, past this. Deleting one is fine
 onRecordCreate((e) => { require(`${__hooks}/lib/backup.js`).guard(e.app, e.record); e.next(); });
 onRecordUpdate((e) => { require(`${__hooks}/lib/backup.js`).guard(e.app, e.record); e.next(); });
+onRecordUpdateRequest((e) => { require(`${__hooks}/lib/backup.js`).keepOn(e.record); e.next(); }, "events");
 onRecordDelete((e) => { if (e.record.collection().name !== "events") require(`${__hooks}/lib/backup.js`).guard(e.app, e.record); e.next(); });
 onRecordDeleteExecute((e) => { require(`${__hooks}/lib/backup.js`).forget(e.app, e.record.id); e.next(); }, "events");
 onRecordAfterDeleteSuccess((e) => { require(`${__hooks}/lib/backup.js`).forgetOlder(e.record.id); e.next(); }, "events");
@@ -280,6 +288,8 @@ onRecordEnrich((e) => {
   e.record.set("has_pin", !!e.record.getString("pin").trim());
   const copy = require(`${__hooks}/lib/backup.js`).copyOf($app, e.record.id);
   if (copy) e.record.set("copy", copy);
+  const merged = require(`${__hooks}/lib/backup.js`).mergedAt(e.record.id);
+  if (merged) e.record.set("merged", merged);
   if (isSuper) return e.next();
   const isAdmin = auth && auth.collection().name === "ecs_users" && auth.getString("role") === "admin";
   if (isAdmin) { e.record.unhide("pin"); return e.next(); }

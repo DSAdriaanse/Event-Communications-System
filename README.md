@@ -246,11 +246,37 @@ Optional. A second ECS, such as a Raspberry Pi at net control, keeps a copy of e
 - The last 3 copies are kept, and one of each hour for 12 hours. An admin can save those as an event file: a way back after a mistake on the main server.
 - A copy waits for an admin when the event suddenly has less than half of its records, or when the backup server has that event already and not as a copy.
 - Both servers need the same version of ECS. If not, the last copy stays and it says so.
-- A copy has names, phone numbers and the event's PIN. Delete it after the event. If the backup server is lost: **Take the key back**, and change the PINs. The key only reads, and only events that are switched on.
+- A copy has names, phone numbers and the event's PIN. Delete it after the event. If the backup server is lost: **Take the key back**, and change the PINs. The key only opens events that are switched on: to copy them, and to bring net control's work back.
 
-Working on the backup server during an outage, and bringing that work back to the main server, is not there yet.
+#### Working on the backup server
 
-The server side is `pocketbase/pb_hooks/lib/backup.js`. An event with 29,000 records is about 10 MB, 2 MB compressed by Nginx, and took 2 seconds on a desktop computer; it has not been tried on a Pi.
+For when the main server or the internet is gone for longer. Nothing of this happens by itself: net control decides.
+
+1. Net control opens the backup server on the local network, signs in with the event's PIN, and presses **Go local** in the bar at the top. Copying this event stops, so nothing overwrites the work.
+2. Net control says on the radio that all stations work offline and relay by radio, and repeat what they entered after the time of the copy. ECS shows the text.
+3. Stations press **Work offline**, or use paper. What they enter stays on their device too.
+
+- Anybody on the event in the Net Control mode can press it. It is in the log.
+- On the main server, stations see that net control works on its own server, as soon as that server can reach the main one. With a server chosen for net control, they also see it when nothing was heard from it for three rounds.
+- An admin can drop the work (**ECS Configuration**), which makes the event a copy again. It is then kept as an event file.
+- **Paper Forms** has a page for every station with what to do: *When the connection is gone*.
+
+#### Bringing the work back
+
+When the main server is back and stays back, net control presses **Go back** in the bar. ECS first says what would happen, then does all of it at once, or nothing. After that net control says on the radio that stations can go online, and works on the main server again.
+
+- **Stations may be online before that, after it, or some before and some after.** The result is the same. What was read over the radio and also comes from the station's device is in it once. What does not agree waits on Review.
+- Changed on one side only: that side counts. Changed on both sides: net control chooses, before anything is sent.
+- While the work is sent nobody can change it. When the connection is lost halfway, the main server has nothing of it, and net control goes on. When only the answer is lost, ECS says that it does not know, and finds out the next time. Nothing is done twice.
+- The main server keeps the event as it was before (**ECS Configuration > Backup server**), the last 10 times.
+- A PIN is only changed on the main server.
+- Meanwhile entries on the main server wait, and are saved after it. In a test with 3,600 entries from stations and 2,100 by radio that was half a minute at most, on a desktop computer.
+
+With two backup servers, choose on the main server which one is meant for net control (**Events**, edit the event). The other one then shows **Take over**, with a warning, in place of Go local. Let it follow the first one: make a key for it on the first one, and enter that on the spare, under *This is a spare*. While net control works on the first one, the spare copies the event from there every minute. When the first one dies, **Take over** on the spare goes on with that work.
+
+To practice: export an event, import it as a new one, and switch the copy on for that.
+
+The server side is `pocketbase/pb_hooks/lib/backup.js`, and `lib/merge.js` for bringing work back. An event with 29,000 records is about 10 MB, 2 MB compressed by Nginx, and took 2 seconds on a desktop computer; it has not been tried on a Pi.
 
 ### Modes
 

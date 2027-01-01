@@ -1,5 +1,6 @@
 import { steady } from "@/lib/steady";
 import CopyBar from "@/components/CopyBar";
+import NetBar from "@/components/NetBar";
 import Logo from "@/components/Logo";
 import { ADMIN_PAGES, DEFAULT_SECTIONS, ONLINE_PAGES, TIMING_PAGE, withPages } from "@/lib/nav";
 import WhoAndWhere from "@/components/WhoAndWhere";
@@ -22,7 +23,7 @@ import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { countReviews, db, setReading } from "@/api/ecs";
 import { EventProvider, useEvent } from "@/components/EventContext";
 import { PinGateProvider, useAuth } from "@/components/PinGate";
-import { accessOf, isModuleEnabled, modeFor, modeName, MODULES, NAMES, VIEW_ONLY } from "@/lib/modules";
+import { accessOf, isCopy, isModuleEnabled, modeFor, modeName, MODULES, NAMES, VIEW_ONLY } from "@/lib/modules";
 import { PageContext, setMode, useMode } from "@/lib/mode";
 
 const MODULE_PAGES = MODULES.map(m => m.page);
@@ -172,13 +173,13 @@ function LayoutInner({ children, currentPageName }) {
   const access = activeEvent ? accessOf(activeEvent, currentPageName, mode) : "modify";
   const readOnly = access === "read" && !VIEW_ONLY.includes(currentPageName);
   const other = access === "modify" ? "" : modeFor(activeEvent, currentPageName, access === "off" ? "open" : "modify");
-  useLayoutEffect(() => { setReading(readOnly && activeEvent?.copy ? "copy" : readOnly); return () => setReading(false); }, [readOnly, currentPageName, activeEvent?.copy]);
+  useLayoutEffect(() => { setReading(readOnly && isCopy(activeEvent) ? "copy" : readOnly); return () => setReading(false); }, [readOnly, currentPageName, activeEvent]);
   const offline = useOffline(), wasOffline = useRef({});
   // whether this page was opened without a connection
   if (wasOffline.current.page !== currentPageName) wasOffline.current = { page: currentPageName, offline };
   const closed = offline && ONLINE_PAGES.includes(currentPageName) && (currentPageName === TIMING_PAGE || wasOffline.current.offline);
   if (!offline) wasOffline.current.offline = false;
-  const pageDisabled = !!activeEvent && (activeEvent.copy ? access === "off" : !!mode && off.has(currentPageName));
+  const pageDisabled = !!activeEvent && (isCopy(activeEvent) ? access === "off" : !!mode && off.has(currentPageName));
 
   const handleDragEnd = (result) => {
     if (!result.destination) return;
@@ -406,12 +407,14 @@ function LayoutInner({ children, currentPageName }) {
       {/* Main content */}
       <main className={`flex-1 min-w-0 overflow-x-auto pt-0 lg:pt-0 min-h-screen transition-all duration-300 ${currentPageName === "BibMobile" ? "" : (sidebarCollapsed ? "lg:ml-14" : "lg:ml-60")}`}>
         <div style={currentPageName === "BibMobile" ? undefined : { paddingTop: "calc(3rem + var(--safe))" }} className={`${currentPageName === "BibMobile" ? "" : "lg:!pt-0"} h-full`}>
+          {/* one place for all pages: its windows stay open when the page under it opens or closes */}
+          {activeEvent?.copy && !["Events", "Configuration"].includes(currentPageName) && <CopyBar event={activeEvent} />}
           {pageDisabled ? (
             <div className="min-h-[60vh] flex items-center justify-center p-6">
               <div className="max-w-sm text-center space-y-2">
-                {activeEvent.copy ? <>
+                {isCopy(activeEvent) ? <>
                   <p className="text-white font-semibold">{NAMES[currentPageName] || "Mobile Entry"} is not on the backup server</p>
-                  <p className="text-sm text-gray-500">This event is a copy, so nothing can be entered here.</p>
+                  <p className="text-sm text-gray-500">This event is a copy, so nothing can be entered here until net control goes local.</p>
                 </> : other ? <>
                   <p className="text-white font-semibold">{NAMES[currentPageName]} is not part of {modeName(mode)}</p>
                   <button type="button" data-switch-mode onClick={() => setMode(other, isAdmin)} className="px-4 py-2 rounded-lg text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-gray-950">Switch to {modeName(other)}</button>
@@ -432,8 +435,8 @@ function LayoutInner({ children, currentPageName }) {
               </div>
             )}
             {/* kept, not removed: a half-filled form is still there afterwards */}
-            {activeEvent?.copy && !["Events", "Configuration"].includes(currentPageName) && <CopyBar event={activeEvent} />}
-            {readOnly && !closed && !activeEvent?.copy && <p data-read-only className="px-4 sm:px-6 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400 bg-gray-900 border-b border-gray-800">Read only for {modeName(mode)}.{other && <button type="button" data-switch-mode onClick={() => setMode(other, isAdmin)} className="text-cyan-400 hover:underline">Switch to {modeName(other)} to edit</button>}</p>}
+            {activeEvent?.backup && !activeEvent.copy && activeEvent.status === "Active" && !closed && <NetBar event={activeEvent} />}
+            {readOnly && !closed && !isCopy(activeEvent) && <p data-read-only className="px-4 sm:px-6 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400 bg-gray-900 border-b border-gray-800">Read only for {modeName(mode)}.{other && <button type="button" data-switch-mode onClick={() => setMode(other, isAdmin)} className="text-cyan-400 hover:underline">Switch to {modeName(other)} to edit</button>}</p>}
             <div data-access={readOnly ? "read" : undefined} className={closed ? "hidden" : "contents"}><PageContext.Provider value={currentPageName}>{children}</PageContext.Provider></div>
           </>}
           {/* sits in the page's own bottom margin, so it adds no scrolling */}

@@ -4,7 +4,7 @@
 // event_id, so a collection that is added later is in it without a change here.
 
 const PAGE = 1000, OLD_MS = 24 * 3600 * 1000;
-const NOT_FOR_FILES = ["report_key", "ai_key", "backup"];          // two open the event without a sign-in: a new event gets its own. backup: whether this server lets it be copied
+const NOT_FOR_FILES = ["report_key", "ai_key", "backup", "backup_primary"];          // two open the event without a sign-in: a new event gets its own. backup: whether this server lets it be copied
 const VERSION = 2;
 
 /** The collections of an event, in the order to put them back: what others point at comes first. */
@@ -139,7 +139,7 @@ function finish(e) {
       ev.id = target;
     } else {
       ev.report_key = $security.randomString(32);
-      delete ev.ai_key; delete ev.backup;
+      delete ev.ai_key; delete ev.backup; delete ev.backup_primary;
     }
     insert(tx, events, ev);
     for (let i = 0; i < nums.length; i++) {
@@ -165,4 +165,5 @@ function allow(tx, lists) {
   Object.keys(mine.LISTS).forEach((key) => { if (Array.isArray(lists[key]) && lists[key].length) mine.add(tx, key, lists[key].map(String)); });
 }
 
-module.exports = { VERSION, collections, raw, fileOf, allow, read, start, part, finish };
+const bytesOf = (base64) => Buffer.from(base64, "base64");
+module.exports = { VERSION, collections, raw, fileOf, bytesOf, allow, read, start, part, finish };
