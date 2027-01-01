@@ -75,5 +75,14 @@ export function paperForms({ event, stations, forms, copies = 1, inOut, frequenc
   return paperDocument(`${e(event.name)} forms`, `${pages.map((p, i) => (i < pages.length - 1 ? p.replace(/<\/section>$/, () => `<div class="copy">${COPYRIGHT}</div></section>`) : p)).join("")}`);
 }
 
-/** One bulletin on its ICS 213. */
-export const bulletinPaper = (event, bulletin) => paperDocument(`ICS 213 ${e(bulletin.subject)}`, icsPages(event, { bulletins: [bulletin] }, ["ICS213"]).join(""));
+/** Bulletins on ICS 213, one to a page, the oldest first. */
+export const bulletinsPaper = (event, list) => paperDocument(`ICS 213 ${e(list.length === 1 ? list[0].subject : event.name)}`, icsPages(event, { bulletins: list }, ["ICS213"]).join(""));
+/** When it was issued: as it was filled in, which is also on the form. */
+export const bulletinTime = (b, tz) => [b.date, b.time].filter(Boolean).join(" ") || formatEventDateTime(b.created_date, tz, false);
+/** Which bulletins were issued, without their text. */
+export function bulletinList(event, list) {
+  const tz = event.timezone || "America/Phoenix", now = new Date().toISOString(), rows = [...list].sort((a, b) => (a.created_date < b.created_date ? -1 : 1));
+  return paperDocument(`${e(event.name)} bulletins`, `<section class="ics"><header><h1>Bulletins</h1><b>${e(event.name)}</b></header>
+    <p class="how">${rows.length} issued. As of ${formatEventDate(now, tz)} ${formatEventTime(now, tz)}. The text of each is on its ICS 213.</p>
+    ${table([["No.", "7%"], ["Issued", "15%"], ["Priority", "10%"], ["From", "16%"], ["To", "15%"], ["Subject", "25%"], ["Approved by", "12%"]], rows.map((b) => `<tr>${[b.message_number, bulletinTime(b, tz), b.priority || "Routine", b.from_name, b.to || "All Operators", b.subject, b.approved_by].map((x) => `<td>${e(x || "")}</td>`).join("")}</tr>`).join(""))}</section>`);
+}

@@ -1,8 +1,6 @@
-import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import Layout from './Layout.jsx';
-import { EventProvider } from '@/components/EventContext';
-import { PinGateProvider } from '@/components/PinGate';
 import LiveStatus from '@/components/LiveStatus';
 import { later } from '@/lib/later';
 
@@ -37,13 +35,16 @@ import BibMobile from './pages/BibMobile';
 import VolunteerMobile from './pages/VolunteerMobile';
 import APIInterface from './pages/APIInterface';
 import IssueBulletin from './pages/IssueBulletin';
-import BulletinView from './pages/BulletinView';
+import Bulletins from './pages/Bulletins';
 
 const IncidentMap = later(() => import('./pages/IncidentMap'), 'The map');
 
 const LayoutWrapper = ({ children, currentPageName }) => (
   <Layout currentPageName={currentPageName}>{children}</Layout>
 );
+
+/** A bulletin had a page of its own before. */
+const OldBulletin = () => <Navigate to={`/Bulletins?open=${useParams().id}`} replace />;
 
 const AppRoutes = () => {
   return (
@@ -80,8 +81,9 @@ const AppRoutes = () => {
       <Route path="/BibMobile" element={<LayoutWrapper currentPageName="BibMobile"><BibMobile /></LayoutWrapper>} />
       <Route path="/VolunteerMobile" element={<VolunteerMobile />} />
       <Route path="/APIInterface" element={<LayoutWrapper currentPageName="APIInterface"><APIInterface /></LayoutWrapper>} />
-      <Route path="/IssueBulletin" element={<LayoutWrapper currentPageName="IssueBulletin"><IssueBulletin /></LayoutWrapper>} />
-      <Route path="/BulletinView/:id" element={<EventProvider><PinGateProvider><BulletinView /></PinGateProvider></EventProvider>} />
+      <Route path="/Bulletins" element={<LayoutWrapper currentPageName="Bulletins"><Bulletins /></LayoutWrapper>} />
+      <Route path="/IssueBulletin" element={<LayoutWrapper currentPageName="Bulletins"><IssueBulletin /></LayoutWrapper>} />
+      <Route path="/BulletinView/:id" element={<OldBulletin />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );

@@ -1,6 +1,6 @@
 // The pages, by the name that people see. The keys are also the addresses, and are what is stored: names can change, keys do not.
 export const NAMES = {
-  VolunteerMobile: "Mobile Entry", BibTracker: "Bib Entry", ResourceRequests: "Resource Requests", Communications: "Communications Log", OfflineStation: "Data Exchange (radio)", PaperForms: "Paper Forms",
+  VolunteerMobile: "Mobile Entry", BibTracker: "Bib Entry", ResourceRequests: "Resource Requests", Communications: "Communications Log", Bulletins: "Bulletins", OfflineStation: "Data Exchange (radio)", PaperForms: "Paper Forms",
   Dashboard: "Dashboard", NetControl: "NCO Task Assistant", BulkEntry: "Station Data Entry (radio)", StationUpdates: "Station Data Update (radio)", StationStatus: "Station Connectivity", Review: "Data Review", BibWatch: "Timing", EventReport: "Data Export",
   IncidentMap: "Map", Discussion: "Briefing", EventSchedule: "Schedule", Documents: "External Documents", ConOps: "Radio Operations Plan", AideStations: "Positions / Stations", Frequencies: "Radio Frequencies", Operators: "Personnel", Assignments: "Personnel Assignments", Races: "Races",
   Events: "Events", Configuration: "ECS Configuration", APIInterface: "API Interface", Landing: "About",
@@ -11,7 +11,7 @@ export const LEVELS = ["off", "read", "modify"];
 export const modeName = (id) => MODES.find((m) => m.id === id)?.label || "Admin";
 /** How an event starts: [Net Control, Station Operator, Station Crew]. An admin changes it per event. */
 const STANDARD = {
-  VolunteerMobile: "modify modify modify", BibTracker: "modify modify modify", ResourceRequests: "modify modify modify", Communications: "modify modify off", OfflineStation: "modify modify off", PaperForms: "modify read off",
+  VolunteerMobile: "modify modify modify", BibTracker: "modify modify modify", ResourceRequests: "modify modify modify", Communications: "modify modify off", Bulletins: "modify read read", OfflineStation: "modify modify off", PaperForms: "modify read off",
   Dashboard: "modify read off", NetControl: "modify off off", BulkEntry: "modify off off", StationUpdates: "modify off off", StationStatus: "modify read off", Review: "modify off off", BibWatch: "modify read off", EventReport: "modify off off",
   IncidentMap: "modify read read", Discussion: "modify read read", EventSchedule: "modify read read", Documents: "modify read read", ConOps: "modify read off", AideStations: "modify read read", Frequencies: "modify read off", Operators: "modify read off", Assignments: "modify read off", Races: "modify read off",
 };
