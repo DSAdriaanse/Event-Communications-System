@@ -28,6 +28,7 @@ export default function SightingResult({ entry, tz, onUndone }) {
         </span>
         <button type="button" onClick={async () => { if (await undo()) onUndone?.(); }} className="px-2 py-1 text-xs text-gray-400 hover:text-white underline">Undo</button>
       </div>
+      {r.joined && <p data-was-here className="text-xs text-gray-400 mt-0.5">It was here already, and is not saved twice.</p>}
       {(r.isNew || r.visit) && <p className="text-xs text-gray-400 mt-0.5">
         {[r.isNew && "New bib", r.visit && r.visit.of > 1 && `Visit ${r.visit.number} of ${r.visit.of}`, r.visit && `mile ${r.visit.mile}`].filter(Boolean).join(" · ")}
       </p>}

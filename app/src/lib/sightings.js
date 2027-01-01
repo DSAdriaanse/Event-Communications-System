@@ -1,7 +1,7 @@
 // Entering bibs: shared by the Bib Entry, the bib keypad and the volunteer page.
 import { useRef, useState } from "react";
 import { acceptSighting, db } from "@/api/ecs";
-import { discard, enter, isWaiting } from "@/lib/outbox";
+import { discard, enter, takeBack } from "@/lib/outbox";
 import { now } from "@/lib/clock";
 
 export const tracksInOut = (event) => event?.tracking === "InOut";
@@ -65,10 +65,9 @@ export function useSightings(eventId, callsign) {
   const undo = async () => {
     const r = result;
     try {
-      if (r.waiting) {
-        if (!isWaiting(r.clientId)) { setError("It was sent in the meantime. Remove it from the bib's history."); return false; }
-        discard(r.clientId);
-      } else if (r.isNew) await db.participants.delete(r.participant_id);   // the bib was only added by this entry
+      if (r.waiting) takeBack({ clientId: r.clientId, eventId });
+      else if (r.joined) { setError("This one was here already, before you entered it. To remove it, open the bib."); return false; }
+      else if (r.isNew) await db.participants.delete(r.participant_id);   // the bib was only added by this entry
       else await db.participantStatusUpdates.delete(r.id);
       setResult({ ...r, undone: true });
       return true;

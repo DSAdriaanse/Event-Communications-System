@@ -212,6 +212,7 @@ onRecordUpdateRequest((e) => { require(`${__hooks}/lib/races.js`).checkParticipa
 routerAdd("POST", "/api/ecs/sighting", (e) => require(`${__hooks}/lib/tracking.js`).sighting(e), REQUIRE_AUTH);
 // what may have waited on a device that was offline (lib/entries.js)
 routerAdd("POST", "/api/ecs/entry", (e) => require(`${__hooks}/lib/entries.js`).entry(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/take-back", (e) => require(`${__hooks}/lib/entries.js`).takeBack(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/reconcile", (e) => require(`${__hooks}/lib/entries.js`).reconcile(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/reviews", (e) => require(`${__hooks}/lib/review.js`).list(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/review", (e) => require(`${__hooks}/lib/review.js`).decide(e), REQUIRE_AUTH);

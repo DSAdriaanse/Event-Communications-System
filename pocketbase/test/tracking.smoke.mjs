@@ -44,7 +44,7 @@ await see({ bib: "7", type: "Seen", stationId: C.id, at: at(5) });
 r = await see({ bib: "7", type: "Seen", stationId: A.id, at: at(0.01) });
 p = (await runner("7"))[0];
 check(p.current_location_name === "C" && r.j.visit.mile === 0 && p.last_update_date.slice(0, 16) === at(5).slice(0, 16), "an entry that arrives late does not move the runner back", p);
-await Promise.all(Array.from({ length: 12 }, (_, i) => see({ bib: "99", type: "Seen", stationId: B.id, at: at(3 + i / 100) })));
+await Promise.all(Array.from({ length: 12 }, (_, i) => see({ bib: "99", type: "Seen", stationId: B.id, at: at(3 + i / 100), held: 180e3 })));         // held: they waited on 12 devices
 check((await runner("99")).length === 1 && (await sightings("99")).length === 12, "a new bib entered 12 times at once is one bib with 12 sightings", [(await runner("99")).length, (await sightings("99")).length]);
 check((await call("POST", rec("participants"), op, { event_id: ev.id, bib_number: "99", runner_name: "Made Up" })).j.message?.includes("already"), "a bib cannot be added a second time");
 check((await call("POST", rec("participants"), op2, { event_id: other.id, bib_number: "99", runner_name: "Made Up" })).s === 200, "another event can have the same number");

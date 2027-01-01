@@ -126,6 +126,9 @@ function request(tx, c) {
   const review = require(`${__hooks}/lib/review.js`);
   const again = c.decided ? null : find(tx, "resource_requests", c.id) || tx.findRecordsByFilter("resource_requests", "event_id = {:e} && phone_id ~ {:p}", "", 1, 0, { e: c.eventId, p: c.id })[0];
   if (again) return { id: again.id, repeated: true };
+  // a line of a message that is loaded again, after it was joined with the device's copy or deleted
+  const before = c.decided ? null : review.seen(tx, c.eventId, c.id);
+  if (before) return { id: before.getString("record_id"), repeated: true };
   const item = str("item", 5000), stationName = str("station_name", 255), type = str("type", 100) || require(`${__hooks}/lib/lists.js`).first("request_type");
   if (!item) throw new BadRequestError("What is needed?");
   const via = c.form ? "radio" : d.via === "phone" ? "phone" : "", late = c.now - c.at > LATE_MS;
@@ -263,13 +266,27 @@ function otherCopy(tx, c, content) {
     .sort((a, b) => b.same - a.same)[0] || null;
 }
 
+/**
+ * The same message from the same station in the same minute, without a sheet code that says so: a sheet that was read and saved twice, a
+ * text that was sent again under another code, or a code that did not come across. On two forms the words have to be the same. Between
+ * radio and device half of them is enough, because nothing of the text is lost when they are joined.
+ */
+function sameMessage(tx, c, content, stationName) {
+  if (!stationName || !(c.form || c.sheet || c.now - c.at > LATE_MS)) return null;
+  const review = require(`${__hooks}/lib/review.js`), day = (t) => iso(t).replace("T", " ");
+  return tx.findRecordsByFilter("event_logs", "event_id = {:e} && type = 'communication' && from_station = {:s} && created_date >= {:a} && created_date <= {:b}", "", 0, 0, { e: c.eventId, s: stationName, a: day(c.at - MIN), b: day(c.at + MIN) })
+    .filter((r) => r.id !== c.id && (c.form ? r.getString("form_code") !== c.form : !!r.getString("form_code")))
+    .map((rec) => { const by = (v) => review.lineOf(tx, rec.id, v), mine = by(c.form ? "radio" : "phone"), line = by(c.form ? "phone" : "radio").line || null; return { rec, line, twice: !!mine.line || mine.gone, same: onAir(rec.getString("content")) === onAir(content) }; })
+    .filter((x) => x.same || (!x.twice && alikeText(x.rec.getString("content"), content))).sort((a, b) => b.same - a.same)[0] || null;
+}
+
 function message(tx, c) {
   const again = find(tx, "event_logs", c.id), seen = again ? null : require(`${__hooks}/lib/review.js`).seen(tx, c.eventId, c.id);
   if (again || seen) return { id: again ? again.id : seen.getString("record_id"), repeated: true };          // also when it was joined with the other copy, or deleted since
   const d = c.data, content = String(d.content || "").trim(), type = d.type === "note" ? "note" : "communication";
   if (!content) throw new BadRequestError("The message is empty.");
-  const review = require(`${__hooks}/lib/review.js`), other = type === "communication" ? otherCopy(tx, c, content) : null;
-  const arrived = (recordId) => { if (type === "communication") review.arrived(tx, c.eventId, { kind: "log", client_id: c.id, via: c.form ? "radio" : c.sheet ? "phone" : "", sheet: c.sheet, form: c.form || "", at: c.at, data: { content }, record_id: recordId, joined: other ? other.line.getString("client_id") : "", last: !!c.last }); };
+  const review = require(`${__hooks}/lib/review.js`), other = type === "communication" ? otherCopy(tx, c, content) || sameMessage(tx, c, content, String(d.from_station || "")) : null;
+  const arrived = (recordId) => { if (type === "communication") review.arrived(tx, c.eventId, { kind: "log", client_id: c.id, via: c.form ? "radio" : c.sheet ? "phone" : "", sheet: c.sheet, form: c.form || "", at: c.at, data: { content }, record_id: recordId, joined: !other ? "" : other.line ? other.line.getString("client_id") : "copy", last: !!c.last }); };
   if (other) {
     // one message in the log, whichever came first: with the station's time and words, and what net control made of it
     const { rec } = other, now = rec.getString("content");
@@ -357,6 +374,8 @@ function relayForm(e) {
       const sent = tx.findRecordsByFilter("relay_forms", "event_id = {:e} && client_id = {:c}", "", 1, 0, { e: eventId, c: clientId })[0];
       if (sent) { out = { code: sent.getString("code"), summary: sent.getString("summary") }; return; }
       const sheet = b.sheet ? fullCode(tx, eventId, station, b.sheet) : "";
+      const phone = sheet && tx.findRecordsByFilter("relay_phones", "event_id = {:e}", "", 0, 0, { e: eventId }).find((x) => x.getString("prefix") === sheet.replace(/\d+$/, "")), from = phone && find(tx, "aide_stations", phone.getString("station_id"));
+      if (from && from.id !== station.id) throw new BadRequestError(`Sheet ${sheet} is from ${from.getString("name")}, not from ${name}. Choose that station, or correct the code. It can also be saved without a code.`);
       const old = sheet && !b.again && tx.findRecordsByFilter("relay_forms", "event_id = {:e} && sheet = {:s}", "-at", 1, 0, { e: eventId, s: sheet })[0];
       if (old) { out = { received: { sheet, code: old.getString("code"), at: old.getString("at"), summary: old.getString("summary") } }; return; }
       const used = tx.findRecordsByFilter("relay_forms", "event_id = {:e}", "", 0, 0, { e: eventId }).map((r) => r.getString("code"));
@@ -411,6 +430,40 @@ function relayForm(e) {
   return e.json(200, out);
 }
 
+/**
+ * POST /api/ecs/take-back { eventId, clientId, kind }: somebody undid an entry on a device that sent it but got no answer. If it is here it goes,
+ * and when it is still on its way it is not saved anymore. What net control has by radio too, or somebody joined with another one, stays.
+ */
+function takeBack(e) {
+  const b = e.requestInfo().body || {}, eventId = String(b.eventId || ""), kind = String(b.kind || ""), id = String(b.clientId || "");
+  require(`${__hooks}/lib/tracking.js`).access(e, eventId);
+  const col = { bib: "participant_status_updates", request: "resource_requests", log: "event_logs" }[kind];
+  if (!col || !/^[a-z0-9]{15,64}$/.test(id)) throw new BadRequestError("Unknown entry.");
+  const review = require(`${__hooks}/lib/review.js`), changes = require(`${__hooks}/lib/changes.js`), key = kind === "bib" ? id : id.slice(0, 15);
+  let out = { ok: true };
+  $app.runInTransaction((tx) => {
+    const line = review.seen(tx, eventId, key);
+    if (!line) { review.arrived(tx, eventId, { kind, client_id: key, at: Date.now(), joined: "back", data: {} }); return; }
+    const rec = find(tx, col, line.getString("record_id")), ctx = { app: tx, auth: e.auth, requestInfo: () => e.requestInfo() };
+    if (!rec) return;
+    if (line.getString("joined") || tx.findRecordsByFilter("arrivals", "record_id = {:r} && client_id != {:c}", "", 1, 0, { r: rec.id, c: key }).length) { out = { kept: true }; return; }
+    review.join(tx, line, "back");
+    if (kind === "request") {
+      const was = rec.getString("status");
+      rec.set("status", "Cancelled"); rec.set("notes", [rec.getString("notes"), "Taken back by the station."].filter(Boolean).join("\n"));
+      tx.save(rec);
+      changes.write(ctx, rec, "update", { status: was }, { status: "Cancelled" });
+      return;
+    }
+    const p = kind === "bib" ? find(tx, "participants", rec.getString("participant_id")) : null;
+    changes.write(ctx, rec, "delete", changes.plain(rec), null);
+    tx.delete(rec);
+    // the bib was only there because of this entry
+    if (p && p.getString("runner_name") === "Unknown" && !p.getString("notes") && !tx.findRecordsByFilter("participant_status_updates", "participant_id = {:p}", "", 1, 0, { p: p.id }).length) tx.delete(tx.findRecordById("participants", p.id));
+  });
+  return e.json(200, out);
+}
+
 /** GET /api/ecs/station-reports?eventId= -> { stations: { id: when the server last got a bib entry from there }, catchingUp: [text] } */
 function stationReports(e) {
   const eventId = String(e.request.url.query().get("eventId") || "");
@@ -422,4 +475,4 @@ function stationReports(e) {
   return e.json(200, { stations, catchingUp });
 }
 
-module.exports = { LATE_MS, catchUp, entry, log, message, reconcile, request, requestAgain, relayForm, relayPrefix, stationCode, stationOfSheet, stationReports };
+module.exports = { LATE_MS, catchUp, entry, log, message, reconcile, request, requestAgain, relayForm, relayPrefix, stationCode, stationOfSheet, stationReports, takeBack };

@@ -95,7 +95,8 @@ entry never moves anybody back, and correcting or deleting one puts the runner r
   shows how many are waiting. The page has to be open to send, and without HTTPS it cannot be opened or reloaded out of range, so keep it open.
   Requests are not stored: they say **NOT SENT**, and for an emergency to use the radio.
   Until a phone has sent its entries, the bibs in them can look late on Timing.
-- Mistakes: **Undo** right after an entry, or open the bib and edit its history (type, station, time, visit).
+- An entry that is typed in afterwards with its time, and is here already within 10 minutes, is not saved twice.
+- Mistakes: **Undo** right after an entry (also when it was sent but no answer came: then the server is told later), or open the bib and edit its history (type, station, time, visit).
 - A bib exists once per event. Bibs that were already double can be merged on Bib Entry.
 - The clock shown on every page runs on the server's time, in the event's time zone, and entries are stamped with it, so a phone with a wrong clock
   does no harm. Keep the server's own clock right (NTP).
@@ -317,6 +318,7 @@ What a station reads over the radio also arrives from the phone, once that has a
 
 - net control corrected or deleted the entry before the phone's copy arrived
 - the two times are more than 5 minutes apart
+- the same bib is at two stations in the same minute: the form was probably saved for the wrong one
 - a bib is on the form but not on the device's sheet, so it was probably heard wrong. If the device has another one at about that time, both are saved, and keeping one deletes the other
 - requests that look the same, and bib entries that do not fit the course
 
