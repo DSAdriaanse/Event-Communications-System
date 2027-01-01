@@ -1,12 +1,12 @@
-// Runner tracking: from sightings ("bib 42 was at Freeman at 14:10") to where each runner is on their course.
+// Participant tracking: from sightings ("bib 42 was at Freeman at 14:10") to where each participant is on their course.
 //
 // Sightings are the only thing people enter. Everything else (visit, location, status) is worked out from all
-// of a runner's sightings in time order, every time one is added, changed or deleted. So a sighting that
+// of a participant's sightings in time order, every time one is added, changed or deleted. So a sighting that
 // arrives late, or is corrected, lands in the right place and never overrides a newer one.
 
 const HOUR = 3600 * 1000;
-const PLACES = ["Seen", "In", "Out", "DNF", "Completed", "Withdrawn"];   // these say where a runner is
-const ENDS = ["DNS", "DNF", "Completed", "Withdrawn"];                   // these change the runner's status
+const PLACES = ["Seen", "In", "Out", "DNF", "Completed", "Withdrawn"];   // these say where a participant is
+const ENDS = ["DNS", "DNF", "Completed", "Withdrawn"];                   // these change the participant's status
 const LEAVES = ["Out", "DNF", "Withdrawn"];
 const TYPES = ["Seen", "In", "Out", "DNS", "DNF", "Completed", "Comment", "Withdrawn"];
 const PINNED = ["Needs help", "Search started"];    // these stay until somebody closes them
@@ -27,7 +27,7 @@ const FASTEST_TIMES_BASELINE = 2.5;
  *
  * A second sighting at the same station is the same visit unless there was time to go round to the next one.
  * Flags: off_course (not a station of this race), too_soon (faster than anybody can go: a wrong bib or a wrong
- * time), backwards (only passed before). A flagged sighting does not move the runner along the course.
+ * time), backwards (only passed before). A flagged sighting does not move the participant along the course.
  */
 function matchVisits(stops, sightings, opt) {
   const fast = opt.fastMph || FASTEST_MPH;
@@ -126,7 +126,7 @@ function matched(app, p, without) {
   return { all, places, stops, start, fastMph, m: matchVisits(stops, places, { start, fastMph }) };
 }
 
-/** Work out a runner's visits, location and status again. removedType: the type of a sighting that was just deleted or changed. */
+/** Work out a participant's visits, location and status again. removedType: the type of a sighting that was just deleted or changed. */
 function recompute(app, participantId, removedType) {
   const p = findOrNull(app, "participants", participantId);
   const event = p && findOrNull(app, "events", p.getString("event_id"));
@@ -144,11 +144,11 @@ function recompute(app, participantId, removedType) {
   return p;
 }
 
-/** Where a runner is, and their clock and pace, from the entries of matched(). status: "" when no entry says so. */
+/** Where a participant is, and their clock and pace, from the entries of matched(). status: "" when no entry says so. */
 function stateOf(event, { all, places, stops, start, fastMph, m }) {
   const g = progress(stops, places.map((s, i) => ({ stop: m.visits[i].stop, t: s.t, type: s.type })).filter((s) => s.stop >= 0), { start, fastMph, inOut: event.getString("tracking") === "InOut" });
 
-  // Checks. One counts until the runner is seen again, except that help and searches stay until somebody closes them.
+  // Checks. One counts until the participant is seen again, except that help and searches stay until somebody closes them.
   const checks = all.filter((s) => s.type === "Check").map((s) => ({ t: s.t, r: s.r, status: s.r.getString("check_status"), mile: s.r.getFloat("mile") }));
   const lastSeen = places.length ? places[places.length - 1].t : -Infinity;
   let check = null;
@@ -193,7 +193,7 @@ function leapOf({ places, stops, start, m }) {
 const SKIP_STOPS = 2, AROUND_MS = 3 * HOUR, SEEN_THERE = 2;
 /**
  * Seen further on, but not at two or more stations in between that did log others at the time: probably somebody else's bib. An entry like
- * that must not take an overdue runner off the list. null, or how the runner stands without it: the fields of stateOf() and
+ * that must not take an overdue participant off the list. null, or how the participant stands without it: the fields of stateOf() and
  *   odd_id, odd_flag "skipped", odd: { type, place, at }, missed: names of those stations
  * A station that logged nobody around that time does not count, so stations without a connection do not put everybody here.
  */
@@ -516,7 +516,7 @@ const CHECK_ENDS = { "Dropped": "DNF", "Did not start": "DNS" };
 
 /**
  * POST /api/ecs/check { eventId, participantId, status, comment?, until?, mile?, at?, callsign?, clientId? }
- * What net control found out about a late runner. Goes in the runner's history and in the event log.
+ * What net control found out about a late participant. Goes in the participant's history and in the event log.
  */
 function check(e) {
   const b = e.requestInfo().body || {};

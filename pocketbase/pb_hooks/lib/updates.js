@@ -11,7 +11,7 @@ function create(e) {
   try { station = $app.findRecordById("aide_stations", String(b.stationId || "")); } catch (_) { /* said below */ }
   if (!station || station.getString("event_id") !== eventId) throw new BadRequestError("Choose a station of this event.");
   if (!lines.length) throw new BadRequestError("There is nothing in this update.");
-  if (lines.length > 999) throw new BadRequestError("This update is too long. Leave out the positions of every runner.");
+  if (lines.length > 999) throw new BadRequestError("This update is too long. Leave out the positions of every participant.");
   if (!b.state || typeof b.state !== "object" || lines.some((l, i) => !l || l.n !== i + 1 || typeof l.text !== "string")) throw new BadRequestError("The update is not valid.");
   const by = String(b.callsign || "").trim().slice(0, 40) || e.auth.getString("label"), at = new Date().toISOString();
   let number = 1;

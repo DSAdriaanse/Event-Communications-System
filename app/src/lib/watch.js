@@ -1,4 +1,4 @@
-// Who is late, who is overdue. Pure: the server keeps when and where a runner set off and their pace (pocketbase/pb_hooks/lib/tracking.js);
+// Who is late, who is overdue. Pure: the server keeps when and where a participant set off and their pace (pocketbase/pb_hooks/lib/tracking.js);
 // this compares it with the clock, so nothing has to be entered for somebody to become late.
 
 const MIN = 60 * 1000, HOUR = 60 * MIN;
@@ -7,7 +7,7 @@ export const PINNED = ["Needs help", "Search started"];
 const SNOOZES = ["Seems OK", "Resting"];
 
 /**
- * One runner now. Returns null when there is nothing to watch: no race or course, dropped, finished.
+ * One participant now. Returns null when there is nothing to watch: no race or course, dropped, finished.
  *   level    pinned (needs help, search) | overdue | late | checked (seems OK or resting, for now) | ok | in (at a station)
  *            | long (in a station for longer than the race's limit: still there, or was an OUT missed?) | waiting (race not started) | unknown (no pace to go by, or no start time) | end (past the last stop)
  *   next     the stop they are expected at; skipped: stops that will have closed before they can get there
@@ -125,9 +125,12 @@ export function watchAll(participants, races, stops, t) {
     .sort((a, b) => ORDER.indexOf(a.w.level) - ORDER.indexOf(b.w.level) || (a.w.due ?? a.w.since ?? Infinity) - (b.w.due ?? b.w.since ?? Infinity) || a.p.bib_number.localeCompare(b.p.bib_number, undefined, { numeric: true }));
 }
 
+/** Late or overdue, and nobody said that they are all right for now: what somebody has to look at. */
+export const lateOnes = (rows) => rows.filter(({ w }) => w.level === "overdue" || w.level === "late");
+
 const QUIET_MS = 45 * 60 * 1000;
 /**
- * Stations that may have gone quiet: several runners overdue there at once, or one while nothing came in from there for 45 minutes.
+ * Stations that may have gone quiet: several participants overdue there at once, or one while nothing came in from there for 45 minutes.
  * reports: { station id: when the server last got an entry from there }. [{ station_id, count, silent: ms or null (never) }]
  */
 export function quietStations(rows, min = 3, reports = null, t = 0) {

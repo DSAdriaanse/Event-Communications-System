@@ -42,7 +42,7 @@ export default function FromNetControl({ event, station, stations, update, logge
         {s.CUT.length > 0 && <Part title="Closing times"><Lines list={s.CUT} /></Part>}
         {s.ASG.length > 0 && <Part title="Assigned here"><Lines list={s.ASG} /></Part>}
         {s.FRQ.length > 0 && <Part title="Frequencies"><Lines list={s.FRQ} /></Part>}
-        {s.pos && Object.keys(s.pos).length > 0 && <details className="border-t border-gray-800 pt-3"><summary className="cursor-pointer text-sm text-cyan-400">Last known position of {Object.keys(s.pos).length} runners</summary><div className="mt-2"><Bibs list={Object.entries(s.pos).sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true })).map(([b, v]) => { const [code, word, ms] = v.split(" "); return [b, `${code === "-" ? "" : `${nameOf(code)} `}${SAY[word] || word} ${time(Number(ms))}`]; })} /></div></details>}
+        {s.pos && Object.keys(s.pos).length > 0 && <details className="border-t border-gray-800 pt-3"><summary className="cursor-pointer text-sm text-cyan-400">Last known position of {Object.keys(s.pos).length} participants</summary><div className="mt-2"><Bibs list={Object.entries(s.pos).sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true })).map(([b, v]) => { const [code, word, ms] = v.split(" "); return [b, `${code === "-" ? "" : `${nameOf(code)} `}${SAY[word] || word} ${time(Number(ms))}`]; })} /></div></details>}
       </>}
     </section>
   );

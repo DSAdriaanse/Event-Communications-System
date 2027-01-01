@@ -78,8 +78,8 @@ function Station({ event }) {
             <section key={k} data-to-send className={card}>
               <h2 className="text-sm font-semibold text-white">{g.st ? g.st.name : "Choose your station above"}: {g.list.length} {g.list.length === 1 ? "entry" : "entries"} for net control</h2>
               {urgent > 0 && <p className="flex items-start gap-2 text-sm font-semibold text-red-400"><AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" /> {urgent === 1 ? "One is an emergency" : `${urgent} are emergencies`}. Call it in by voice now, do not wait for this.</p>}
-              {names.length > 0 && <p data-names role="alert" className="flex items-start gap-2 text-sm text-amber-400"><AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" /><span>This text has a name in it: {names.slice(0, 5).map((p) => `${p.name} (bib ${p.bib})`).join(", ")}. On the air, a runner is only a bib number. Delete that entry above and enter it again with the bib.</span></p>}
-              <p className="text-xs text-gray-500">Runners by bib number only. Do not write names in comments, requests or messages: the text is not secret.</p>
+              {names.length > 0 && <p data-names role="alert" className="flex items-start gap-2 text-sm text-amber-400"><AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" /><span>This text has a name in it: {names.slice(0, 5).map((p) => `${p.name} (bib ${p.bib})`).join(", ")}. On the air, a participant is only a bib number. Delete that entry above and enter it again with the bib.</span></p>}
+              <p className="text-xs text-gray-500">Participants by bib number only. Do not write names in comments, requests or messages: the text is not secret.</p>
               <button type="button" className={main} disabled={!g.st} onClick={() => make(g)}>Make message{g.list.length > n ? ` with the first ${n}` : ""}</button>
             </section>
           );

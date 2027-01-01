@@ -33,6 +33,9 @@ const TYPE_STYLES = {
 const PRIORITIES = ["Routine", "Welfare", "Priority", "Emergency"];
 
 
+/** What came in on Station Data Entry: ECS writes the line, but it is radio traffic. */
+const byRadio = (e) => e.type === "system_event" && String(e.content || "").startsWith("[Relay form]");
+
 export default function Communications() {
   const messageTypes = useList("message_type");
   const [records, setEntries] = useState([]);
@@ -40,7 +43,7 @@ export default function Communications() {
   const [stations, setStations] = useState([]);
   const [operators, setOperators] = useState([]);
   const [bulletins, setBulletins] = useState([]);
-  const [filterType, setFilterType] = useState("all");
+  const [filterType, setFilterType] = useState("radio");
   const [filterStation, setFilterStation] = useState("All");
   const [composeMode, setComposeMode] = useState("communication"); // 'communication' | 'note'
   const [form, setForm] = useState({ from_callsign: "", from_station: "", to_station: "ALL NET", priority: "Routine", message_type: "General", content: "" });
@@ -145,7 +148,7 @@ export default function Communications() {
   const [showChanges, setShowChanges] = useState(false);
 
   const filtered = entries.filter(e => {
-    const typeMatch = filterType === "all" || (filterType === "radio") === (e.type === "communication" || e.type === "note");
+    const typeMatch = filterType === "all" || (filterType === "radio") === (e.type === "communication" || e.type === "note" || byRadio(e));
     const stationMatch = filterStation === "All" || e.from_station === filterStation || e.to_station === filterStation || e.to_station === "ALL NET";
     return typeMatch && stationMatch;
   });
@@ -198,7 +201,7 @@ export default function Communications() {
         ) : filtered.length === 0 ? (
           <div className="text-center text-gray-700 pt-20">
             <Radio className="w-10 h-10 mx-auto mb-3 opacity-30" />
-            <p className="text-sm">No entries yet.</p>
+            <p className="text-sm">{entries.length ? "Nothing here with this filter." : "No entries yet."}</p>
           </div>
         ) : (
           filtered.map(entry => {
@@ -246,16 +249,17 @@ export default function Communications() {
             if (entry.type === "system_event") {
               const linkedBulletin = bulletinByLogId[entry.id];
               const urgent = ["Priority", "Emergency"].includes(entry.priority) ? PRIORITY_COLORS[entry.priority] : null;
+              const radio = byRadio(entry);
               return (
                 <div key={entry.id}
-                  className={`rounded-xl px-4 py-3 border ${urgent ? `${urgent.bg} ${urgent.border}` : "border-violet-700/30 bg-violet-900/10"} ${linkedBulletin ? "cursor-pointer hover:border-violet-500/50 hover:bg-violet-900/20 transition-all" : ""}`}
+                  className={`rounded-xl px-4 py-3 border ${radio ? "border-gray-700 bg-gray-900" : urgent ? `${urgent.bg} ${urgent.border}` : "border-violet-700/30 bg-violet-900/10"} ${linkedBulletin ? "cursor-pointer hover:border-violet-500/50 hover:bg-violet-900/20 transition-all" : ""}`}
                   onClick={linkedBulletin ? () => window.open(`/Bulletins?open=${linkedBulletin.id}`, "_blank") : undefined}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-                      <Zap className="w-3.5 h-3.5 text-violet-400 flex-shrink-0" />
-                      <span className="text-xs font-semibold text-violet-400 flex-shrink-0">SYSTEM</span>
+                      {radio ? <><Radio className="w-3.5 h-3.5 text-cyan-400 flex-shrink-0" /><span className="text-xs font-semibold text-cyan-400 flex-shrink-0">STATION DATA</span></>
+                        : <><Zap className="w-3.5 h-3.5 text-violet-400 flex-shrink-0" /><span className="text-xs font-semibold text-violet-400 flex-shrink-0">SYSTEM</span></>}
                       {urgent && <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${urgent.badge}`}>{entry.priority}</span>}
-                      <span className="w-full text-sm text-gray-300 break-words whitespace-pre-line">{entry.content}</span>
+                      <span className="w-full text-sm text-gray-300 break-words whitespace-pre-line">{radio ? entry.content.replace("[Relay form] ", "") : entry.content}</span>
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
                       {linkedBulletin && <span className="text-xs text-violet-400 hover:underline whitespace-nowrap">View →</span>}

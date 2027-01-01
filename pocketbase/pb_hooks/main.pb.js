@@ -207,7 +207,7 @@ routerAdd("POST", "/api/ecs/course", (e) => require(`${__hooks}/lib/races.js`).s
 onRecordCreateRequest((e) => { require(`${__hooks}/lib/races.js`).checkParticipant(e.record); e.next(); }, "participants");
 onRecordUpdateRequest((e) => { require(`${__hooks}/lib/races.js`).checkParticipant(e.record); e.next(); }, "participants");
 
-// ------------------------------------------------------------- runner tracking (lib/tracking.js)
+// ------------------------------------------------------------- participant tracking (lib/tracking.js)
 // People enter sightings; the server works out visit, location and status from them.
 routerAdd("POST", "/api/ecs/sighting", (e) => require(`${__hooks}/lib/tracking.js`).sighting(e), REQUIRE_AUTH);
 // what may have waited on a device that was offline (lib/entries.js)

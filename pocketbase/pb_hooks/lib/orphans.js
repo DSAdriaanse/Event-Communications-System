@@ -28,7 +28,7 @@ function apply(app, link, rec) {
   else { rec.set(link.field, ""); app.save(rec); }
 }
 
-/** The entries of a station that is deleted. All at once, and then each runner is worked out once, instead of again for every entry. */
+/** The entries of a station that is deleted. All at once, and then each participant is worked out once, instead of again for every entry. */
 function leaveStation(app, stationId) {
   const who = arrayOf(new DynamicModel({ id: "" }));
   app.db().newQuery("SELECT DISTINCT participant_id AS id FROM participant_status_updates WHERE aide_station_id = {:s}").bind({ s: stationId }).all(who);
