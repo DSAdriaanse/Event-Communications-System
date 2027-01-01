@@ -31,9 +31,9 @@ export default function TimingReport() {
   const settings = races.filter((x) => !raceId || x.id === raceId).map((race) => ({ race, list: assumptions(race, tracksInOut(activeEvent), time) }));
   const gates = data?.stops.some((s) => s.cutoff);
   const columns = COLUMNS.filter(([, k]) => (k !== "race" || races.length > 1) && (!/^need/.test(k) || gates));
-  const tables = r && [["Overdue", "Check on these bibs", r.overdue, "Nobody is overdue."], ["Behind", "Not expected to make a closing gate", r.behind, "Nobody is behind."], ["All bibs", "", r.all, "No bibs yet."]];
-  const summaryHead = [...(races.length > 1 ? ["Race"] : []), ...COUNTS, "Overdue", "Behind", "Late"];
-  const summaryRow = (s) => [...(races.length > 1 ? [s.race?.name || "No race"] : []), ...COUNTS.map((c) => s.counts[c]), s.overdue, s.behind, s.late];
+  const tables = r && [["Overdue", "Check on these bibs", r.overdue, "Nobody is overdue."], ...(r.long.length ? [["Too long in a station", "Still there, or was an OUT missed?", r.long, ""]] : []), ["Behind", "Not expected to make a closing gate", r.behind, "Nobody is behind."], ["All bibs", "", r.all, "No bibs yet."]];
+  const summaryHead = [...(races.length > 1 ? ["Race"] : []), ...COUNTS, "Overdue", ...(tracksInOut(activeEvent) ? ["Too long in"] : []), "Behind", "Late"];
+  const summaryRow = (s) => [...(races.length > 1 ? [s.race?.name || "No race"] : []), ...COUNTS.map((c) => s.counts[c]), s.overdue, ...(tracksInOut(activeEvent) ? [s.long] : []), s.behind, s.late];
   const cell = (row, k) => (k === "race" ? row.race?.label || row.race?.name || "" : String(row[k] || (k === "mile" && row.last ? 0 : "")));
 
   const print = () => {

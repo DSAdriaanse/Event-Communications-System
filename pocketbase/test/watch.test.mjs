@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Who is late and who is overdue (app/src/lib/watch.js). No server needed.
-import { doubtfulStarts, duration, quietStations, watchAll, watchRunner } from "../../app/src/lib/watch.js";
+import { doubtfulStarts, duration, quietStations, silentStations, watchAll, watchRunner } from "../../app/src/lib/watch.js";
 import { formatPace, parsePace } from "../../app/src/lib/pace.js";
 let failed = 0;
 const is = (what, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log((ok ? "PASS " : "FAIL ") + what + (ok ? "" : `: got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`)); if (!ok) failed++; };
@@ -16,7 +16,14 @@ is("45 minutes is late", w(out, 6.75).level, "late");
 is("60 minutes is overdue", w(out, 7).level, "overdue");
 is("margins per race", ["late", "overdue"].map((_, i) => w(out, 6 + [10, 20][i] / 60, { ...race, late_min: 10, overdue_min: 20 }).level), ["late", "overdue"]);
 is("a share of the leg, if longer", [6.9, 7.4].map((h) => w(out, h, { ...race, margin_pct: 40 }).level), ["ok", "overdue"]);
-is("in a station: no clock", w({ ...out, clock_start: "", in_since: at(3) }, 30).level, "in");
+is("in a station: no clock", w({ ...out, clock_start: "", in_since: at(3) }, 5).due, undefined);
+{ const inside = { ...out, clock_start: "", in_since: at(3) };
+is("in a station for longer than 4 hours", [w(inside, 6.9).level, w(inside, 7).level, w(inside, 7).since], ["in", "long", t(3)]);
+is("a limit per race", [w(inside, 8, { ...race, station_max_min: 600 }).level, w(inside, 13, { ...race, station_max_min: 600 }).level], ["in", "long"]);
+is("resting hides them until it passes", [w({ ...inside, check_status: "Resting", check_until: at(9) }, 8).level, w({ ...inside, check_status: "Resting", check_until: at(9) }, 9.1).level], ["checked", "long"]);
+is("a search there stays on top", w({ ...inside, check_status: "Search started" }, 9).level, "pinned");
+const row = [{ w: w(inside, 8) }, { w: w(inside, 8) }];
+is("and their station is silent", [silentStations(row, {}, t(8)), silentStations(row, { S1: at(7) }, t(8)).length, silentStations(row, { S1: at(7.9) }, t(8)).length], [[{ station_id: "S1", count: 2, silent: null }], 1, 0]); }
 is("not seen yet: expected pace from the start", [w({}, 2).due, w({}, 2).estimated, w({}, 4.1).level], [t(3), true, "overdue"]);
 is("before the start", w({}, -1).level, "waiting");
 is("no start time", w({}, 2, { ...race, start_time: "" }).level, "unknown");

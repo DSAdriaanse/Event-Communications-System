@@ -8,7 +8,7 @@ import RaceTag from "@/components/RaceTag";
 import CheckDialog from "@/components/bibwatch/CheckDialog";
 import { formatEventDate, formatEventDateTime, formatEventTime } from "@/lib/eventTime";
 import { formatPace } from "@/lib/pace";
-import { doubtfulStarts, duration, quietStations } from "@/lib/watch";
+import { doubtfulStarts, duration, quietStations, silentStations } from "@/lib/watch";
 import { useWatch } from "@/lib/useWatch";
 import { useOutbox } from "@/lib/outbox";
 import Outbox from "@/components/bibtracker/Outbox";
@@ -35,6 +35,7 @@ export default function BibWatch() {
   const day = (ms) => formatEventDate(new Date(ms).toISOString(), tz);
   const time = (ms) => (day(ms) === day(t) ? formatEventTime : formatEventDateTime)(new Date(ms).toISOString(), tz, false);
   const quiet = data ? quietStations(rows, 3, data.reports.stations, t) : [];
+  const hushed = data ? silentStations(rows, data.reports.stations, t) : [];
   const { entries } = useOutbox(), unsent = (id) => entries.filter((e) => e.kind === "check" && e.data.participantId === id && !e.refused).pop();
   // never leave somebody out without saying so
   const watched = new Set(all.map((r) => r.p.id));
@@ -97,7 +98,7 @@ export default function BibWatch() {
       <div className="min-w-0 grid gap-x-4 gap-y-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] items-start">
         <div className="flex items-center gap-2 min-w-0"><span className="font-mono font-bold text-cyan-400">{p.bib_number}</span><RaceTag race={race} races={races} /><span className="text-sm text-white truncate">{p.runner_name}</span></div>
         <div className="text-xs text-gray-400">
-          {w.level === "in" ? <>In at <b className="text-gray-200">{w.at ? station(w.at.station_id) : p.current_location_name}</b> for {duration(t - w.since)}</>
+          {w.since ? <>In at <b className="text-gray-200">{w.at ? station(w.at.station_id) : p.current_location_name}</b> for {duration(t - w.since)}</>
             : !w.seen ? (w.from ? <>{p.odd_flag ? "No entry that fits since the start" : "Not seen since the start"}, {time(w.from)}</> : "Not seen yet")
             : w.from ? <>{w.at && w.mile === w.at.mile ? <>{p.last_sighting_type === "Out" ? "Left" : "Seen at"} <b className="text-gray-200">{station(w.at.station_id)}</b></> : <>Seen near <b className="text-gray-200">mile {w.mile}</b></>} at {time(w.from)}</> : `Last at ${p.current_location_name || "?"}`}
           {p.odd_flag && <span className="block text-amber-400">Questioned: {odd(p)}</span>}
@@ -107,7 +108,7 @@ export default function BibWatch() {
           {gate && w.behind.filter((g) => !g.pace).map((g) => <p key={g.kind} className="text-red-400 font-semibold first-letter:uppercase">{gateText(g)}</p>)}
           {w.plan ? <>
             {planTable(w)}
-            {w.leaveBy && w.level === "in" && <p className={w.leaveBy < t ? "text-red-400" : "text-gray-300"}>{w.leaveBy < t ? "Had to leave by" : "Leave by"} {time(w.leaveBy)} to make the gates</p>}
+            {w.leaveBy && w.since && <p className={w.leaveBy < t ? "text-red-400" : "text-gray-300"}>{w.leaveBy < t ? "Had to leave by" : "Leave by"} {time(w.leaveBy)} to make the gates</p>}
             <p className="text-gray-600">{paceText(p, race, w)}{w.plan.some((g) => g.kind === "finish" && g.arrive) && inOut ? ". Finish without more rest" : ""}{w.skipped?.length ? `. ${w.skipped.map((s) => station(s.station_id)).join(", ")} will be closed` : ""}</p>
           </> : w.level === "waiting" ? <>Starts {time(w.from)}</> : REASON[w.level]?.(w, race)}
         </div>
@@ -149,7 +150,9 @@ export default function BibWatch() {
         {data && rows.length > 0 && <>
           {doubtfulStarts(rows).map(({ race, count }) => <p key={race.id} data-start className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">{count} bibs of <b>{race.name}</b> were logged too soon after its start at {time(Date.parse(race.start_time))}. Check the start time on the Races page.</p>)}
           {quiet.map((q) => <p key={q.station_id} className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">{q.count} {q.count === 1 ? "bib is" : "bibs are"} overdue at <b>{station(q.station_id)}</b>, and {q.silent === null ? "nothing was ever received from there" : `the last entry from there came in ${duration(q.silent)} ago`}. The station may be offline: ask them on the radio first.</p>)}
+          {hushed.map((q) => <p key={q.station_id} data-hushed className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">{q.count} {q.count === 1 ? "bib is" : "bibs are"} logged in at <b>{station(q.station_id)}</b> for too long, and {q.silent === null ? "nothing was ever received from there" : `the last entry from there came in ${duration(q.silent)} ago`}. Their OUT may still be on a device there: ask for the list by radio.</p>)}
           {section("Overdue", "Check on these bibs", of("pinned", "overdue"), { color: "text-red-400", alert: true, empty: "Nobody is overdue." })}
+          {section("Too long in a station", "Ask the station: still there, or was an OUT missed?", of("long"), { color: "text-red-400", alert: true })}
           {section("Behind", "Not expected to make a closing gate", behind, { color: "text-red-400", alert: true, gate: true })}
           {questioned.length > 0 && (
             <section data-section="Check these entries" className="bg-gray-900 border border-amber-500/40 rounded-xl overflow-hidden">

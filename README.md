@@ -113,6 +113,8 @@ expected pace for everybody.
   For a bib in a station the times count from now.
 - **Late** (45 minutes past due) is often just a nap. **Overdue** (60 minutes) goes on the list to check. Both are set per race on the Races page,
   with an optional percentage of the leg for races with long legs. No clock runs while a runner is logged In.
+- **Too long in a station** (4 hours, set per race; only with in and out times): somebody who is logged In for that long goes on the list too, because an OUT that nobody logged would
+  hide them for good. *Has left* in the check logs the missing OUT with its time. *Resting* takes them off the list until a set time. When nothing came in from that station lately, a note says so.
 - A station that will have closed before a runner can get there is skipped, and they are expected at the next one.
 - **Behind** the closing gates (cutoffs on the course): the pace needed to the next gate or to the finish is faster than the race's **fastest reasonable pace**
   for it. The finish has a limit of its own because it includes rest. It is worked out all the time, also for somebody in a station ("leave by 14:35").

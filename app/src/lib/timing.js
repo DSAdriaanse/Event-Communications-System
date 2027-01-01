@@ -20,6 +20,7 @@ export function assumptions(race, inOut, time) {
     ["Fastest reasonable to the finish", set(race.finish_mph)],
     ["Late after", `${late} min${race.margin_pct ? ` or ${race.margin_pct}% of the leg` : ""}`],
     ["Overdue after", `${overdue} min${race.margin_pct ? ` or ${race.margin_pct}% of the leg` : ""}`],
+    ...(inOut ? [["Too long in a station after", duration((race.station_max_min || DEFAULTS.station_max_min) * 60000)]] : []),
     ["Entries", inOut ? "in and out" : "seen only, time at stations counts in the pace"],
   ];
 }
@@ -56,6 +57,7 @@ export function timingReport(data, races, t, { raceId = "", time }) {
     };
     if (end && start) row.notes.push(`Time ${duration(end - start)}`);
     if (w?.level === "overdue" || w?.level === "late") { row.status = `${w.level === "overdue" ? "Overdue" : "Late"} ${duration(w.late)}`; row.tone = w.level === "overdue" ? "bad" : "warn"; }
+    if (w?.level === "long") { row.status = `In a station for ${duration(t - w.since)}`; row.tone = "warn"; }
     if (w?.level === "pinned") { row.status = p.check_status; row.tone = "bad"; }
     if (w?.plan) {
       const need = (g) => (!g || !g.close ? "" : g.close <= t ? "closed" : formatPace(g.need, ""));
@@ -73,17 +75,18 @@ export function timingReport(data, races, t, { raceId = "", time }) {
     return row;
   }).sort((a, b) => a.bib.localeCompare(b.bib, undefined, { numeric: true }));
 
-  const isOverdue = (r) => r.w?.level === "overdue" || r.w?.level === "pinned", isBehind = (r) => !!r.w?.behind;
+  const isOverdue = (r) => r.w?.level === "overdue" || r.w?.level === "pinned", isBehind = (r) => !!r.w?.behind, isLong = (r) => r.w?.level === "long";
 
   const groups = [...races.filter((r) => !raceId || r.id === raceId), ...(rows.some((r) => !r.race) ? [undefined] : [])];
   const summary = groups.map((race) => {
     const of = rows.filter((r) => r.race === race), counts = Object.fromEntries(COUNTS.map((c) => [c, 0]));
     of.forEach((r) => { counts.Bibs++; counts[place(r.p, race, t)]++; });
-    return { race, counts, overdue: of.filter(isOverdue).length, behind: of.filter(isBehind).length, late: of.filter((r) => r.w?.level === "late").length };
+    return { race, counts, overdue: of.filter(isOverdue).length, behind: of.filter(isBehind).length, late: of.filter((r) => r.w?.level === "late").length, long: of.filter(isLong).length };
   });
   return {
     summary,
     overdue: rows.filter(isOverdue),
+    long: rows.filter(isLong),
     behind: rows.filter(isBehind),
     all: rows,
   };

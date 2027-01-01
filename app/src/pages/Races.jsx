@@ -16,6 +16,7 @@ const MARGINS = [
   { key: "late_min", label: "Late after (min)", placeholder: DEFAULTS.late_min },
   { key: "overdue_min", label: "Overdue after (min)", placeholder: DEFAULTS.overdue_min },
   { key: "margin_pct", label: "Or % of the leg, if longer", placeholder: "off" },
+  { key: "station_max_min", label: "Too long in a station (min)", placeholder: DEFAULTS.station_max_min, max: 4320 },
   { key: "check_min", label: "\u201cSeems OK\u201d lasts (min)", placeholder: DEFAULTS.check_min },
 ];
 const margins = (race) => Object.fromEntries(MARGINS.map(({ key }) => [key, race[key] || ""]));
@@ -81,9 +82,9 @@ function RaceForm({ race, count, eventId, tz, onDone }) {
       <fieldset className="border-t border-gray-800 pt-3">
         <legend className="text-xs text-gray-400 pr-2">Timing: minutes past the expected arrival at the next station</legend>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
-          {MARGINS.map(({ key, label, placeholder }) => (
+          {MARGINS.map(({ key, label, placeholder, max }) => (
             <div key={key}><label className="text-xs text-gray-500 mb-1 block">{label}</label>
-              <input type="number" min="0" max={key === "margin_pct" ? 500 : 1440} aria-label={label} value={form[key]} onChange={set(key)} placeholder={String(placeholder)} className={field} /></div>
+              <input type="number" min="0" max={max || (key === "margin_pct" ? 500 : 1440)} aria-label={label} value={form[key]} onChange={set(key)} placeholder={String(placeholder)} className={field} /></div>
           ))}
         </div>
       </fieldset>
