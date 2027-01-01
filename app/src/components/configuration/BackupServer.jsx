@@ -13,7 +13,8 @@ const Warn = ({ children }) => <p role="alert" className="flex items-start gap-2
 /** A second ECS that keeps a copy of events (server: pb_hooks/lib/backup.js). Here for both: the one that is copied, and the one that copies. */
 export default function BackupServer() {
   const { events } = useEvent();
-  const [st, setSt] = useState(null), [error, setError] = useState(""), [busy, setBusy] = useState(""), [key, setKey] = useState("");
+  const [st, setSt] = useState(null), [error, setError] = useState(""), [busy, setBusy] = useState(""), [key, setKey] = useState(null);         // { name, key }: a new key, shown once
+  const [name, setName] = useState("");
   const [form, setForm] = useState(null);                            // { url, key, every } while somebody sets the backup server up
   const act = async (what, fn) => { setBusy(what); setError(""); try { const r = await fn(); if (r?.now) setSt(r); return r; } catch (e) { setError(e.message); } finally { setBusy(""); } };
   useEffect(() => {
@@ -24,15 +25,14 @@ export default function BackupServer() {
   }, []);
   if (!st) return null;
   const at = (iso, id) => (iso ? formatEventDateTime(iso, events.find((e) => e.id === id)?.timezone) : "none yet");
-  const { main: m, source: s, round } = st, seen = m?.seen, quiet = seen && Date.parse(st.now) - Date.parse(seen.at) > (3 * seen.every + 1) * 60000;
+  const { main: m, source: s, round } = st, quiet = (x) => Date.parse(st.now) - Date.parse(x.at) > (3 * x.every + 1) * 60000, shared = (x) => x.shared && Date.parse(st.now) - Date.parse(x.shared) < (3 * x.every + 1) * 60000;
   const newKey = async () => {
-    if (m && !confirm("Make a new key? The backup server cannot copy anymore until the new one is entered there.")) return;
-    const r = await act("key", () => changeBackup("key", { on: true }));
-    if (r) { setKey(r.key); setSt(await backupStatus()); }
+    const r = await act("key", () => changeBackup("key", { name }));
+    if (r) { setKey({ name: name.trim(), key: r.key }); setName(""); setSt(await backupStatus()); }
   };
-  const revoke = async () => {
-    if (!confirm("Take the key back? The backup server gets nothing anymore. What it has already, it keeps. If it was lost, also change the PINs of the events that were on it.")) return;
-    await act("key", () => changeBackup("key", { on: false })); setKey(""); setSt(await backupStatus());
+  const revoke = async (k) => {
+    if (!confirm(`Take the key of "${k.name}" back? That server gets nothing anymore; others go on. What it has already, it keeps. If it was lost, also change the PINs of the events that were on it.`)) return;
+    if (await act("key", () => changeBackup("key", { revoke: k.id }))) setKey(null);
   };
   const connect = async () => { const r = await act("source", () => changeBackup("source", { on: true, ...form, every: Number(form.every) })); if (r) setForm(null); };
   const download = (c) => act(c.id, async () => { const f = await backupCopyFile(c.id); downloadEventFile(f, f.exported_at.slice(0, 16).replace("T", " ").replace(":", "")); return Object.keys(countsOf(f)).length && null; });
@@ -44,17 +44,21 @@ export default function BackupServer() {
 
       {!s?.on && <div data-backup="main" className={card}>
         <h3 className="text-sm text-gray-200 font-semibold">{m ? "This server is copied" : "Let another server copy from this one"}</h3>
-        {m ? <>
-          <p className="text-xs text-gray-400">A key ending in <span className="font-mono">{m.hint}</span> was made {at(m.made)}. Switch on what may be copied per event: Events, Edit, Backup server.</p>
-          {m.events.length === 0 && <p className="text-xs text-gray-500">No event is switched on.</p>}
-          {m.events.map((e) => { const c = seen?.copies[e.id]; return <div key={e.id} data-backup-event className="text-xs text-gray-400"><b className="text-gray-200">{e.name}</b>: last copy {at(c?.at, e.id)}{c && c.state !== "ok" && <Warn>{c.why}</Warn>}</div>; })}
-          {quiet ? <Warn>The backup server was last heard from {at(seen.at)}.</Warn> : !seen && <p className="text-xs text-gray-500">The backup server has not asked for anything yet.</p>}
-        </> : <p className="text-xs text-gray-400">Make a key here, and enter it on the other server. It only reads, and only events that you switch on. Copies have names, phone numbers and the event&apos;s PIN, so keep the key as you would a password.</p>}
-        {key && <div role="status" className="space-y-1"><p className="text-xs text-amber-400">Copy the key now. It is not shown again.</p><input aria-label="Backup key" readOnly value={key} onFocus={(e) => e.target.select()} className={`${field} w-full font-mono text-xs`} /></div>}
-        <div className="flex flex-wrap gap-3">
-          <button type="button" onClick={newKey} disabled={!!busy} className={m ? side : main}>{m ? "New key" : "Make a key"}</button>
-          {m && <button type="button" onClick={revoke} disabled={!!busy} className={side}>Take the key back</button>}
-        </div>
+        <p className="text-xs text-gray-400">{m ? "Switch on what may be copied per event: Events, Edit, Backup server." : "Make a key here, and enter it on the other server. It only reads, and only events that you switch on."} Every backup server needs a key of its own. Copies have names, phone numbers and the event&apos;s PIN, so keep a key as you would a password.</p>
+        {m && m.events.length === 0 && <p className="text-xs text-gray-500">No event is switched on.</p>}
+        {m?.keys.map((k) => <div key={k.id} data-backup-key={k.name} className="border-t border-gray-800 pt-3 space-y-1 text-xs text-gray-400">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><p><b className="text-sm text-gray-200">{k.name}</b> <span className="text-gray-500">key ending in <span className="font-mono">{k.hint}</span>, made {at(k.made)}</span></p><button type="button" onClick={() => revoke(k)} disabled={!!busy} className="text-gray-500 hover:text-red-400">Take the key back</button></div>
+          {!k.seen ? <p className="text-gray-500">Has not asked for anything yet.</p> : <>
+            {quiet(k.seen) && <Warn>Last heard from {at(k.seen.at)}.</Warn>}
+            {shared(k.seen) && <Warn>Two servers use this key, so what it says here is of either one. Make a key for each.</Warn>}
+            {m.events.map((e) => { const c = k.seen.copies[e.id]; return <div key={e.id} data-backup-event>{e.name}: last copy {at(c?.at, e.id)}{c && c.state !== "ok" && <Warn>{c.why}</Warn>}</div>; })}
+          </>}
+        </div>)}
+        {key && <div role="status" className="space-y-1"><p className="text-xs text-amber-400">Copy the key for {key.name} now. It is not shown again.</p><input aria-label="Backup key" readOnly value={key.key} onFocus={(e) => e.target.select()} className={`${field} w-full font-mono text-xs`} /></div>}
+        <form onSubmit={(e) => { e.preventDefault(); newKey(); }} className="flex flex-wrap gap-3">
+          <input required maxLength={40} aria-label="Name of the backup server" placeholder="Name, such as Net control Pi" value={name} onChange={(e) => setName(e.target.value)} className={`${field} w-64 max-w-full`} />
+          <button disabled={!!busy || !name.trim()} className={m ? side : main}>Make a key</button>
+        </form>
       </div>}
 
       <div data-backup="source" className={card}>
