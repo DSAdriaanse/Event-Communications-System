@@ -37,9 +37,6 @@ export function useSite() {
   return v;
 }
 
-const MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-/** "SWCRS Event Communications System" for the printed forms, ready for HTML. */
-export const suite = () => `${site.branding.short} ${site.branding.app}`.trim().replace(/[&<>"']/g, (c) => MAP[c]);
 
 const NONE = [];
 /** The names in one of the lists an admin can edit: see pb_hooks/lib/lists.js. */

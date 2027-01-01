@@ -13,7 +13,6 @@ const PAPER_CSS = `
   .facts { margin: 3px 0 0; font-size: 7.5pt; line-height: 1.35; max-height: 10.5mm; overflow: hidden; } .facts span { margin-right: 10px; }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; } th, td { border: 1px solid #444; padding: 1px 4px; text-align: left; vertical-align: middle; } td { height: 7.3mm; } th { background: #e8e8e8; font-size: 7.5pt; }
   .top { margin-top: 4px; } .top td { height: 10mm; vertical-align: top; overflow: hidden; } .top small { display: block; color: #555; font-size: 7pt; } .end { margin-top: 6px; } .end td.code { border: 2.5px solid #000; width: 40%; } .copy { margin-top: 8px; text-align: center; font-size: 8pt; color: #888; } .pick { font-size: 8pt; white-space: nowrap; } .two { display: flex; gap: 4mm; }
-  @page ics { @bottom-right { content: "Page " counter(page); font: 7.5pt Arial, sans-serif; color: #555; } } .ics { page: ics; }
   .ics h2 { margin-top: 9px; break-after: avoid; } .ics td { height: 5.2mm; font-size: 8.5pt; overflow-wrap: anywhere; } .ics .top td { height: 9mm; } .ics tr { break-inside: avoid; } .ics .none { margin: 2px 0; color: #555; } .ics .gone td { color: #777; }
   .text { border: 1px solid #444; padding: 3px 6px; font-size: 9pt; line-height: 1.4; overflow-wrap: anywhere; } .text table { table-layout: auto; } .text img { max-width: 100%; }
   @media print { body { margin: 0; } }`;
@@ -71,7 +70,9 @@ function icsForm(id, d, f, note) {
     ${form.body(d, f, one)}
     ${boxes([["Prepared by (name and callsign)", "", 40], ["Signature", "", 36], ["Date and time", "", 24]], true)}</section>`);
 }
+// not as a named page: what follows the last form would then start a page of its own
+const NUMBERS = '@page { @bottom-right { content: "Page " counter(page); font: 7.5pt Arial, sans-serif; color: #555; } }';
 /** A whole page with these sections. */
-const paperDocument = (title, sections) => `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title><style>${PAPER_CSS}</style></head><body>${sections}</body></html>`;
+const paperDocument = (title, sections) => `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title><style>${PAPER_CSS}${sections.includes('class="ics') ? NUMBERS : ""}</style></head><body>${sections}</body></html>`;
 
 export { PAPER_CSS, ICS, icsForm, paperDocument };

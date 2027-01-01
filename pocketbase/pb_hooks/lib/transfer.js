@@ -26,15 +26,15 @@ function collections(app) {
   return out;
 }
 
-/** A record as it is stored, with what is hidden. */
-function raw(rec, app) {
+/** A record as it is stored, with what is hidden. light: without what is in its files. */
+function raw(rec, app, light) {
   const out = {};
   rec.collection().fields.forEach((f) => {
     const k = f.name, t = f.type();
     if (t === "number") out[k] = rec.getFloat(k);
     else if (t === "bool") out[k] = rec.getBool(k);
     else if (t === "json") { const v = rec.getString(k); out[k] = v ? JSON.parse(v) : null; }
-    else if (t === "file") { const name = rec.getString(k); out[k] = name ? { name: name.replace(/_[a-z0-9]{10}(\.[^.]*)?$/i, "$1"), base64: contents(app, rec, name) } : null; }
+    else if (t === "file") { const name = rec.getString(k); out[k] = name ? { name: name.replace(/_[a-z0-9]{10}(\.[^.]*)?$/i, "$1"), base64: light ? null : contents(app, rec, name) } : null; }
     else out[k] = rec.getString(k);
   });
   return out;

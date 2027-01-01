@@ -340,3 +340,10 @@ export async function importEvent(file, { replace = '', name = '' } = {}, told =
   told('saving');
   return ask('/api/ecs/import/finish', { importId, parts: parts.length, event: { ...f.event, ...(name ? { name } : {}) }, lists: f.lists, counts: countsOf(f), replace, edited: isEdited(file) });
 }
+
+/** The report with everything (server: lib/everything.js), as a page. */
+export async function everythingReport(eventId) {
+  const res = await fetch(`/api/ecs/everything?eventId=${eventId}`, { headers: { authorization: pb.authStore.token } }).catch(() => { throw new Error('No connection to the server.'); });
+  if (!res.ok) throw new Error(`The server could not make the report (${res.status}).`);
+  return res.text();
+}

@@ -66,6 +66,8 @@ routerAdd("GET", "/api/ecs/report-key", (e) => require(`${__hooks}/lib/functions
 routerAdd("GET", "/api/functions/generatePrintableReport", (e) => require(`${__hooks}/lib/functions.js`).generatePrintableReport(e));
 routerAdd("POST", "/api/functions/generatePrintableReport", (e) => require(`${__hooks}/lib/functions.js`).generatePrintableReport(e));
 
+routerAdd("GET", "/api/ecs/everything", (e) => require(`${__hooks}/lib/functions.js`).everything(e), REQUIRE_AUTH);
+
 // APRS.fi position poller (every 5 minutes)
 cronAdd("ecs_aprs_fi", "*/5 * * * *", () => {
   try { require(`${__hooks}/lib/functions.js`).aprsFiTracker(); } catch (err) { console.log("[ecs] aprs cron:", String(err)); }
