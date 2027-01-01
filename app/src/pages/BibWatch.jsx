@@ -13,6 +13,9 @@ import { useWatch } from "@/lib/useWatch";
 import { useOutbox } from "@/lib/outbox";
 import Outbox from "@/components/bibtracker/Outbox";
 
+/** "Mine, Black and 3 more" */
+const listed = (names) => (names.length > 4 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]);
+
 const REASON = {
   unknown: (w, race) => (!race.start_time && !w.seen ? "The race has no start time" : !w.pace ? "No expected pace set for the race" : "Cannot be projected"),
   end: () => "At the last stop, not logged as finished",
@@ -49,7 +52,7 @@ export default function BibWatch() {
     }
   };
 
-  const odd = (p) => `${typeLabel(p.last_sighting_type)}${p.current_location_name ? ` at ${p.current_location_name}` : ""} ${time(Date.parse(p.last_update_date))}`;
+  const odd = (p) => { const o = p.odd || { type: p.last_sighting_type, place: p.current_location_name, at: p.last_update_date }; return `${typeLabel(o.type)}${o.place ? ` at ${o.place}` : ""} ${time(Date.parse(o.at))}`; };
   const missed = (p) => (p.missed_gates || "").split(",").map((id) => data.stops.find((s) => s.id === id)).filter(Boolean).map((s) => station(s.station_id));
   const gateText = (g) => `${g.kind === "finish" ? "the finish" : station(g.stop.station_id)} closed at ${time(g.close)} without them`;
   const inOut = tracksInOut(activeEvent);
@@ -161,7 +164,7 @@ export default function BibWatch() {
                 <div key={p.id} data-bib={p.bib_number} className="px-4 py-3 border-t border-gray-800/60 flex flex-wrap items-center gap-x-4 gap-y-2">
                   <div className="flex-1 min-w-[14rem] text-xs text-gray-400">
                     <span className="flex items-center gap-2 mb-1"><span className="font-mono font-bold text-cyan-400 text-sm">{p.bib_number}</span><RaceTag race={race} races={races} /><span className="text-sm text-white truncate">{p.runner_name}</span></span>
-                    <b className="text-gray-200">{odd(p)}</b>. {FLAG_TEXT[p.odd_flag]}
+                    <b className="text-gray-200">{odd(p)}</b>. {p.missed ? `Not logged at ${listed(p.missed)}, which logged others then. Wrong bib?` : FLAG_TEXT[p.odd_flag]}
                   </div>
                   {p.odd_flag !== "off_course" && <button onClick={() => settle(p, true)} className="edit-only px-3 py-2 rounded-lg text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200">Entry is right</button>}
                   <button onClick={() => settle(p, false)} className="edit-only px-3 py-2 rounded-lg text-xs font-semibold text-red-400 hover:bg-red-500/10">Delete entry</button>

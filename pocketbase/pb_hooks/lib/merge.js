@@ -11,7 +11,7 @@
 const MIN = 60 * 1000, EARLY_MS = 10 * MIN, HEARD_MS = 30 * MIN, ALIKE_MS = 120 * MIN;          // as in tracking.js and entries.js
 // worked out from other records: done again at the end
 const DERIVED = {
-  participants: ["current_location_station_id", "current_location_name", "last_update_date", "current_stop_id", "last_sighting_type", "bib_key", "pace_mph", "clock_mile", "clock_start", "in_since", "check_status", "check_until", "check_at", "check_by", "check_comment", "odd_id", "odd_flag", "missed_gates", "pace_from", "pace_to"],
+  participants: ["current_location_station_id", "current_location_name", "last_update_date", "current_stop_id", "last_sighting_type", "bib_key", "pace_mph", "clock_mile", "clock_start", "in_since", "check_status", "check_until", "check_at", "check_by", "check_comment", "odd_id", "odd_flag", "missed_gates", "pace_from", "pace_to", "leap"],
   participant_status_updates: ["flag"],
 };
 const NOT = ["station_links"];                                       // which devices are connected to which server
@@ -61,7 +61,7 @@ function merge(tx, eventId, w, answers) {
   names.forEach((c) => { const r = w.rows[c]; [].concat(r.added, r.deleted, ...r.changed).forEach((x) => { if (x.length !== col(c).length || !/^[a-zA-Z0-9]{1,40}$/.test(val(c, x, "id")) || val(c, x, key(c)) !== eventId) throw new BadRequestError("This is not work on this event."); }); });
 
   // ---- 1. lines from devices that net control also has by radio: out, for now
-  const heard = (w.rows.arrivals || { added: [] }).added.map((r) => { const o = {}; col("arrivals").forEach((k, i) => { o[k] = r[i]; }); return o; }).filter((a) => !a.joined && (a.via === "radio" || (a.kind === "bib" && !a.via && (JSON.parse(a.data || "{}") || {}).hand)));
+  const heard = (w.rows.arrivals || { added: [] }).added.map((r) => { const o = {}; col("arrivals").forEach((k, i) => { o[k] = r[i]; }); return o; }).filter((a) => (!a.joined || (a.joined === "review" && a.via === "radio")) && (a.via === "radio" || (a.kind === "bib" && !a.via && (JSON.parse(a.data || "{}") || {}).hand)));
   const logs = {}, sheets = {}, bibs = {}, wants = heard.filter((a) => a.kind === "request").map((a) => ({ type: a.key, at: ms(a.at), station: (JSON.parse(a.data || "{}") || {}).station_name }));
   heard.forEach((a) => { if (a.sheet) sheets[a.sheet] = true; if (a.kind === "bib") (bibs[a.key] = bibs[a.key] || []).push(ms(a.at)); });
   // the same bib in the same minute at another station: see tracking.js

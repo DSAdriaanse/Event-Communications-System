@@ -156,16 +156,20 @@ function list(e) {
   const q = e.request.url.query(), eventId = String(q.get("eventId") || "");
   require(`${__hooks}/lib/tracking.js`).access(e, eventId);
   const total = (sql) => { const m = new DynamicModel({ n: 0 }); $app.db().newQuery(`SELECT COUNT(*) AS n FROM ${sql}`).bind({ e: eventId }).one(m); return m.n; };
-  if (q.get("count")) return e.json(200, { count: total("reviews WHERE event_id = {:e} AND decision = ''") + total("participants WHERE event_id = {:e} AND odd_id != ''") + total("resource_requests WHERE event_id = {:e} AND duplicate_of != ''") });
+  // also those who were seen further on, but not at the stations in between
+  const far = require(`${__hooks}/lib/tracking.js`).allSkipped($app, eventId), odds = () => total("participants WHERE event_id = {:e} AND odd_id != ''") + far.filter((x) => !$app.findRecordById("participants", x.id).getString("odd_id")).length;
+  if (q.get("count")) return e.json(200, { count: total("reviews WHERE event_id = {:e} AND decision = ''") + odds() + total("resource_requests WHERE event_id = {:e} AND duplicate_of != ''") });
   const E = { e: eventId };
   const show = (r) => {
     const rec = r.getString("decision") ? null : find($app, COLLECTION[r.getString("kind")], r.getString("record_id")), out = {};
     ["id", "kind", "reason", "station_name", "sheet", "form", "at", "decision", "decided_by", "decided_at"].forEach((k) => { out[k] = r.getString(k); });
     return { ...out, mine: rec ? (out.kind === "bib" ? bibNow($app, rec) : requestNow(rec)) : json(r, "mine"), theirs: json(r, "theirs") };
   };
-  const odd = $app.findRecordsByFilter("participants", "event_id = {:e} && odd_id != ''", "bib_number", 200, 0, E).map((p) => {
-    const u = find($app, "participant_status_updates", p.getString("odd_id"));
-    return u ? { id: u.id, participant_id: p.id, name: p.getString("runner_name"), flag: p.getString("odd_flag"), ...bibNow($app, u) } : null;
+  const ids = {};
+  far.forEach((x) => { ids[x.id] = x; });
+  const odd = far.map((x) => $app.findRecordById("participants", x.id)).concat($app.findRecordsByFilter("participants", "event_id = {:e} && odd_id != ''", "bib_number", 200, 0, E).filter((p) => !ids[p.id])).map((p) => {
+    const x = ids[p.id], u = find($app, "participant_status_updates", x ? x.odd_id : p.getString("odd_id"));
+    return u ? { id: u.id, participant_id: p.id, name: p.getString("runner_name"), flag: x ? x.odd_flag : p.getString("odd_flag"), ...(x ? { missed: x.missed } : {}), ...bibNow($app, u) } : null;
   }).filter(Boolean);
   const doubles = $app.findRecordsByFilter("resource_requests", "event_id = {:e} && duplicate_of != ''", "created_date", 200, 0, E).map((r) => {
     const other = find($app, "resource_requests", r.getString("duplicate_of"));

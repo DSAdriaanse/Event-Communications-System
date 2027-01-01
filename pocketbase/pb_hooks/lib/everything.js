@@ -15,7 +15,7 @@ const NOT_PRINTED = {
   resource_requests: { ...COMMON, relay_code: SELF, phone_id: SELF, device: SELF, duplicate_of: ID },
   bulletins: { ...COMMON, event_log_id: ID },
   event_logs: { ...COMMON, task_id: ID, batch: SELF, batch_at: SELF },
-  participants: { ...COMMON, bib_key: SELF, race_id: ID, current_stop_id: ID, current_location_station_id: ID, odd_id: ID, pace_from: SELF, pace_to: SELF },
+  participants: { ...COMMON, bib_key: SELF, race_id: ID, current_stop_id: ID, current_location_station_id: ID, odd_id: ID, pace_from: SELF, pace_to: SELF, leap: SELF },
   participant_status_updates: { ...COMMON, participant_id: ID, aide_station_id: ID, stop_id: ID, stop_fixed: SELF, client_id: SELF, bib_number: "printed above the entries of a bib" },
   event_documents: COMMON,
   event_overlays: { ...COMMON, color: MAP, waypoint_color: MAP, waypoint_shape: MAP, track_colors: MAP, hidden_tracks: MAP },

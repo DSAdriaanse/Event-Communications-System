@@ -111,6 +111,9 @@ function plan(out, race, course, ahead, t, mile, arrive) {
 
 const ORDER = ["pinned", "overdue", "long", "late", "checked", "in", "ok", "waiting", "unknown", "end"];
 
+/** The participants, with those who were seen where they can hardly be as they stand without that entry (server: skipped in lib/tracking.js). */
+export const withoutSkipped = (participants, skipped) => (skipped?.length ? participants.map((p) => { const s = skipped.find((x) => x.id === p.id); return s ? { ...p, ...s } : p; }) : participants);
+
 /** Everybody who is watched, most urgent first: [{ p, race, w }]. */
 export function watchAll(participants, races, stops, t) {
   const byRace = {};
