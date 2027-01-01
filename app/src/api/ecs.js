@@ -283,6 +283,8 @@ export async function stationReports(eventId) {
   return res.json();
 }
 
+/** A table of the Event Data Editor: all of it or nothing (server: lib/datatable.js). */
+export const saveDataTable = async (body) => { mayEdit(true); return post('/api/ecs/data-table', body, 'Could not save the table'); };
 /** Numbers about the whole event, for the Dashboard (server: lib/stats.js). */
 export const eventStats = (eventId) => ask(`/api/ecs/event-stats?eventId=${encodeURIComponent(eventId)}`);
 
