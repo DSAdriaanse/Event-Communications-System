@@ -143,6 +143,7 @@ function decide(e) {
       deleted: { mine: "stays deleted", theirs: "device record restored" },
       unheard: theirs.bib ? { mine: "NCO record kept, device record deleted", theirs: "device record kept, NCO record deleted", both: "both records kept" } : { mine: "NCO record kept, although the device does not have it", theirs: "NCO record deleted, it was heard wrong" },
       changed: { mine: "NCO record kept", theirs: "device record used", both: "both records kept" },
+      station: { mine: "NCO record kept", theirs: "device record used", both: "both records kept" },
       time: { mine: "NCO record kept", theirs: "device record used", both: "both records kept" },
     }[reason][decision];
     entries.log(tx, eventId, label, { from_station: r.getString("station_name"), from_callsign: by, content: `[Review] ${reason === "unheard" ? `Bib ${mine.bib}` : about}: ${what}.` });

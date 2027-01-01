@@ -29,7 +29,7 @@ const NOT_PRINTED = {
 };
 
 const FLAG = { off_course: "not on the course of this race", too_soon: "too soon to be right", backwards: "was past there before" };
-const REASON = { deleted: "Deleted by net control, then the device's copy arrived", changed: "Corrected by net control, then the device's copy arrived", time: "The two times are more than 5 minutes apart", unheard: "Net control has it, but it was not on the device's sheet" };
+const REASON = { deleted: "Deleted by net control, then the device's copy arrived", changed: "Corrected by net control, then the device's copy arrived", station: "Net control has it at another station, at the same time", time: "The two times are more than 5 minutes apart", unheard: "Net control has it, but it was not on the device's sheet" };
 const ANSWER = { mine: "NCO record kept", theirs: "device record kept", both: "both kept" };
 const COLLECTION = { event_logs: "Log entry", participant_status_updates: "Bib entry", resource_requests: "Request" };
 const FIELD = { update_type: "entry", aide_station_name: "station", from_callsign: "from", from_station: "from station", to_station: "to", message_type: "message type", station_name: "station", runner_name: "name", bib_number: "bib", acknowledged_by: "acknowledged by", requested_by: "requested by", fulfilled_by: "fulfilled by", recorded_by: "recorded by", check_status: "check", check_until: "until", made_at: "made at", form_code: "form" };

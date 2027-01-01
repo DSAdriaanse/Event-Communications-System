@@ -7,7 +7,7 @@ import RelaySheet from "@/components/bibtracker/RelaySheet";
 import { fetchPrefix } from "@/api/ecs";
 import { useOffline } from "@/api/live";
 import { setWorkOffline, useWorkOffline } from "@/api/workOffline";
-import { confirmNeeded, discard, flush, tryAgain, useOutbox } from "@/lib/outbox";
+import { confirmNeeded, flush, takeBack, tryAgain, useOutbox } from "@/lib/outbox";
 import { isEmergency, mustAsk, offlineLevel, preparePrefix, toRelay } from "@/lib/relay";
 import { typeLabel } from "@/lib/sightings";
 import { formatEventTime } from "@/lib/eventTime";
@@ -59,7 +59,7 @@ export default function Outbox({ tz, event, stations, stationId, sheet = false, 
   const refused = entries.filter((e) => e.refused), waiting = entries.length - refused.length;
   const urgent = entries.filter((e) => isEmergency(e) && !e.relayed && (e.refused || t - e.queued > 3000 || problem)), asks = entries.filter((e) => !e.refused && e.askedAt && mustAsk(e, t));
   const time = (e) => formatEventTime(e.at, zone, false);
-  const drop = (e) => { if (confirm(`Delete ${e.kind ? `"${words(e)[0]}"` : `bib ${words(e)[0]}`}, ${time(e)}? It was never sent.`)) discard(e.clientId); };
+  const drop = (e) => { if (confirm(`Delete ${e.kind ? `"${words(e)[0]}"` : `bib ${words(e)[0]}`}, ${time(e)}? It is not sent${e.tried && !["check", "task"].includes(e.kind) ? ", and taken back if it reached net control after all" : ""}.`)) takeBack(e); };
   const red = refused.length || level === 2;
   return (
     <div className={`space-y-2 ${className}`}>

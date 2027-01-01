@@ -156,5 +156,58 @@ check((await ask("Ice", 40, "CB-A4")).joined && (await all("resource_requests", 
 await ask("Towels", 5, "", { device: "d8" }); await ask("Towels", 4, "", { device: "d9" });
 check((await list()).j.doubles.length >= 1, "requests that look the same are on the page too", (await list()).j.doubles);
 
+console.log("--- what the second simulated race brought out");
+{ // a bib that was heard wrong: net control deletes it and types the right one in, then the phone's copy comes
+  await form("CB-A20", bib("310", 50)); await call("DELETE", R("participant_status_updates", (await seen("310"))[0].id), t);
+  await phone("301", 50, { held: 0 }); const j = await phone("301", 49.5, { sheet: "CB-A20", last: true }), s = await seen("301");
+  check(j.joined && s.length === 1 && near(s[0].timestamp, 49.5), "typed in by net control, then the phone's copy: one entry, with the phone's time", [j, s]); }
+{ // a paper list: read over the radio, and typed in at the station afterwards
+  await form("", bib("302", 40)); const j = await phone("302", 40, { held: 0 });
+  check(j.joined && (await seen("302")).length === 1, "read from paper, then typed in with its time: once", j); }
+{ const a = await phone("303", 0, { held: 0 }), b = await phone("303", 0, { held: 0 });
+  check(!a.joined && !b.joined && (await seen("303")).length === 2, "two people who see the same runner now are two entries, as before"); }
+{ // another phone's sheet
+  await form("CB-A21", bib("304", 30)); const other = await phone("304", 26, { sheet: "CB-B7" }), own = await phone("304", 30, { sheet: "CB-A21", last: true });
+  check(!other.joined && own.joined && (await seen("304")).length === 2, "a phone's copy goes with its own sheet, not with that of another phone", [other, own]); }
+{ // the whole form for the wrong station, with a code that does not say so
+  const r = (await call("POST", "/api/ecs/relay-form", t, { clientId: id(), eventId: A.id, stationId: fr.id, readBy: "T", sheet: "A30", rows: [{ kind: "bib", id: id().slice(0, 15), bib: "305", type: "Seen", at: ago(20) }] })).j;
+  const j = await phone("305", 20, { sheet: "CB-A30" }), rv = (await open()).find((x) => x.reason === "station");
+  check(r.code && j.review && rv?.mine.station_name === "Freeman" && rv.theirs.station_name === "Casa Blanca", "the same bib at two stations in one minute waits on Review", [j, rv]);
+  await answer(rv, "theirs"); const s = await seen("305");
+  check(s.length === 1 && s[0].aide_station_name === "Casa Blanca", "and the device's station is right when a person says so", s);
+  const w = await call("POST", "/api/ecs/relay-form", t, { clientId: id(), eventId: A.id, stationId: fr.id, readBy: "T", sheet: "CB-A31", rows: [{ kind: "bib", id: id().slice(0, 15), bib: "306", type: "Seen", at: ago(20) }] });
+  check(w.s === 400 && /is from Casa Blanca, not from Freeman/.test(w.j.message) && !(await seen("306")).length, "a full code of another station is refused", w.j); }
+{ // one sheet, saved for the wrong station and then for the right one
+  const at2 = (station, sheet) => call("POST", "/api/ecs/relay-form", t, { clientId: id(), eventId: A.id, stationId: station, readBy: "T", sheet, rows: [{ kind: "bib", id: id().slice(0, 15), bib: "312", type: "Seen", at: ago(14) }] });
+  await at2(fr.id, "A33"); await at2(st.id, "CB-A33"); const rv = (await open()).find((x) => x.mine.bib === "312");
+  check(rv?.mine.station_name === "Casa Blanca" && rv.theirs.station_name === "Freeman", "the same sheet saved for two stations waits on Review", rv);
+  await answer(rv, "mine"); const s = await seen("312"); check(s.length === 1 && s[0].aide_station_name === "Casa Blanca", "and one of the two goes", s); }
+{ // the code was heard as another phone's sheet, which is complete already
+  await phone("320", 9, { sheet: "CB-A35", last: true }); await form("CB-A35", bib("321", 8)); const asks = (await open()).some((x) => x.mine.bib === "321");
+  const j = await phone("321", 8, { sheet: "CB-C35", last: true }), s = await seen("321");
+  check(asks && j.joined && s.length === 1 && !(await open()).some((x) => x.mine.bib === "321"), "the right phone's copy answers the question by itself", [asks, j, s]); }
+{ // messages
+  const say = (sheet, content, m = 15) => form(sheet, { kind: "message", content, priority: "Routine", m }), logs = async (x) => (await all("event_logs", ` && content~"${x}"`)).filter((l) => l.type === "communication");
+  const send = (content, m, sheet) => call("POST", "/api/ecs/entry", t, { kind: "log", clientId: id(), eventId: A.id, at: ago(m), sheet, device: "d1", data: { type: "communication", content, from_callsign: "T", from_station: "Casa Blanca", to_station: "Net Control", priority: "Routine" } });
+  await say("CB-A40", "Tree down at mile 12"); await say("CB-A41", "Tree down at mile 12"); await say("", "tree down at mile 12"); await send("Tree down at mile 12", 15, "CB-A42");
+  check((await logs("down at mile 12")).length === 1, "a message that is read twice, and then sent, is there once", await logs("down at mile 12"));
+  await say("CB-A43", "Gate closed", 10); await say("CB-A44", "Gate closed", 5);
+  check((await logs("Gate closed")).length === 2, "the same words at another time are another message"); }
+{ // the same text loaded twice, after its request was joined with the phone's copy
+  const lines = { kind: "request", type: "Water", item: "Cooler lids", m: 9, id: "samelineloadedx" }, send = async () => (await call("POST", "/api/ecs/relay-form", t, { clientId: id(), eventId: A.id, stationId: st.id, readBy: "T", sheet: "CB-A48", again: true, rows: [{ ...lines, at: ago(9) }] }));
+  await ask("Cooler lids", 9, "CB-A48"); const a = await send(), b = await send();
+  check(a.s === 200 && b.s === 200 && (await all("resource_requests", ' && item="Cooler lids"')).length === 1, "a text that is loaded twice, with a request that the phone sent too", [a, b]); }
+{ // undone on a device that got no answer
+  const back = (clientId, kind = "bib") => call("POST", "/api/ecs/take-back", t, { eventId: A.id, clientId, kind });
+  const a = id(); await phone("307", 0, { clientId: a, held: 0 }); await back(a);
+  check(!(await seen("307")).length && !(await all("participants", ' && bib_number="307"')).length, "taken back: the entry goes, and the bib that was only there for it");
+  const b = id(); await back(b); await phone("308", 0, { clientId: b, held: 0 });
+  check(!(await seen("308")).length, "taken back before it arrives: it is not saved anymore");
+  const c = id(); await form("CB-A50", bib("309", 12)); await phone("309", 12, { clientId: c, sheet: "CB-A50" }); const k = await back(c);
+  check(k.j.kept && (await seen("309")).length === 1, "net control has it by radio too: it stays", k.j);
+  const r = id(); await call("POST", "/api/ecs/entry", t, { kind: "request", clientId: r, eventId: A.id, at: ago(0), device: "d1", data: { via: "phone", type: "Water", item: "Hoses", station_name: "Casa Blanca" } }); await back(r, "request");
+  check((await all("resource_requests", ' && item="Hoses"'))[0]?.status === "Cancelled", "a request that is taken back is cancelled, not gone");
+  check((await call("POST", "/api/ecs/take-back", B.t, { eventId: A.id, clientId: r, kind: "request" })).s === 403, "not from another event"); }
+
 console.log(failed ? `${failed} FAILED` : "ALL PASSED");
 process.exit(failed ? 1 : 0);

@@ -1,5 +1,8 @@
 // The time, from the server. A phone or laptop with a wrong clock still shows and records the right time.
-let offset = 0;   // server minus this device, in ms
+// Kept on the device: one that is opened again without a connection still knows how far its clock is off.
+const KEY = "ecs_clock";
+const known = () => { try { return Number(localStorage.getItem(KEY)) || 0; } catch { return 0; } };
+let offset = known();   // server minus this device, in ms
 let lastSync = 0;
 
 async function sync() {
@@ -11,6 +14,7 @@ async function sync() {
     if (Number.isNaN(server) || t1 - t0 > 5000) return;
     const off = server + 500 - (t0 + t1) / 2;    // the header has whole seconds
     offset = Math.abs(off) < 2000 ? 0 : off;
+    try { localStorage.setItem(KEY, String(offset)); } catch { /* private mode: until it is closed */ }
   } catch { /* no connection: keep the last known difference */ }
 }
 

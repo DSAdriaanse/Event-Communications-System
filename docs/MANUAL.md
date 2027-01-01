@@ -368,6 +368,7 @@ Entries that reached net control in two versions that do not agree, for example 
 | Two times more than 5 minutes apart | Read or typed wrong |
 | A bib on the form that is not on the phone's sheet | Heard wrong |
 | Net control changed or deleted an entry before the phone's copy came in | A correction that the phone does not know |
+| The same bib at two stations in one minute | The form was saved for the wrong station |
 | Two requests that look the same | Entered by two people |
 
 Choose **Keep NCO record** or **Keep device record**. Every decision is in the log.

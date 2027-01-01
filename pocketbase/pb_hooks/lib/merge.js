@@ -61,11 +61,17 @@ function merge(tx, eventId, w, answers) {
   names.forEach((c) => { const r = w.rows[c]; [].concat(r.added, r.deleted, ...r.changed).forEach((x) => { if (x.length !== col(c).length || !/^[a-zA-Z0-9]{1,40}$/.test(val(c, x, "id")) || val(c, x, key(c)) !== eventId) throw new BadRequestError("This is not work on this event."); }); });
 
   // ---- 1. lines from devices that net control also has by radio: out, for now
-  const heard = (w.rows.arrivals || { added: [] }).added.map((r) => { const o = {}; col("arrivals").forEach((k, i) => { o[k] = r[i]; }); return o; }).filter((a) => a.via === "radio" && !a.joined);
+  const heard = (w.rows.arrivals || { added: [] }).added.map((r) => { const o = {}; col("arrivals").forEach((k, i) => { o[k] = r[i]; }); return o; }).filter((a) => !a.joined && (a.via === "radio" || (a.kind === "bib" && !a.via && (JSON.parse(a.data || "{}") || {}).hand)));
   const logs = {}, sheets = {}, bibs = {}, wants = heard.filter((a) => a.kind === "request").map((a) => ({ type: a.key, at: ms(a.at), station: (JSON.parse(a.data || "{}") || {}).station_name }));
   heard.forEach((a) => { if (a.sheet) sheets[a.sheet] = true; if (a.kind === "bib") (bibs[a.key] = bibs[a.key] || []).push(ms(a.at)); });
+  // the same bib in the same minute at another station: see tracking.js
+  const who = (key) => { const k = String(key).split("|"); return `${k[0]}|${k.slice(2).join("|")}`; }, minutes = {};
+  heard.forEach((a) => { if (a.kind === "bib" && a.via) (minutes[who(a.key)] = minutes[who(a.key)] || []).push(ms(a.at)); });
+  const said = heard.filter((a) => a.kind === "log").map((a) => ms(a.at));
   const again = !heard.length ? [] : tx.findRecordsByFilter("arrivals", "event_id = {:e} && joined = '' && (via = 'phone' || via = '') && (kind = 'bib' || kind = 'request' || kind = 'log')", "@rowid", 0, 0, { e: eventId })
     .filter((a) => (a.getString("sheet") && sheets[a.getString("sheet")]) || (a.getString("kind") === "bib" && (bibs[a.getString("key")] || []).some((t) => Math.abs(t - ms(a.getString("at"))) <= (a.getString("via") ? HEARD_MS : EARLY_MS)))
+      || (a.getString("kind") === "bib" && a.getString("via") === "phone" && (minutes[who(a.getString("key"))] || []).some((t) => Math.abs(t - ms(a.getString("at"))) <= MIN))
+      || (a.getString("kind") === "log" && said.some((t) => Math.abs(t - ms(a.getString("at"))) <= MIN))
       // one that only looks like a request of net control is marked when it comes second
       || (a.getString("kind") === "request" && wants.some((x) => x.type === a.getString("key") && Math.abs(x.at - ms(a.getString("at"))) <= ALIKE_MS && x.station === review.json(a, "data").station_name)))
     .map((a) => takeOut(a)).filter(Boolean);
@@ -214,7 +220,7 @@ function merge(tx, eventId, w, answers) {
     const last = tx.findRecordsByFilter("event_logs", "event_id = {:e}", "-@rowid", 1, 0, { e: eventId })[0];
     const c = { id: l.id, eventId, now: Date.now(), at: l.at, callsign: "", label: l.label, sheet: l.sheet, last: l.last, heard: "", relayed: 0, unconfirmed: false, device: l.rec.device || "", quiet: true };
     let got;
-    if (l.kind === "bib") got = tracking.record(tx, { eventId, bib: l.data.bib, type: l.data.type, station: find(tx, "aide_stations", l.data.station), at: l.at, now: c.now, comment: l.data.comment, by: l.data.by, label: l.label, clientId: l.id, form: "", sheet: l.sheet, last: l.last, held: 24 * 60 * MIN, quiet: true }, e);
+    if (l.kind === "bib") got = tracking.record(tx, { eventId, bib: l.data.bib, type: l.data.type, station: find(tx, "aide_stations", l.data.station), at: l.at, now: c.now, comment: l.data.comment, by: l.data.by, label: l.label, clientId: l.id, form: "", sheet: l.sheet, last: l.last, held: 24 * 60 * MIN, quiet: true, hand: !!l.data.hand }, e);
     else if (l.kind === "request") {
       got = entries.request(tx, { ...c, data: { ...l.data, via: "phone", status: l.rec.status, fulfilled_by: l.rec.fulfilled_by } });
       // its line in the log: the one from before, or none when net control's is there

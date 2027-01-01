@@ -291,7 +291,9 @@ function record(tx, c, e) {
     const u = findOrNull(tx, "participant_status_updates", same.getString("record_id")), who = u && findOrNull(tx, "participants", u.getString("participant_id"));
     return who ? { ...describe(tx, who, u), repeated: true } : { bib, name: "", type, timestamp: iso(at), flag: "", visit: null, repeated: true };
   }
-  const data = { bib, type, station: stationId, station_name: place, at: iso(at), comment, by: c.by, ...(c.anyway ? { anyway: true } : {}) };
+  // typed in afterwards with its time, by net control or from a paper list
+  const hand = c.hand !== undefined ? !!c.hand : !form && !waited && !c.decided && c.now - at > entries.LATE_MS;
+  const data = { bib, type, station: stationId, station_name: place, at: iso(at), comment, by: c.by, ...(c.anyway ? { anyway: true } : {}), ...(hand ? { hand: true } : {}) };
   const line = { kind: "bib", client_id: clientId, via: form ? "radio" : waited ? "phone" : "", sheet, form, key: review.bibKey(type, stationId, bib), at, data, last: !!c.last };
   const count = (what) => { if (!form && !c.decided && !c.quiet) entries.catchUp(tx, eventId, place, "bibs", at, label, c.held, what); };
   const hold = (reason, first, rec) => {
@@ -308,9 +310,10 @@ function record(tx, c, e) {
     .filter((r) => near(r) <= max).sort((x, y) => near(x) - near(y)));
 
   // the phone got its connection back while net control was still typing the form: it is here already
-  let early = form && !c.anyway && !c.decided ? here("form_code != {:f}", EARLY_MS)[0] : null;
   // from the same sheet it is the same one, also when the time was heard wrong
-  if (!early && form && sheet && !c.anyway && !c.decided) early = here("form_code = ''", HEARD_MS).filter((r) => { const own = review.lineOf(tx, r.id, "phone").line; return !!own && own.getString("sheet") === sheet; })[0] || null;
+  let early = null;
+  if (form && sheet && !c.anyway && !c.decided) early = here("form_code = ''", HEARD_MS).filter((r) => { const own = review.lineOf(tx, r.id, "phone").line; return !!own && own.getString("sheet") === sheet; })[0] || null;
+  if (!early && form && !c.anyway && !c.decided) early = here("form_code != {:f}", EARLY_MS)[0] || null;
   if (!early && form && sheet && station && !c.decided) {
     // the same, but it was logged without a station
     const bare = review.lines(tx, eventId, "kind = 'bib' && via = 'phone' && sheet = {:s} && key = {:k}", { s: sheet, k: review.bibKey(type, "", bib) }, at)
@@ -325,10 +328,24 @@ function record(tx, c, e) {
     return { ...describe(tx, p, early), joined: true };
   }
 
+  // typed in by hand, and here already: by radio, or from a device
+  const typed = hand && !isNew ? here("id != ''", EARLY_MS)[0] : null;
+  if (typed) {
+    const old = typed.getString("comment"), own = review.lineOf(tx, typed.id, "radio").line || review.lineOf(tx, typed.id, "phone").line;
+    if (comment && old.indexOf(comment) < 0) { typed.set("comment", [old, comment].filter(Boolean).join("; ")); tx.save(typed); }
+    review.arrived(tx, eventId, { ...line, record_id: typed.id, joined: own ? own.getString("client_id") : "copy" });      // own can still get its second copy
+    return { ...describe(tx, p, typed), joined: true };
+  }
+
   // Net control heard this one on the radio before the phone could send it: one entry, with the phone's time.
   let u = null;
   if (!form && waited && !c.decided) {
-    const heard = here("via = 'radio'", HEARD_MS).map((r) => ({ r, ...review.lineOf(tx, r.id, "radio") })).filter((x) => !x.gone)[0];
+    // Another phone's sheet is another entry, unless the time says otherwise: a sheet code can be heard wrong.
+    const from = (x) => (x.line ? x.line.getString("sheet") : ""), own = (x) => !!sheet && from(x) === sheet, phoneOf = (code) => code.replace(/\d+$/, "");
+    // Review asks whether it was heard wrong, because the code said another phone's sheet. This copy is the answer.
+    const asked = (r) => (near(r) > 60 * 1000 ? null : tx.findRecordsByFilter("arrivals", "record_id = {:r} && via = 'radio' && joined = 'review'", "", 1, 0, { r: r.id })[0]);
+    const heard = here("via = 'radio'", HEARD_MS).map((r) => { const l = review.lineOf(tx, r.id, "radio"), line = l.line || asked(r); return { r, line, gone: l.gone && !line }; }).filter((x) => !x.gone && (!sheet || !from(x) || phoneOf(from(x)) === phoneOf(sheet) || near(x.r) <= 60 * 1000))
+      .sort((a, b) => own(b) - own(a) || near(a.r) - near(b.r))[0];
     if (heard) {
       u = heard.r;
       const was = heard.line ? review.json(heard.line, "data") : null, edited = !!was && review.timeEdited(review.bibNow(tx, u), was);
@@ -338,12 +355,41 @@ function record(tx, c, e) {
       if (comment && old.indexOf(comment) < 0) u.set("comment", [old, comment].filter(Boolean).join("; "));
       tx.save(u);
       if (before !== stamp) require(`${__hooks}/lib/changes.js`).write({ app: tx, auth: e.auth, requestInfo: () => e.requestInfo() }, u, "update", { timestamp: before }, { timestamp: stamp });
+      if (heard.line && heard.line.getString("joined") === "review") tx.findRecordsByFilter("reviews", "event_id = {:e} && arrival_id = {:a} && decision = ''", "", 0, 0, { e: eventId, a: heard.line.id }).forEach((x) => tx.delete(x));
       review.join(tx, heard.line, clientId);
       review.arrived(tx, eventId, { ...line, record_id: u.id, joined: heard.line ? heard.line.getString("client_id") : "copy" });
       count("here");
       return { ...describe(tx, tx.findRecordById("participants", p.id), tx.findRecordById("participant_status_updates", u.id)), isNew, joined: true };
     }
   }
+
+  // Net control typed this one in by hand, for example after it deleted a bib that was heard wrong.
+  if (!form && (waited || c.hand) && !c.decided && !isNew) {
+    const made = here("via = ''", EARLY_MS).map((r) => ({ r, line: review.lineOf(tx, r.id, "").line })).filter((x) => x.line && review.json(x.line, "data").hand)[0];
+    if (made) {
+      u = made.r;
+      const edited = review.timeEdited(review.bibNow(tx, u), review.json(made.line, "data")), old = u.getString("comment");
+      if (!edited && !c.hand) u.set("timestamp", iso(at));
+      u.set("client_id", clientId);
+      if (comment && old.indexOf(comment) < 0) u.set("comment", [old, comment].filter(Boolean).join("; "));
+      tx.save(u);
+      review.join(tx, made.line, clientId);
+      review.arrived(tx, eventId, { ...line, record_id: u.id, joined: made.line.getString("client_id") });
+      count("here");
+      return { ...describe(tx, tx.findRecordById("participants", p.id), tx.findRecordById("participant_status_updates", u.id)), isNew, joined: true };
+    }
+  }
+
+  // Nobody is at two stations in the same minute: the whole form was probably saved for the wrong station.
+  const elsewhere = () => {
+    if (!stationId || isNew || c.anyway || c.decided || c.hand) return null;
+    for (const r of tx.findRecordsByFilter("participant_status_updates", "participant_id = {:p} && update_type = {:t} && aide_station_id != '' && aide_station_id != {:s}", "", 0, 0, { p: p.id, t: type, s: stationId }).filter((x) => near(x) <= 60 * 1000)) {
+      // also when one sheet was saved twice, for two stations
+      const said = review.lineOf(tx, r.id, "radio").line, l = form ? review.lineOf(tx, r.id, "phone").line || (said && said.getString("form") !== form ? said : null) : said, d = l && review.json(l, "data");
+      if (l && !review.bibEdited(review.bibNow(tx, r), d)) return { l, d, rec: r };
+    }
+    return null;
+  };
 
   // The same line came the other way, and net control corrected or deleted it since.
   if (!c.anyway && !c.decided && (form ? sheet : waited)) {
@@ -356,6 +402,9 @@ function record(tx, c, e) {
     }
   }
 
+  const other = form || waited ? elsewhere() : null;
+  if (other && !form) return hold("station", other.l, other.rec);
+
   p = p || bibOf(tx, eventId, bib, label);
   u = new Record(tx.findCollectionByNameOrId("participant_status_updates"));
   const values = {
@@ -364,7 +413,11 @@ function record(tx, c, e) {
   };
   Object.keys(values).forEach((k) => u.set(k, values[k]));
   tx.save(u);                                                // the record hook works out the rest
-  if (!c.decided) review.arrived(tx, eventId, { ...line, record_id: u.id });
+  const kept = c.decided ? null : review.arrived(tx, eventId, { ...line, record_id: u.id });
+  if (other) {
+    review.hold(tx, eventId, { kind: "bib", reason: "unheard", line: kept, recordId: u.id, mine: review.bibNow(tx, u), theirs: { ...other.d, record: other.rec.id }, sheet, form, arrivalId: kept.id });
+    review.join(tx, kept, "review");
+  }
   count();
   return { ...describe(tx, tx.findRecordById("participants", p.id), tx.findRecordById("participant_status_updates", u.id)), isNew };
 }
