@@ -464,7 +464,7 @@ function takeBack(e) {
   return e.json(200, out);
 }
 
-/** GET /api/ecs/station-reports?eventId= -> { stations: { id: when the server last got a bib entry from there }, catchingUp: [text] } */
+/** GET /api/ecs/station-reports?eventId= -> { stations: { id: when the server last got a bib entry from there }, catchingUp: [text], skipped: see tracking.js } */
 function stationReports(e) {
   const eventId = String(e.request.url.query().get("eventId") || "");
   require(`${__hooks}/lib/tracking.js`).access(e, eventId);
@@ -472,7 +472,7 @@ function stationReports(e) {
   $app.db().newQuery("SELECT aide_station_id AS id, MAX(created_date) AS last FROM participant_status_updates WHERE event_id = {:e} AND aide_station_id != '' GROUP BY aide_station_id").bind({ e: eventId }).all(rows);
   rows.forEach((r) => { stations[r.id] = String(r.last).replace(" ", "T"); });
   const catchingUp = $app.findRecordsByFilter("event_logs", "event_id = {:e} && batch_at >= {:t}", "-batch_at", 10, 0, { e: eventId, t: iso(Date.now() - BATCH_GAP_MS) }).map((r) => r.getString("content").replace("[Catching up] ", ""));
-  return e.json(200, { stations, catchingUp });
+  return e.json(200, { stations, catchingUp, skipped: require(`${__hooks}/lib/tracking.js`).allSkipped($app, eventId) });
 }
 
 module.exports = { LATE_MS, catchUp, entry, log, message, reconcile, request, requestAgain, relayForm, relayPrefix, stationCode, stationOfSheet, stationReports, takeBack };

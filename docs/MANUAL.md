@@ -393,7 +393,7 @@ flowchart TB
 - **Too long in a station**: logged IN more than 4 hours ago, and no OUT. Ask the station. If they left, press **Check**, **Has left**, and give the time. If they sleep there, press **Resting**.
 - **Behind**: not expected to make a closing gate. It also shows by when a runner in a station has to leave.
 - **On the way** and **In a station**: everybody else.
-- **Check these entries**: a last entry that can not be right. Press **Entry is right**, or delete it.
+- **Check these entries**: a last entry that can not be right, or a bib that two or more stations on the way did not see although they logged others. Until you decide, the runner stays overdue. Press **Entry is right**, or delete it.
 - **Check** records what you found out. "Seen near mile" starts the clock from there.
 - **Timing report**: the same for everybody, to print.
 
@@ -973,6 +973,7 @@ The server makes a backup each hour in `/var/backups/ecs`, and keeps them for 14
 | The callsign is not in the list | Choose **Someone else...** and type it. Add it under Personnel later |
 | A runner is at the wrong station | Open the bib on Bib Entry, and correct the entry with the wrong station or time |
 | The same bib is there twice | Bib Entry offers to merge them |
+| "Stations in between logged others, but not this bib" | Look at the bib again. If it is right, press **Entry is right** |
 | Many runners are overdue at once | The station stopped reporting, or the start time of the race is wrong |
 | Timing is empty | The race needs a start time, an expected pace and a course, and the bibs have to be in that race |
 | Timing is closed | You are offline |

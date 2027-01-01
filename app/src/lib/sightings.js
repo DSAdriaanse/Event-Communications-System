@@ -11,6 +11,7 @@ export const typeLabel = (t) => TYPE_LABEL[t] || t;
 export const FLAG_TEXT = {
   too_soon: "Too fast to get here since the last entry. Wrong bib, wrong time, or a ride?",
   off_course: "This station is not on their course. Wrong bib or wrong race?",
+  skipped: "Stations in between logged others, but not this bib. Wrong bib?",
   backwards: "They were already past this station. Wrong bib or wrong time?",
 };
 

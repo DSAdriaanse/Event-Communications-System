@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, Check, Loader2 } from "lucide-react";
-import { db, fetchRows, makeStationUpdate } from "@/api/ecs";
+import { db, fetchRows, makeStationUpdate, stationReports } from "@/api/ecs";
 import CarryText from "@/components/CarryText";
 import { useEvent } from "@/components/EventContext";
 import { now, startClock } from "@/lib/clock";
@@ -9,7 +9,7 @@ import { formatEventDateTime } from "@/lib/eventTime";
 import { namesIn } from "@/lib/exchange";
 import { steady } from "@/lib/steady";
 import { changes, stateFor, updateRef, writeUpdate } from "@/lib/update";
-import { watchAll } from "@/lib/watch";
+import { watchAll, withoutSkipped } from "@/lib/watch";
 import { useWho } from "@/lib/who";
 
 const card = "bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3";
@@ -39,7 +39,8 @@ function Updates({ event, races }) {
     const load = async () => {
       try {
         const [stations, participants, stops, requests, logs, assignments, frequencies, forms, bulletins] = await Promise.all([db.aideStations.filter(E), db.participants.filter(E), db.raceStops.filter(E, "position"), db.resourceRequests.filter(E), db.eventLogs.filter({ ...E, type: "communication" }, "-created_date", 1000), db.assignments.filter(E), db.frequencies.filter(E), db.relayForms.filter(E, "-at"), db.bulletins.filter(E)]);
-        if (!gone) { setData({ stations, participants, stops, requests, logs, assignments, frequencies, forms, bulletins }); setT(now().getTime()); }
+        const { skipped } = await stationReports(event.id);
+        if (!gone) { setData({ stations, participants: withoutSkipped(participants, skipped), stops, requests, logs, assignments, frequencies, forms, bulletins }); setT(now().getTime()); }
       } catch { /* no connection: what is here stays */ }
     };
     load();

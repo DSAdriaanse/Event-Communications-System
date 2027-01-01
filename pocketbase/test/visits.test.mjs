@@ -54,5 +54,9 @@ is("no start time", pace(line, ["1 Out 4"], { start: null }), "0 mph, clock 4 at
 is("a leg nobody can run says nothing about pace", pace(line, ["1 In 0.1", "1 Out 1", "2 In 5"], { fastMph: 12 }), "2.5 mph, clock - at 20, in 5");
 is("placed by hand before the start: the clock runs from the entry", pace(line, ["1 Out -1"], { fastMph: 12 }), "0 mph, clock -1 at 10, in -");
 is("nothing yet", pace(line, []), "0 mph, clock - at 0, in -");
+{ // what is worked out from the entries is never a question when net control's work goes back to the main server
+  const read = (f) => readFileSync(new URL(`../pb_hooks/lib/${f}`, import.meta.url), "utf8"), state = /function stateOf[\s\S]*?\n {2}return \{([\s\S]*?)\n {2}\};/.exec(read("tracking.js"))[1];
+  const fields = [...new Set([...state.matchAll(/(?:^|, |\n {4})([a-z_]+): /g)].map((m) => m[1])), "leap"].filter((f) => f !== "status"), known = /participants: \[([^\]]*)\]/.exec(read("merge.js").slice(read("merge.js").indexOf("current_location_station_id") - 40))[1];
+  is("all worked-out fields are known to lib/merge.js", String(fields.filter((f) => !known.includes(`"${f}"`))), ""); is("and there are many", String(fields.length > 18), "true"); }
 console.log(failed ? `${failed} FAILED` : "ALL PASSED");
 process.exit(failed ? 1 : 0);

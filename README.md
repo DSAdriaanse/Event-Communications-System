@@ -122,6 +122,9 @@ expected pace for everybody.
   counts too. Without these limits only closed gates are reported.
 - **Check these entries**: a bib's last entry does not fit, for example because it is faster than the race's **too fast** pace since the entry before. The clock keeps
   running from the last entry that fits, until somebody says **Entry is right** or deletes it. Three or more right after the start points at a wrong start time.
+- A bib that is seen further on, while **two or more stations in between logged others around that time but not this one**, is on that list too: it is probably somebody else's bib. Until
+  somebody decides, the runner stands as if the entry was not there, so a typo, also a mistyped FINISH, can not take an overdue runner off the list. Whoever enters it is told at once. It
+  goes away by itself when one of those stations sends its entry after all. A station that logged nobody around that time does not count.
 - **Check** records what net control found out: checking, seems OK, resting, no contact, needs help, search started, dropped. *Seems OK* and *Resting* take the
   runner off the list until a set time. *Needs help* and *Search started* stay on top until somebody closes them. The next sighting clears the rest.
   "Seen near mile" restarts the clock from there. Every check goes in the event log and the runner's history.

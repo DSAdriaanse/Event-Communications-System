@@ -110,9 +110,10 @@ function findOrNull(app, col, id) {
   try { return app.findRecordById(col, id); } catch (_) { return null; }
 }
 
-/** All entries of a bib in time order, matched to its course. */
-function matched(app, p) {
+/** All entries of a bib in time order, matched to its course. without: ids of entries to leave out. */
+function matched(app, p, without) {
   const all = app.findRecordsByFilter("participant_status_updates", "participant_id = {:p}", "", 0, 0, { p: p.id })
+    .filter((r) => !without || without.indexOf(r.id) < 0)
     .map((r) => ({ r, t: when(r), type: r.getString("update_type"), station: r.getString("aide_station_id"), name: r.getString("aide_station_name"), stopId: r.getString("stop_id"), fixed: r.getBool("stop_fixed") }))
     .sort((a, b) => a.t - b.t || (a.r.getString("created_date") < b.r.getString("created_date") ? -1 : 1));
   const race = findOrNull(app, "races", p.getString("race_id"));
@@ -130,12 +131,21 @@ function recompute(app, participantId, removedType) {
   const p = findOrNull(app, "participants", participantId);
   const event = p && findOrNull(app, "events", p.getString("event_id"));
   if (!event) return null;
-  const { all, places, stops, start, fastMph, m } = matched(app, p);
+  const x = matched(app, p), { places, stops, m } = x;
   places.forEach((s, i) => {
     const v = m.visits[i];
     if (put(s.r, { stop_id: v.stop >= 0 ? stops[v.stop].id : "", flag: v.flag })) app.save(s.r);
   });
+  const values = { ...stateOf(event, x), leap: String(leapOf(x).count) };
+  // Dropped and finished stay so until that entry is corrected. A status set by hand has no entry and is left alone.
+  if (!values.status && removedType && p.getString("status") === removedType) values.status = "Active";
+  if (!values.status) delete values.status;
+  if (put(p, values)) app.save(p);
+  return p;
+}
 
+/** Where a runner is, and their clock and pace, from the entries of matched(). status: "" when no entry says so. */
+function stateOf(event, { all, places, stops, start, fastMph, m }) {
   const g = progress(stops, places.map((s, i) => ({ stop: m.visits[i].stop, t: s.t, type: s.type })).filter((s) => s.stop >= 0), { start, fastMph, inOut: event.getString("tracking") === "InOut" });
 
   // Checks. One counts until the runner is seen again, except that help and searches stay until somebody closes them.
@@ -155,7 +165,8 @@ function recompute(app, participantId, removedType) {
   const here = located[located.length - 1];
   const odd = places.length && m.visits[places.length - 1].flag ? places[places.length - 1] : null;
   const timed = all.filter((s) => s.type !== "Comment" && s.type !== "Check");
-  const values = {
+  const ends = all.filter((s) => ENDS.indexOf(s.type) >= 0);
+  return {
     current_location_station_id: here ? here.station : "",
     current_location_name: here ? here.name : "",
     current_stop_id: m.at >= 0 ? stops[m.at].id : "",
@@ -166,13 +177,56 @@ function recompute(app, participantId, removedType) {
     check_status: check ? check.status : "", check_until: check ? check.r.getString("check_until") : "", check_at: check ? iso(check.t) : "",
     check_by: check ? check.r.getString("recorded_by") : "", check_comment: check ? check.r.getString("comment") : "",
     last_update_date: timed.length ? new Date(timed[timed.length - 1].t).toISOString() : "",
+    status: ends.length ? ends[ends.length - 1].type : "",
   };
-  // Dropped and finished stay so until that entry is corrected. A status set by hand has no entry and is left alone.
-  const ends = all.filter((s) => ENDS.indexOf(s.type) >= 0);
-  if (ends.length) values.status = ends[ends.length - 1].type;
-  else if (removedType && p.getString("status") === removedType) values.status = "Active";
-  if (put(p, values)) app.save(p);
-  return p;
+}
+
+/** The last step along the course: { count: stops without an entry in it, from, to (indexes), t0, t1 (ms), entries: those at the last stop }. */
+function leapOf({ places, stops, start, m }) {
+  const to = m.at, entries = places.filter((s, i) => m.visits[i].stop === to);
+  if (to < 1 || !entries.length || entries.some((s) => s.fixed)) return { count: 0 };
+  let from = start && stops[0].mile === 0 ? 0 : -1, t0 = start;
+  places.forEach((s, i) => { const k = m.visits[i].stop; if (k >= 0 && k < to) { from = k; t0 = s.t; } });
+  return { count: t0 === null ? 0 : to - from - 1, from, to, t0, t1: entries[0].t, entries };
+}
+
+const SKIP_STOPS = 2, AROUND_MS = 3 * HOUR, SEEN_THERE = 2;
+/**
+ * Seen further on, but not at two or more stations in between that did log others at the time: probably somebody else's bib. An entry like
+ * that must not take an overdue runner off the list. null, or how the runner stands without it: the fields of stateOf() and
+ *   odd_id, odd_flag "skipped", odd: { type, place, at }, missed: names of those stations
+ * A station that logged nobody around that time does not count, so stations without a connection do not put everybody here.
+ */
+function skipped(app, p) {
+  if (p.getInt("leap") < SKIP_STOPS) return null;
+  const event = findOrNull(app, "events", p.getString("event_id")), x = matched(app, p), leap = leapOf(x);
+  if (!event || leap.count < SKIP_STOPS) return null;
+  const a = x.stops[leap.from] || { mile: 0, station: "" }, b = x.stops[leap.to], missed = [];
+  x.stops.slice(leap.from + 1, leap.to).forEach((s) => {
+    if (!s.station || s.station === a.station || s.station === b.station || missed.indexOf(s.station) >= 0) return;
+    const pass = leap.t0 + (b.mile > a.mile ? (s.mile - a.mile) / (b.mile - a.mile) : 0) * (leap.t1 - leap.t0), n = new DynamicModel({ n: 0 });
+    app.db().newQuery("SELECT COUNT(DISTINCT participant_id) AS n FROM participant_status_updates WHERE event_id = {:e} AND aide_station_id = {:s} AND timestamp >= {:a} AND timestamp <= {:b} AND participant_id != {:p}")
+      .bind({ e: event.id, s: s.station, a: iso(pass - AROUND_MS), b: iso(pass + AROUND_MS), p: p.id }).one(n);
+    if (n.n >= SEEN_THERE) missed.push(s.station);
+  });
+  if (missed.length < SKIP_STOPS) return null;
+  const out = leap.entries.map((s) => s.r.id), first = leap.entries[0], rest = matched(app, p, out), state = stateOf(event, rest);
+  const ended = x.all.some((s) => ENDS.indexOf(s.type) >= 0);
+  return {
+    ...state, status: state.status || (ended ? "Active" : p.getString("status")), odd_id: first.r.id, odd_flag: "skipped",
+    odd: { type: first.type, place: first.name, at: iso(first.t) }, missed: missed.map((id) => { const s = findOrNull(app, "aide_stations", id); return s ? s.getString("name") : ""; }).filter(Boolean),
+  };
+}
+
+/** Everybody in the event for whom that is so: [{ id, ...skipped() }], with numbers as numbers. */
+function allSkipped(app, eventId) {
+  const NUMBERS = ["pace_mph", "pace_from", "pace_to", "clock_mile"];
+  return app.findRecordsByFilter("participants", "event_id = {:e} && leap >= {:n}", "bib_number", 300, 0, { e: eventId, n: SKIP_STOPS }).map((p) => {
+    const s = skipped(app, p);
+    if (!s) return null;
+    NUMBERS.forEach((k) => { s[k] = Number(s[k]) || 0; });
+    return { id: p.id, ...s };
+  }).filter(Boolean);
 }
 
 /** Everybody in an event: it switched between "seen" and in and out. */
@@ -254,6 +308,8 @@ function sighting(e) {
   $app.runInTransaction((tx) => {
     out = record(tx, { eventId, bib: text("bib", 100), type: text("type", 20), station, at, now, comment: text("comment", 2000), by: text("callsign", 40) || label, label, clientId: text("clientId", 64), form: "", sheet, last: !!b.last, held: Number(b.held) || 0 }, e);
     if (b.last) require(`${__hooks}/lib/review.js`).leftOver(tx, eventId, sheet);
+    const who = out.participant_id && !out.flag && findOrNull(tx, "participants", out.participant_id), odd = who ? skipped(tx, who) : null;
+    if (odd && odd.odd_id === out.id) { out.flag = "skipped"; out.missed = odd.missed; }
   });
   return e.json(200, out);
 }
@@ -438,7 +494,11 @@ function acceptSighting(e) {
     const { places, stops, m } = matched(tx, p);
     let i = places.findIndex((s) => s.r.id === u.id);
     if (i < 0) throw new BadRequestError("This entry has no place on a course.");
-    if (m.visits[i].flag) {
+    if (!m.visits[i].flag && m.visits[i].stop >= 0) {             // it fits, but stations in between did not see them
+      const r = places[i].r;
+      r.set("stop_id", stops[m.visits[i].stop].id); r.set("stop_fixed", true);
+      tx.save(r);
+    } else if (m.visits[i].flag) {
       while (i > 0 && m.visits[i - 1].flag && places[i - 1].station === places[i].station) i--;
       if (m.visits[i].guess < 0) throw new BadRequestError("This station is not on the bib's course. Change the bib's race or the entry's station.");
       const r = places[i].r;
@@ -532,4 +592,4 @@ function mergeBib(e) {
   return e.json(200, { merged });
 }
 
-module.exports = { access, bibOf, matchVisits, progress, recompute, recomputeRace, recomputeEvent, check, acceptSighting, checkBib, sightingSaved, sighting, record, mergeBib };
+module.exports = { allSkipped, access, bibOf, matchVisits, progress, recompute, recomputeRace, recomputeEvent, check, acceptSighting, checkBib, sightingSaved, sighting, record, mergeBib };
