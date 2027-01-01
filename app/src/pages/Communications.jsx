@@ -12,9 +12,7 @@ import { useAuth } from "@/components/PinGate";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
-import { Send, CheckCheck, Radio, StickyNote, CheckSquare, Zap, FileText, Pencil } from "lucide-react";
-import { Link } from "react-router-dom";
-import { createPageUrl } from "@/utils";
+import { Send, CheckCheck, Radio, StickyNote, CheckSquare, Zap, Pencil } from "lucide-react";
 import { formatEventTime } from "@/lib/eventTime";
 import EditLogEntryDialog from "@/components/communications/EditLogEntryDialog";
 
@@ -171,10 +169,6 @@ export default function Communications() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-          <Link to={createPageUrl("IssueBulletin")}
-            aria-label="Issue General Bulletin" className="edit-only flex items-center gap-1.5 px-3 py-1.5 bg-violet-500/15 hover:bg-violet-500/25 text-violet-400 border border-violet-500/30 rounded-lg text-xs font-semibold transition-all">
-            <FileText className="w-3.5 h-3.5" /> <span><span className="hidden sm:inline">Issue General </span>Bulletin</span>
-          </Link>
           {isAdmin && <button onClick={() => setShowChanges(true)} title="Entries that were edited or deleted" className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-xs font-semibold"><History className="w-3.5 h-3.5" /> Changes</button>}
           {/* Type filter */}
           <div className="flex items-center gap-1 bg-gray-800 rounded-lg p-1">
@@ -255,7 +249,7 @@ export default function Communications() {
               return (
                 <div key={entry.id}
                   className={`rounded-xl px-4 py-3 border ${urgent ? `${urgent.bg} ${urgent.border}` : "border-violet-700/30 bg-violet-900/10"} ${linkedBulletin ? "cursor-pointer hover:border-violet-500/50 hover:bg-violet-900/20 transition-all" : ""}`}
-                  onClick={linkedBulletin ? () => window.open(`/BulletinView/${linkedBulletin.id}`, "_blank") : undefined}>
+                  onClick={linkedBulletin ? () => window.open(`/Bulletins?open=${linkedBulletin.id}`, "_blank") : undefined}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
                       <Zap className="w-3.5 h-3.5 text-violet-400 flex-shrink-0" />

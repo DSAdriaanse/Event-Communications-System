@@ -201,6 +201,8 @@ Somebody who is signed in to full ECS goes on in Mobile Entry as the operator an
 
 ### ICS forms
 
+**Bulletins** has every bulletin that was issued, apart from the log: to search, read and print, as a list or on ICS 213 (one, all, or what was searched for). It works without a connection from the copy on the device, with what came by radio. Bulletins are issued there too, in a mode that can modify the page; the number is suggested. One that was interrupted can be issued again without being there twice. The Communications Log keeps one line for each, which opens it.
+
 **Paper Forms** also prints the ICS forms, filled in from the event as it is at that moment: **201** Incident Briefing, **204** Assignment List, **205A** Communications List, **213** General Message for every bulletin that was issued, **213RR** open Resource Requests and **309** Communications Log. They look like the blank forms, can be printed together with them, and work without a connection from the copy on the device. In a mode that can modify Paper Forms, 201, 204 and 205A can be e-mailed to all operators of the event who have an address. The report links under **API Interface** give the same forms. A bulletin is printed and mailed as ICS 213 too. The forms are in `icsForms.js`, once for the app and once for the server; a test compares the two.
 
 ### The report with everything
