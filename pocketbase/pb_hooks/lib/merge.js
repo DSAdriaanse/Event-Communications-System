@@ -16,9 +16,9 @@ const DERIVED = {
 };
 const NOT = ["station_links"];                                       // which devices are connected to which server
 // both are right, and nobody should be asked: net control's
-const OURS = { participants: ["status"], event_logs: ["acknowledged_by", "batch", "batch_at"], resource_requests: ["acknowledged_by"], nco_tasks: ["done_slot", "done_at", "done_by"], operators: ["last_heard"], reviews: ["mine", "theirs", "decision", "decided_by", "decided_at"] };
+const OURS = { participants: ["status"], event_logs: ["acknowledged_by", "batch", "batch_at"], resource_requests: ["acknowledged_by"], nco_tasks: ["done_slot", "done_at", "done_by"], operators: ["last_heard"], reviews: ["mine", "theirs", "decision", "decided_by", "decided_at"], bulletin_acks: ["how", "by", "at"] };
 const THEIRS = { arrivals: ["joined", "record_id", "last"] };
-const INSIDE = ["arrivals", "changes", "relay_phones", "reviews"];          // not counted: nobody entered these
+const INSIDE = ["arrivals", "bulletin_acks", "changes", "relay_phones", "reviews"];          // not counted: nobody entered these
 const SECRET = ["pin"];                                              // a PIN is changed on the main server only
 const COURSE = ["races", "race_stops"];
 const NAME = ["name", "callsign", "bib_number", "label", "operator_callsign", "item", "message_number", "subject", "content", "station_name"];
@@ -165,6 +165,7 @@ function merge(tx, eventId, w, answers) {
       note(c, mine);
       if (is) {
         // it came before: from the other backup server, or the answer was lost then
+        if (c === "bulletin_acks") { if (ms(val(c, mine, "at")) < ms(val(c, is, "at"))) ["how", "by", "at"].forEach((k) => set(c, id, k, val(c, mine, k))); return; }          // the earliest, as in entries.js
         const both = col(c).filter((k, i) => !skip(c, k) && (OURS[c] || []).indexOf(k) < 0 && (THEIRS[c] || []).indexOf(k) < 0 && k !== "stop_id" && !same(mine[i], is[i]));
         if (both.length && ask(c, id, "changed", both.map((k) => ({ name: k, mine: val(c, mine, k), main: val(c, is, k) })), is) === "mine") { both.forEach((k) => set(c, id, k, val(c, mine, k))); tally("changed", c); }
         return;

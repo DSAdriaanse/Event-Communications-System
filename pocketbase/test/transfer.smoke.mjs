@@ -71,7 +71,7 @@ const same = (a, b) => { try { assert.deepEqual(a, b); return true; } catch { re
 const before = body(await take(ev.id)), refused = async (what, change, re, x) => { const f = structuredClone(file); change(f); const q = await bring(f, ev.id, admin, x); check(q.s === 400 && re.test(q.j.message) && same(body(await take(ev.id)), before), `refused, nothing changed: ${what}`, q.x); };
 await refused("a bib without a number", (f) => { f.records.participants[1].bib_number = ""; }, /Nothing was imported.*participants/);
 await refused("the same record twice", (f) => { f.records.operators.push(f.records.operators[0]); }, /twice/);
-await refused("a race's stop without its station", (f) => { f.records.aide_stations.pop(); }, /race_stops/);
+await refused("a race's stop without its station", (f) => { f.records.aide_stations.pop(); f.records.bulletin_acks = []; }, /race_stops/);
 await refused("a collection that ECS does not know", (f) => { f.records.nonsense = [{ a: 1 }]; }, /does not know/);
 await refused("a part that did not arrive", () => {}, /not all of the file/, { parts: 99 });
 await new Promise((ok) => setTimeout(ok, 1500)); check((await take(ev.id)).records.event_documents[0].file.base64 === "AP8KUGVybWl0yMnK", "the file of a document is still there a while after its event was replaced");

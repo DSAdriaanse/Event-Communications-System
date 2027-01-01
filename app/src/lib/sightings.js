@@ -30,7 +30,7 @@ export function usualType(event, participant, stationId) {
 // crypto.randomUUID needs HTTPS; this does not
 export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
-/** Something else that happened: kind "request" | "log" | "check" | "task". Resolves like enter(); { failed } when this device cannot store it. */
+/** Something else that happened: kind "request" | "log" | "check" | "task" | "ack". Resolves like enter(); { failed } when this device cannot store it. */
 export async function enterOther(kind, eventId, data, callsign = "") {
   const clientId = newId();
   try { const r = await enter({ clientId, kind, eventId, callsign, at: now().toISOString(), data }); if (r.refused) discard(clientId); return r; }

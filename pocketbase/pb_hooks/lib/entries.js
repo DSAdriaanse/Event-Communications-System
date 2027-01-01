@@ -327,7 +327,32 @@ function task(tx, c) {
   return { ok: true };
 }
 
-/** POST /api/ecs/entry { kind: "request" | "log" | "task", clientId, eventId, at, callsign?, relayed?, unconfirmed?, sheet?, last?, form?, device?, data } */
+/** A station has a bulletin. Said twice, also in another way, the earliest one counts, whichever came here first. */
+function told(tx, eventId, bulletinId, stationId, how, by, at) {
+  const b = find(tx, "bulletins", bulletinId), s = find(tx, "aide_stations", stationId);
+  if (!b || !s || b.getString("event_id") !== eventId || s.getString("event_id") !== eventId) return null;
+  const old = tx.findRecordsByFilter("bulletin_acks", "bulletin_id = {:b} && station_id = {:s}", "", 1, 0, { b: b.id, s: s.id })[0];
+  if (old && Date.parse(old.getString("at")) <= at) return old;
+  const r = old || new Record(tx.findCollectionByNameOrId("bulletin_acks")), v = { id: $security.md5(`${b.id}|${s.id}`).slice(0, 15), event_id: eventId, bulletin_id: b.id, station_id: s.id, how, by, at: iso(at) };
+  Object.keys(v).forEach((k) => r.set(k, v[k]));
+  tx.save(r);
+  return r;
+}
+function ack(tx, c) {
+  const r = told(tx, c.eventId, String(c.data.bulletinId || ""), String(c.data.stationId || ""), c.data.how === "voice" ? "voice" : "device", c.callsign, c.at);
+  if (!r) throw new BadRequestError("This bulletin or station is not in the event anymore.");
+  return { id: r.id };
+}
+/** The station says which update it has: then it has the bulletins that were in it. */
+function toldByText(tx, eventId, station, number, by, at) {
+  const u = number > 0 && tx.findRecordsByFilter("station_updates", "station_id = {:s} && number = {:n}", "", 1, 0, { s: station.id, n: number })[0];
+  if (!u) return;
+  let state = {};
+  try { state = JSON.parse(u.getString("state")) || {}; } catch (_) { /* nothing in it */ }
+  (Array.isArray(state.bulletins) ? state.bulletins : []).forEach((id) => told(tx, eventId, String(id), station.id, "text", by, at));
+}
+
+/** POST /api/ecs/entry { kind: "request" | "log" | "task" | "ack", clientId, eventId, at, callsign?, relayed?, unconfirmed?, sheet?, last?, form?, device?, data } */
 const code = (v) => String(v || "").trim().toUpperCase().slice(0, 20);
 
 function entry(e) {
@@ -338,7 +363,7 @@ function entry(e) {
   if (isNaN(at)) throw new BadRequestError("The time is not valid.");
   if (at > now + 5 * MIN) throw new BadRequestError("The time is in the future. Check the clock on this device.");
   if (at < now - 14 * 24 * 60 * MIN) throw new BadRequestError("This is more than two weeks old.");
-  const make = { request, log: message, task }[String(b.kind)];
+  const make = { request, log: message, task, ack }[String(b.kind)];
   if (!make) throw new BadRequestError("Unknown kind of entry.");
   const c = { id: b.clientId.slice(0, 15), eventId, now, at, callsign: String(b.callsign || "").trim().slice(0, 40), label: e.auth.getString("label"), relayed: Date.parse(b.relayed) || 0, unconfirmed: b.unconfirmed, sheet: code(b.sheet), last: !!b.last, heard: code(b.form), device: String(b.device || "").slice(0, 64), data: b.data || {} };
   let out;
@@ -414,12 +439,17 @@ function relayForm(e) {
       });
       bad = "";
       held += review.leftOver(tx, eventId, sheet);
+      // without the code, or with a wrong one: the sheets that lines of this form were joined with, when the phone was first
+      const others = arrayOf(new DynamicModel({ sheet: "" }));
+      tx.db().newQuery("SELECT DISTINCT p.sheet AS sheet FROM arrivals r JOIN arrivals p ON p.event_id = r.event_id AND p.client_id = r.joined AND p.via = 'phone' WHERE r.event_id = {:e} AND r.form = {:f} AND r.via = 'radio' AND r.joined != '' AND p.sheet != '' AND p.sheet != {:s}").bind({ e: eventId, f: form, s: sheet }).all(others);
+      others.forEach((x) => { held += review.leftOver(tx, eventId, x.sheet); });
       const summary = [["request", "requests"], ["bib", "bibs"], ["message", "messages"]].filter(([k]) => count[k]).map(([k, many]) => `${count[k]} ${count[k] === 1 ? k : many}`).join(", ");
       const missing = (Array.isArray(b.missing) ? b.missing : []).map(Number).filter((n) => n > 0 && n < 1000).slice(0, 400).join(",");
       const f = new Record(tx.findCollectionByNameOrId("relay_forms"));
       const v = { event_id: eventId, code: form, sheet, client_id: clientId, station_name: name, read_by: readBy, entered_by: by || label, at: iso(now), summary, missing, have: Math.max(0, Math.floor(Number(b.have)) || 0) };
       Object.keys(v).forEach((k) => f.set(k, v[k]));
       tx.save(f);
+      toldByText(tx, eventId, station, v.have, readBy, now);
       log(tx, eventId, label, { from_station: name, from_callsign: readBy, form_code: form, content: `[Relay form] ${name}${readBy ? `, read by ${readBy}` : ""}: ${summary}. Confirmation code ${form}${sheet ? `, sheet ${sheet}` : ""}.` });
       out = { code: form, summary, ...(held ? { review: held } : {}) };
     });

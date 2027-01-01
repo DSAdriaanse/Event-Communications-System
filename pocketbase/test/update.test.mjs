@@ -7,7 +7,7 @@ let failed = 0;
 const is = (what, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log((ok ? "PASS " : "FAIL ") + what + (ok ? "" : `: got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`)); if (!ok) failed++; };
 const ok = (what, v, got) => is(what, !!v || (got ?? false), true);
 const tz = "America/Phoenix", now = Date.parse("2027-01-01T06:30:00Z"), eventId = "k7qxp4abcdefghi", iso = (m) => new Date(now + m * 60e3).toISOString();      // 23:30 on 31 December
-const sorted = (o) => o && Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1))), same = (s) => ({ ...s, due: sorted(s.due), pos: sorted(s.pos) });
+const sorted = (o) => o && Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1))), same = ({ bulletins: _, ...s }) => ({ ...s, due: sorted(s.due), pos: sorted(s.pos) });          // bulletins: for the server only, not in the text
 
 const stations = [{ id: "s1", name: "Freeman", station_id: "01" }, { id: "s2", name: "Casa Blanca", station_id: "02" }, { id: "s3", name: "Santa Rita", station_id: "03" }], station = stations[1];
 const races = [{ id: "r", name: "100 Mile", start_time: iso(-600), baseline_mph: 3 }], stops = [["s1", 10], ["s2", 20, iso(400)], ["s3", 30]].map(([station_id, mile, cutoff], i) => ({ id: `t${i}`, race_id: "r", station_id, mile, cutoff: cutoff || "", position: i }));
@@ -32,6 +32,12 @@ is("due here, the same times as on Race Timing; one that nobody ever reported is
 is("only messages for this station or all, not its own, not notes, not old ones", s.MSG, ["31DEC 2300 PRIORITY | Net Control | Road washed out / mile 47"]);
 is("every bulletin, however old", s.BUL, ["29DEC 2130 ROUTINE | Net Control | 1 | - | Storm watch | Wind", "31DEC 2310 PRIORITY | TEST1 | - | All Operators | Road xclosedx | Use under the over old / road / Until noon"]);
 is("the text of a rich text", textOf('<h2>Shifts &amp; more</h2><table><tr><th>Day</th><th>Alex</th></tr><tr><td>Night</td><td>Sam&nbsp;L.</td></tr></table><ul><li>One</li><li><p>Two</p></li></ul><p></p><img src="data:x">a<br>b&#39;s &amp;lt;'), "Shifts & more / Day - Alex / Night - Sam L. / - One / - Two / (picture, not sent) a / b's &lt;");
+{ // withdrawn and replaced: a line of its own, which also goes to a station that had the first one
+  const gone = { ...world, bulletins: [{ ...world.bulletins[0], id: "b1" }, { ...world.bulletins[1], id: "b2", withdrawn_at: iso(-5), withdrawn_by: "TEST1", withdrawn_why: "No storm" }] }, n = state(gone), had = state({ ...world, bulletins: gone.bulletins.map((b) => ({ ...b, withdrawn_at: "" })) });
+  is("withdrawn", [n.BUL.filter((x) => x.includes("WITHDRAWN")), n.bulletins, had.bulletins], [["31DEC 2325 ROUTINE | TEST1 | 1 | - | WITHDRAWN: Storm watch | Withdrawn. No storm"], ["b1"], ["b1", "b2"]]);
+  is("the next update has only that line", changes(had, n, tz).map((l) => l.text.slice(0, 60)), ["BUL 31DEC 2325 ROUTINE | TEST1 | 1 | - | WITHDRAWN: Storm wa"]);
+  is("replaced", state({ ...gone, bulletins: [{ ...gone.bulletins[1], withdrawn_why: "", replaced_by: "b9" }, { id: "b9", message_number: "4", subject: "Storm now", message: "x", created_date: iso(-4) }] }).BUL[0], "31DEC 2325 ROUTINE | TEST1 | 1 | - | WITHDRAWN: Storm watch | Replaced by #4");
+}
 const to = (to_station, m = -20) => ({ type: "communication", to_station, content: `to ${to_station}`, created_date: iso(m) });
 is("messages to an operator who is assigned here, not to another", state({ ...world, logs: [to("test2"), to("TEST3"), to("TEST9")] }).MSG.map((x) => x.split(" | ")[2]), ["to test2"]);
 is("nothing since the last update is left out, however long ago", [undefined, now - 1100 * 60e3].map((since) => state({ ...world, logs: [to("ALL NET", -1000), to("ALL NET", -1200)] }, { since }).MSG.length), [0, 1]);

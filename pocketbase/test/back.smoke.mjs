@@ -41,6 +41,7 @@ async function start() {
   s.prefix = (await must(call("POST", "/api/ecs/relay-prefix", admin, { eventId: ev.id, stationId: st[1].id, device: "device-number-one-1" }))).prefix;
   s.early = { bib: "120", type: "In", at: at(1) };
   await must(call("POST", "/api/ecs/relay-form", admin, { clientId: id(), eventId: ev.id, stationId: st[1].id, readBy: "TEST101", sheet: `${s.prefix}1`, rows: [{ kind: "bib", id: id(), ...s.early }] }));
+  s.bulletin = (await list(call, admin, "bulletins", ev.id)).find((x) => x.subject === "Storm watch").id;
   await call("PATCH", rows("events", ev.id), admin, { backup: true });
   await run();
   s.tB = (await on("POST", "/api/ecs/login", null, { mode: "event", eventId: ev.id, pin: "7391" })).j.token;
@@ -75,6 +76,9 @@ async function netControl(s) {
   await must(on("POST", rows("operators"), tB, { event_id: ev, callsign: "TEST702", full_name: "Came Later" }));
   await must(on("POST", rows("assignments"), tB, { event_id: ev, station_id: st[1].id, station_name: st[1].name, operator_callsign: "TEST702" }));
   await must(on("PATCH", rows("aide_stations", st[2].id), tB, { status: "Closed" }));
+  // read a bulletin to two stations: one had pressed ACK before, and one did after. Issue and withdraw another one
+  for (const [i, m] of [[0, 85], [2, 50]]) await must(on("POST", "/api/ecs/entry", tB, { kind: "ack", clientId: id(), eventId: ev, at: at(m), callsign: "TEST100", data: { bulletinId: s.bulletin, stationId: st[i].id, how: "voice" } }));
+  const gone = await must(on("POST", rows("bulletins"), tB, { event_id: ev, subject: "From the backup server", message: "x" })); await must(on("PATCH", rows("bulletins", gone.id), tB, { withdrawn_at: at(90), withdrawn_by: "TEST100", withdrawn_why: "Not true" }));
   await must(on("PATCH", rows("events", ev), tB, { discussion: "<p>Written at net control</p>" }));
 }
 
@@ -89,6 +93,7 @@ async function devices(s, part = 0) {
     entry("log", "m1", 63, { type: "communication", content: "Road washed out at mile 47!", from_callsign: "TEST101", from_station: st[1].name, to_station: "Net Control", priority: "Priority", message_type: "General" }),
     bib(100, "In", 60, sheet), bib(101, "In", 61, sheet), bib(102, "In", 64, sheet), bib(104, "In", 66, sheet), bib(105, "In", 68, sheet),
     bib(106, "In", 70, sheet), bib(990, "In", 72, sheet, { last: true }),
+    entry("ack", "k1", 84, { bulletinId: s.bulletin, stationId: st[0].id, how: "device" }), entry("ack", "k2", 86, { bulletinId: s.bulletin, stationId: st[2].id, how: "device" }),
     // never read out, or from paper
     bib(107, "In", 75, `${s.prefix}3`), bib(110, "In", 90, `${s.prefix}3`), bib(977, "Out", 95, `${s.prefix}3`), bib(978, "In", 96, `${s.prefix}3`)];
   const half = 7;
@@ -97,7 +102,7 @@ async function devices(s, part = 0) {
 
 /** What is in the event, without what is different each time. */
 async function result(s) {
-  const [u, p, r, l, o, as, st, rev, arr, ph] = await Promise.all(["participant_status_updates", "participants", "resource_requests", "event_logs", "operators", "assignments", "aide_stations", "reviews", "arrivals", "relay_forms"].map((c) => list(call, who.su, c, s.ev)));
+  const [u, p, r, l, o, as, st, rev, arr, ph, bu, ak] = await Promise.all(["participant_status_updates", "participants", "resource_requests", "event_logs", "operators", "assignments", "aide_stations", "reviews", "arrivals", "relay_forms", "bulletins", "bulletin_acks"].map((c) => list(call, who.su, c, s.ev)));
   const name = Object.fromEntries(st.map((x) => [x.id, x.name])), form = Object.fromEntries(ph.map((x, i) => [x.code, x.sheet || "paper"])), clean = (t) => String(t).replace(/([A-Z][a-z]{2} \d{1,2}, )?\d\d:\d\d/g, "(time)").replace(/(Confirmation code|Form:|form) (\d+)/g, (m, a, b) => `${a} ${form[b] || "?"}`);
   const ev = (await call("GET", rows("events", s.ev), who.su)).j, made = (x) => ["11", "12", "13", "99"].includes(x.bib_number) || x.item === "Water boxes";          // from full-event.mjs, at other times each run
   const min = (t, x) => (x && made(x) ? "" : Math.round((Date.parse(t) - Date.parse(s.at(0))) / 1000));
@@ -107,6 +112,7 @@ async function result(s) {
     requests: r.map((x) => [x.type, x.item, x.priority, x.status, x.fulfilled_by, x.station_name, x.requested_by, form[x.form_code] || "", x.relay_code.replace(s.prefix, ""), !!x.duplicate_of, x.notes, min(x.made_at || s.at(0), x)].join("|")).sort(),
     log: l.filter((x) => !/^\[(Catching up|Net control)\]/.test(x.content)).map((x) => [x.type, clean(x.content), x.from_callsign, x.from_station, x.acknowledged].join("|")).sort(),
     review: rev.filter((x) => !x.decision).map((x) => [x.kind, x.reason, x.mine?.bib || x.mine?.item, x.theirs?.bib || x.theirs?.item].join("|")).sort(),
+    bulletins: [...bu.map((x) => [x.subject, !!x.withdrawn_at, x.withdrawn_why, bu.find((y) => y.id === x.replaced_by)?.subject].join("|")), ...ak.map((x) => [name[x.station_id], x.how, x.by, x.by === "TEST107" ? "" : min(x.at)].join("|"))].sort(),
     setup: [...o.map((x) => `${x.callsign} ${x.phone}`), ...as.map((x) => `${x.operator_callsign} ${name[x.station_id]}`), ...st.map((x) => `${x.name} ${x.status}`), ev.discussion].sort(),
     lost: [u.filter((x) => !p.some((q) => q.id === x.participant_id)).length, arr.filter((a) => a.kind === "bib" && a.record_id && !u.some((x) => x.id === a.record_id) && a.joined !== "review").length > 99],
   };

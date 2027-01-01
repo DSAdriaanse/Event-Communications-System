@@ -17,7 +17,7 @@ const ASK_MS = 10 * 60 * 1000;       // a request that may not be needed anymore
 
 // entries: { clientId, eventId, at, callsign, queued, tried?, sheet?, handed?, relayed?, form?, askedAt?, confirmed?, refused? } and
 //   a bib:       { bib, type, stationId, stationName, comment }
-//   the others:  { kind: "check" | "request" | "log" | "task", data }
+//   the others:  { kind: "check" | "request" | "log" | "task" | "ack", data }
 const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 const backs = () => { try { const v = JSON.parse(localStorage.getItem(BACK_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 const watchers = new Set();
@@ -131,7 +131,7 @@ export const discard = (clientId) => change((all) => all.filter((e) => e.clientI
  */
 export function takeBack({ clientId, eventId, kind }) {
   const e = read().find((x) => x.clientId === clientId);
-  if ((!e || e.tried) && !["check", "task"].includes(kind)) localStorage.setItem(BACK_KEY, JSON.stringify([...backs().filter((x) => x.clientId !== clientId), { clientId, eventId, kind: kind || "bib" }]));
+  if ((!e || e.tried) && !["check", "task", "ack"].includes(kind)) localStorage.setItem(BACK_KEY, JSON.stringify([...backs().filter((x) => x.clientId !== clientId), { clientId, eventId, kind: kind || "bib" }]));
   discard(clientId);
   flush();
 }

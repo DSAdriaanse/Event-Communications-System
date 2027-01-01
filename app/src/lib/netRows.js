@@ -4,7 +4,7 @@
 import { plain, when, WORD } from "./exchange.js";
 import { toEventLocalInput } from "./eventTime.js";
 import { stationCode } from "./relay.js";
-import { bibName, requestParts } from "./update.js";
+import { bibName, OFF, requestParts } from "./update.js";
 
 const STATUS = ["Pending", "Approved", "En Route", "Fulfilled", "Cancelled"], URGENCY = ["Routine", "Urgent", "Emergency"], PRIORITY = ["Routine", "Welfare", "Priority", "Emergency"];
 const ENDED = { DNF: "DNF", DNS: "DNS", FINISH: "Completed", WITHDRAWN: "Withdrawn" };
@@ -33,12 +33,18 @@ const same = (s) => plain(s).toUpperCase();
 
 const RULES = {
   bulletins(rows, c) {
-    const out = [...rows], find = matcher(rows, (r) => `${Math.floor(Date.parse(r.created_date) / 60000)}|${same(r.subject)}`);
-    bulletinsOf(c.state, c).forEach((b, n) => {
-      if (find(`${Math.floor(b.ms / 60000)}|${same(b.subject)}`) !== undefined) return;
+    const out = [...rows], find = matcher(rows, (r) => `${Math.floor(Date.parse(r.created_date) / 60000)}|${same(r.subject)}`), name = (number, subject) => `${same(number || "-")}|${same(subject)}`;
+    const all = bulletinsOf(c.state, c), off = new Map(), isOff = (b) => b.subject.toUpperCase().startsWith(OFF);
+    all.filter(isOff).forEach((b) => off.set(name(b.number, b.subject.slice(OFF.length)), b));
+    const add = (b, n, subject, more) => {
       const at = iso(b.ms || c.at), local = toEventLocalInput(at, c.tz);
-      out.push({ id: `net-u${n}`, event_id: c.eventId, message_number: b.number, to: b.to, from_name: b.from, subject: b.subject, date: local.slice(0, 10), time: local.slice(11), priority: b.priority, message: `<p>${html(b.text)}</p>`, approved_by: "", reply: "", event_log_id: "", created_date: at, from_net: c.at });
-    });
+      out.push({ id: `net-u${n}`, event_id: c.eventId, message_number: b.number, to: b.to, from_name: b.from, subject, date: local.slice(0, 10), time: local.slice(11), priority: b.priority, message: `<p>${html(b.text)}</p>`, approved_by: "", reply: "", event_log_id: "", created_date: at, from_net: c.at, ...more });
+    };
+    all.forEach((b, n) => { if (!isOff(b) && find(`${Math.floor(b.ms / 60000)}|${same(b.subject)}`) === undefined) add(b, n, b.subject); });
+    // one that net control withdrew is marked where it is, and is a line of its own only when this station never had it
+    const ended = (x) => ({ withdrawn_at: iso(x.ms || c.at), withdrawn_by: x.from, withdrawn_why: x.text }), met = new Set();
+    out.forEach((r, i) => { const k = name(r.message_number, r.subject), x = off.get(k); if (!x) return; met.add(k); if (!r.withdrawn_at) out[i] = { ...r, ...ended(x), from_net: c.at }; });
+    all.forEach((b, n) => { const subject = b.subject.slice(OFF.length); if (isOff(b) && !met.has(name(b.number, subject))) { met.add(name(b.number, subject)); add(b, n, subject, { message: "", ...ended(b) }); } });
     return out;
   },
   resource_requests(rows, c) {

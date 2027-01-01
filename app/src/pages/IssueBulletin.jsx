@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import RichText from "@/components/RichText";
 import { db, callFunction } from "@/api/ecs";
 import { useOffline } from "@/api/live";
@@ -9,6 +9,8 @@ import { useAccess } from "@/lib/mode";
 import { bulletinsPaper } from "@/lib/paperForms";
 import { openPrint } from "@/lib/safeHtml";
 import { newId } from "@/lib/sightings";
+import { now as rightNow } from "@/lib/clock";
+import { who } from "@/lib/who";
 import { PRIORITIES } from "@/pages/Bulletins";
 
 const PRIORITY_COLORS = {
@@ -48,15 +50,18 @@ export default function IssueBulletin() {
   const [result, setResult] = useState(null);          // { bulletin, mail: { sent, problem } }
   const [issued, setIssued] = useState([]), typed = useRef(false), mine = useRef(ids());
 
+  // "Replace" on the list: the new one starts with the text of the old one, which is marked when the new one is issued
+  const replaces = useSearchParams()[0].get("replaces") || "", [old, setOld] = useState(null), filled = useRef(false);
+
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }));
   useEffect(() => {
     if (!activeEventId) return;
     let gone = false;
-    const load = () => db.bulletins.filter({ event_id: activeEventId }).then((list) => { if (gone) return; setIssued(list); if (!typed.current) set("message_number", nextNumber(list.filter((b) => b.id !== mine.current.bulletin))); }).catch(() => {});
+    const load = () => db.bulletins.filter({ event_id: activeEventId }).then((list) => { if (gone) return; setIssued(list); const o = list.find((b) => b.id === replaces && (!b.replaced_by || b.replaced_by === mine.current.bulletin)); if (o && !filled.current) { filled.current = true; setOld(o); setForm((f) => ({ ...f, to: o.to || f.to, subject: o.subject, priority: o.priority || f.priority, message: o.message })); } if (!typed.current) set("message_number", nextNumber(list.filter((b) => b.id !== mine.current.bulletin))); }).catch(() => {});
     load();
     const off = db.bulletins.subscribe(load);
     return () => { gone = true; off(); };
-  }, [activeEventId]);
+  }, [activeEventId, replaces]);
   const number = form.message_number.trim(), twice = !!number && issued.some((b) => b.id !== mine.current.bulletin && String(b.message_number || "").trim() === number);
 
   const mail = async (bulletin) => {
@@ -81,9 +86,10 @@ export default function IssueBulletin() {
       if (Object.keys(form).some((k) => String(bulletin[k] ?? "") !== String(form[k] ?? ""))) bulletin = await db.bulletins.update(id, form);
       await once(db.eventLogs, log, {
         event_id: activeEventId, type: "system_event", priority: form.priority, message_type: "General",
-        content: `Bulletin Issued: "${form.subject}"${number ? ` [#${number}]` : ""}, issued by ${form.from_name || "net control"}`,
+        content: `Bulletin Issued: "${form.subject}"${number ? ` [#${number}]` : ""}${old ? `, in place of ${old.message_number ? `#${old.message_number}` : `"${old.subject}"`}` : ""}, issued by ${form.from_name || "net control"}`,
       });
       if (!bulletin.event_log_id) await db.bulletins.update(id, { event_log_id: log });
+      if (old) await db.bulletins.update(old.id, { replaced_by: id, withdrawn_at: rightNow().toISOString(), withdrawn_by: form.from_name.trim() || who().callsign || "Net Control" });
       setResult({ bulletin: { ...bulletin, ...form }, mail: await mail(bulletin) });
     } catch (err) {
       setError(err?.status ? `Not issued. ${err.message}` : "Not finished: the connection was lost. Press Issue Bulletin again when it is back. It will not be issued twice.");
@@ -91,7 +97,7 @@ export default function IssueBulletin() {
     setSending(false);
   };
   const mailAgain = async () => { setSending(true); const m = await mail(result.bulletin); setResult((r) => ({ ...r, mail: m })); setSending(false); };
-  const another = () => { mine.current = ids(); typed.current = false; setResult(null); setForm(f => ({ ...f, ...clock(), subject: "", message: "", approved_by: "", message_number: nextNumber(issued) })); };
+  const another = () => { mine.current = ids(); typed.current = false; setOld(null); setResult(null); setForm(f => ({ ...f, ...clock(), subject: "", message: "", approved_by: "", message_number: nextNumber(issued) })); };
 
   if (!canEdit) return <Navigate to="/Bulletins" replace />;
   if (!activeEventId) return <div className="min-h-screen bg-gray-950 p-6 text-sm text-gray-500">Select an event.</div>;
@@ -152,6 +158,7 @@ export default function IssueBulletin() {
             <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">ICS 213 — General Message</span>
           </div>
           <div className="px-5 py-5 space-y-4">
+            {old && <p data-replaces className="text-sm text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">This one replaces {old.message_number ? `#${old.message_number}, ` : ""}"{old.subject}". Change the text below. Every station has to ACK the new one.</p>}
             {/* Row 1: To / From */}
             <div className="grid grid-cols-2 gap-4">
               <div>

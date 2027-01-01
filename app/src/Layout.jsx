@@ -25,7 +25,9 @@ import { countReviews, db, setReading } from "@/api/ecs";
 import { EventProvider, useEvent } from "@/components/EventContext";
 import { PinGateProvider, useAuth } from "@/components/PinGate";
 import { accessOf, isCopy, isModuleEnabled, modeFor, modeName, MODULES, NAMES, VIEW_ONLY } from "@/lib/modules";
+import { notRead } from "@/lib/bulletins";
 import { PageContext, setMode, useMode } from "@/lib/mode";
+import { onWho, stationIn, who } from "@/lib/who";
 import { ManualButton } from "@/components/ManualWindow";
 
 const MODULE_PAGES = MODULES.map(m => m.page);
@@ -219,14 +221,18 @@ function LayoutInner({ children, currentPageName }) {
       }
       try {
         const [Communications, ResourceRequests, Review] = await Promise.all([db.eventLogs.count({ event_id: activeEventId, type: "communication", acknowledged: false }), db.resourceRequests.count({ event_id: activeEventId, acknowledged: false }), countReviews(activeEventId)]);
-        setDots({ Communications, ResourceRequests, Review });
+        setDots((d) => ({ ...d, Communications, ResourceRequests, Review }));
       } catch { /* offline: keep the last count */ }
+      try {
+        const E = { event_id: activeEventId }, [list, acks, stations] = await Promise.all([db.bulletins.filter(E), db.bulletinAcks.filter(E), db.aideStations.filter(E)]);
+        setDots((d) => ({ ...d, Bulletins: notRead(list, acks, stationIn(stations, who())?.id, stations).length }));
+      } catch { /* the same */ }
     };
     loadUnackedCount();
     // live updates keep it right; once a minute in case one was missed
     const interval = setInterval(loadUnackedCount, 60000);
     const refresh = steady(loadUnackedCount);
-    const offs = [db.eventLogs.subscribe(refresh), db.resourceRequests.subscribe(refresh), db.reviews.subscribe(refresh)];
+    const offs = [db.eventLogs.subscribe(refresh), db.resourceRequests.subscribe(refresh), db.reviews.subscribe(refresh), db.bulletins.subscribe(refresh), db.bulletinAcks.subscribe(refresh), onWho(refresh)];
     return () => {
       clearInterval(interval);
       refresh.stop();

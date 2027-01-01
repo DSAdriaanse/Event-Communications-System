@@ -289,6 +289,16 @@ Official messages to everybody, on the form ICS 213. Search and read them here, 
 
 **Issue bulletin** opens the form. The number is suggested. Issuing e-mails it to every operator with an address, if the server can send mail, and puts a line in the log. Bulletins can be read offline.
 
+**Who has it?** Every bulletin shows how many of the open stations have it. There are three ways to count:
+
+- **ACK:** someone at the station reads it and presses **ACK**. This works offline too; it is sent later. A red dot at Bulletins in the sidebar means that your station still has to do this.
+- **By radio:** net control reads it on the air, opens the bulletin, and presses the name of the station. **undo** takes that back.
+- **By text:** a station that answers with a message after it loaded a Station Data Update has the bulletins in that update. ECS counts it by itself.
+
+Closed stations and net control do not count.
+
+**Withdraw** and **Replace** (net control) are for a bulletin that is not right anymore. It stays in the list, crossed out, with the reason. **Replace** opens a new bulletin with the old text, and every station has to ACK the new one. Stations without internet get it with their next Station Data Update, so for anything that matters, also say it on the air.
+
 #### Data Exchange (radio)
 
 For a station with a computer and a radio program, but no internet. It turns what is waiting on the device into a short text, and reads what net control sends back. ECS does not control the radio: you copy the text or save the file, and send it with Winlink, VARA, fldigi or a USB stick.
@@ -333,7 +343,7 @@ Alerts need ECS to be open in the browser, and the event to have the status Acti
 
 Where net control types what a station reads out, or loads what it sent as text.
 
-1. Choose the **Station** and fill in **Read by**. Fill in the **Sheet code** if the station reads from a phone.
+1. Choose the **Station** and fill in **Read by**. Fill in the **Sheet code** if the station reads from a phone. When it is missing or wrong, ECS finds the sheet by the lines that match, and asks about the others in Data Review when the phone is back.
 2. Type the requests, bibs and messages. Enter goes to the next row, and Ctrl+Enter saves.
 3. **Save form**. The whole form is saved, or nothing.
 4. Read back the 3-digit **confirmation code**.
@@ -629,7 +639,8 @@ Red dots show where something is waiting. Keep the **Communications Log** or **T
 | **A text or file comes in** | Station Data Entry, **Load text or file**. Look it over, save, and send a Station Data Update back |
 | **A station needs something** | Resource Requests. If the station did not enter it, make the request yourself, with its name |
 | **A request is under way** | Set **En Route**, and **Fulfilled** when the station confirms it |
-| **Everybody has to know** | **Issue bulletin**, and read it on the air for stations without internet |
+| **Everybody has to know** | **Issue bulletin**, and read it on the air for stations without internet. Press each station that answers, and look later who is still missing |
+| **A bulletin was wrong** | Open it in Bulletins: **Replace** or **Withdraw**. Say it on the air too |
 | **Two versions of an entry** | Data Review. Ask the station when you are not sure |
 | **You made a mistake** | Correct the entry where it is. Do not add a second one |
 
@@ -714,6 +725,7 @@ You are the link between your station and net control. Your mode is **Station Op
 | **A runner comes in or leaves** | Mobile Entry or Bib Entry: **IN** when they arrive, **OUT** when they leave. With *Seen only*, one tap |
 | **A runner stops** | **DNF**, with a comment. Make a **SAG** request if they need a ride |
 | **You need something** | Resource Requests, **New Request**. For anything urgent, call too |
+| **A red dot at Bulletins** | Open Bulletins, read it, tell the crew, and press **ACK** |
 | **You hear traffic for your station** | Communications Log. Press **ACK** when you have seen a message |
 | **You logged something wrong** | Press **Undo** right away, or open the bib and correct its history |
 | **You missed a runner** | Bib Entry with the time you saw them, as well as you know it |

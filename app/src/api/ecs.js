@@ -20,6 +20,7 @@ const COLLECTIONS = {
   participantStatusUpdates: 'participant_status_updates',
   eventDocuments: 'event_documents',
   bulletins: 'bulletins',
+  bulletinAcks: 'bulletin_acks',
   appConfig: 'app_config',
   eventOverlays: 'event_overlays',
   races: 'races',
