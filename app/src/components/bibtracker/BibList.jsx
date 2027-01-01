@@ -1,3 +1,5 @@
+import Waiting from "@/components/Waiting";
+import { FromNet } from "@/components/NetNote";
 import RaceTag from "@/components/RaceTag";
 import { formatEventTime } from "@/lib/eventTime";
 
@@ -57,6 +59,7 @@ export default function BibList({ participants, stops = [], races = [], loading,
                     {formatEventTime(p.last_update_date, tz, false)}
                   </div>
                 )}
+                <FromNet row={p} tz={tz} /><Waiting row={p} />
               </span>
             </div>
           );

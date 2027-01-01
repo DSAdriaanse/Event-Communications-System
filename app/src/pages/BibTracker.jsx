@@ -1,3 +1,7 @@
+import { useOutbox } from "@/lib/outbox";
+import { isNetRow } from "@/lib/netRows";
+import { withEntries } from "@/lib/waitingRows";
+import NetNote from "@/components/NetNote";
 import { steady } from "@/lib/steady";
 import { useEffect, useState, useRef } from "react";
 import { db, mergeBib } from "@/api/ecs";
@@ -13,7 +17,7 @@ import BibAddModal from "@/components/bibtracker/BibAddModal";
 export default function BibTracker() {
   const { activeEventId, activeEvent, races } = useEvent();
   const tz = activeEvent?.timezone || "America/Phoenix";
-  const [participants, setParticipants] = useState([]);
+  const [participants, setParticipants] = useState([]), outbox = useOutbox().entries;
   const [stations, setStations] = useState([]);
   const [updates, setUpdates] = useState([]);
   const [stops, setStops] = useState([]);
@@ -28,11 +32,13 @@ export default function BibTracker() {
   const load = async (silent = false) => {
     if (!activeEventId) { setLoading(false); return; }
     if (!silent) setLoading(true);
-    const [ps, sts, sps] = await Promise.all([
+    let got;
+    try { got = await Promise.all([
       db.participants.filter({ event_id: activeEventId }),
       db.aideStations.filter({ event_id: activeEventId }),
       db.raceStops.filter({ event_id: activeEventId }, "position"),
-    ]);
+    ]); } catch { setLoading(false); return; }       // no connection: keep what is there
+    const [ps, sts, sps] = got;
     setParticipants(ps.sort((a, b) => {
       const an = parseInt(a.bib_number) || 0;
       const bn = parseInt(b.bib_number) || 0;
@@ -90,7 +96,9 @@ export default function BibTracker() {
 
   const inOut = tracksInOut(activeEvent);
   const inStation = (p) => p.status === "Active" && p.last_sighting_type === "In";
-  const filtered = participants.filter(p => {
+  // the list and the numbers count what is still on this device too
+  const shown = withEntries("participants", participants, outbox, activeEventId, tz).sort((a, b) => (parseInt(a.bib_number) || 0) - (parseInt(b.bib_number) || 0) || a.bib_number.localeCompare(b.bib_number));
+  const filtered = shown.filter(p => {
     const matchesSearch = p.bib_number?.toLowerCase().includes(search.toLowerCase()) ||
       p.runner_name?.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = statusFilter === "All" || (statusFilter === "In station" ? inStation(p) : p.status === statusFilter);
@@ -99,12 +107,12 @@ export default function BibTracker() {
   });
 
   const stats = {
-    inStation: participants.filter(inStation).length,
-    total: participants.length,
-    active: participants.filter(p => p.status === "Active").length,
-    dns: participants.filter(p => p.status === "DNS").length,
-    dnf: participants.filter(p => p.status === "DNF").length,
-    completed: participants.filter(p => p.status === "Completed").length,
+    inStation: shown.filter(inStation).length,
+    total: shown.length,
+    active: shown.filter(p => p.status === "Active").length,
+    dns: shown.filter(p => p.status === "DNS").length,
+    dnf: shown.filter(p => p.status === "DNF").length,
+    completed: shown.filter(p => p.status === "Completed").length,
   };
 
   if (!activeEventId) {
@@ -112,7 +120,7 @@ export default function BibTracker() {
       <div className="min-h-screen bg-gray-950 flex items-center justify-center">
         <div className="text-center text-gray-500">
           <Users className="w-12 h-12 mx-auto mb-3 opacity-30" />
-          <p>Select an event to use the Bib Tracker.</p>
+          <p>Select an event to use Bib Entry.</p>
         </div>
       </div>
     );
@@ -124,16 +132,16 @@ export default function BibTracker() {
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex-1 min-w-[11rem]">
-            <h1 className="text-2xl font-bold text-white">Bib Tracker</h1>
+            <h1 className="text-2xl font-bold text-white">Bib Entry</h1>
             <p className="text-gray-500 text-sm mt-1">{activeEvent?.name}</p>
           </div>
           <div className="flex gap-2">
             <button onClick={() => setShowImport(true)}
-              className="flex items-center gap-2 whitespace-nowrap px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-300 transition-all">
+              className="edit-only flex items-center gap-2 whitespace-nowrap px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-300 transition-all">
               <Upload className="w-3.5 h-3.5" /> Import CSV
             </button>
             <button onClick={() => setShowAdd(true)}
-              className="flex items-center gap-2 whitespace-nowrap px-3 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-xs transition-all">
+              className="edit-only flex items-center gap-2 whitespace-nowrap px-3 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-xs transition-all">
               <Plus className="w-3.5 h-3.5" /> Add Participant
             </button>
           </div>
@@ -156,15 +164,16 @@ export default function BibTracker() {
         </div>
 
         {/* Quick Entry */}
-        <BibQuickEntry key={activeEventId} event={activeEvent || { id: activeEventId }} stations={stations} participants={participants} onSaved={() => load(true)} />
+        <div className="edit-only"><BibQuickEntry key={activeEventId} event={activeEvent || { id: activeEventId }} stations={stations} participants={participants} onSaved={() => load(true)} /></div>
 
         {doubles.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3 text-sm text-amber-400">
             <span>Listed more than once:</span>
-            {doubles.map(b => <button key={b} onClick={() => merge(b)} className="px-2 py-1 rounded-lg border border-amber-500/40 text-xs font-semibold hover:bg-amber-500/20">Merge bib {b}</button>)}
+            {doubles.map(b => <button key={b} onClick={() => merge(b)} className="edit-only px-2 py-1 rounded-lg border border-amber-500/40 text-xs font-semibold hover:bg-amber-500/20">Merge bib {b}</button>)}
           </div>
         )}
 
+        <NetNote col="participants" event={activeEvent} />
         {/* Main content: list */}
         <div className="space-y-3">
           <div className="flex gap-2 flex-wrap">
@@ -210,7 +219,7 @@ export default function BibTracker() {
             stops={stops}
             races={races}
             loading={loading}
-            onSelect={handleSelectParticipant}
+            onSelect={(p) => { if (!isNetRow(p.id)) handleSelectParticipant(participants.find(x => x.id === p.id) || p); }}
             selectedId={selectedParticipant?.id}
             tz={tz}
           />

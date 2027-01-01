@@ -1,3 +1,8 @@
+import Waiting from "@/components/Waiting";
+import { useOutbox } from "@/lib/outbox";
+import { withEntries } from "@/lib/waitingRows";
+import { isNetRow } from "@/lib/netRows";
+import NetNote, { FromNet } from "@/components/NetNote";
 import { steady } from "@/lib/steady";
 import { useAuth } from "@/components/PinGate";
 import Outbox from "@/components/bibtracker/Outbox";
@@ -10,6 +15,7 @@ import { useState, useEffect } from "react";
 import { db, reconcileRequest } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { Plus, Loader2, X, ListChecks } from "lucide-react";
+import { knownOperators, knownStations, useWho, useWhoChange, who } from "@/lib/who";
 import { formatEventDateTime, formatEventTime } from "@/lib/eventTime";
 
 // small dark check mark drawn inside the selected checkbox
@@ -67,9 +73,9 @@ const EMPTY = {
 function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz, bulk, selected, onToggle, onAck, onSame, twin }) {
   return (
     <div data-request={req.id} data-selected={bulk ? (selected ? "1" : "0") : undefined}
-      onClick={bulk ? () => onToggle(req.id) : undefined}
-      className={`bg-gray-900 border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3 transition-all ${bulk ? "cursor-pointer" : ""} ${bulk && selected ? "border-cyan-500/50 bg-cyan-500/5" : req.priority === "Emergency" ? "border-red-500/40" : req.priority === "Urgent" ? "border-amber-500/30" : "border-gray-800"}`}>
-      {bulk && (
+      onClick={bulk && !isNetRow(req.id) ? () => onToggle(req.id) : undefined}
+      className={`bg-gray-900 border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3 transition-all ${bulk ? "cursor-pointer" : ""} ${bulk && selected ? "border-cyan-500/50 bg-cyan-500/5" : req.priority === "Emergency" ? "border-red-500/40" : req.priority === "Urgent" ? "border-amber-500/30" : req.waiting ? "border-dashed border-amber-500/50" : "border-gray-800"}`}>
+      {bulk && !isNetRow(req.id) && (
         <input type="checkbox" checked={!!selected} onChange={() => onToggle(req.id)} onClick={e => e.stopPropagation()}
           aria-label={`Select ${req.item}`} data-select
           style={{ backgroundImage: selected ? CHECK_SVG : "none" }}
@@ -90,25 +96,26 @@ function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz, b
             <span>{formatEventDateTime(req.made_at || req.created_date, tz)}{req.made_at && Date.parse(req.created_date) - Date.parse(req.made_at) > 120000 ? <span className="text-amber-400"> received {formatEventTime(req.created_date, tz, false)}</span> : null}</span>
             {req.form_code && <span>Form {req.form_code}</span>}{req.relay_code && <span>Sheet {req.relay_code}</span>}
             {req.acknowledged_by && <span>ACK {req.acknowledged_by}</span>}
+            <FromNet row={req} tz={tz} /><Waiting row={req} />
           </div>
           {req.notes && <p className="text-xs text-gray-500 mt-1 italic whitespace-pre-line">{req.notes}</p>}
           {twin && !bulk && (
             <div data-double className="mt-2 rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-xs text-amber-400">
               May be the same as: <b>{twin.type}, {twin.item}</b>, {formatEventTime(twin.made_at || twin.created_date, tz, false)}, {twin.status}
-              <span className="flex gap-2 mt-2"><button onClick={() => onSame(req, true)} className="px-3 py-1.5 rounded-lg font-semibold bg-amber-400 text-gray-950">Same request</button><button onClick={() => onSame(req, false)} className="px-3 py-1.5 rounded-lg font-semibold bg-gray-800 text-gray-200">Keep both</button></span>
+              <span className="edit-only flex gap-2 mt-2"><button onClick={() => onSame(req, true)} className="px-3 py-1.5 rounded-lg font-semibold bg-amber-400 text-gray-950">Same request</button><button onClick={() => onSame(req, false)} className="px-3 py-1.5 rounded-lg font-semibold bg-gray-800 text-gray-200">Keep both</button></span>
             </div>)}
         </div>
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
         <span className={`text-xs font-semibold ${STATUS_COLORS[req.status]}`}>{STATUS_ICONS[req.status]} {req.status}</span>
-        {!bulk && <>
-        {!req.acknowledged && <button onClick={() => onAck([req])} className="text-xs font-semibold text-red-400 hover:text-white border border-red-500/50 hover:bg-red-500/20 px-2 py-1 rounded">ACK</button>}
+        {!bulk && !isNetRow(req.id) && <>
+        {!req.acknowledged && <button onClick={() => onAck([req])} className="edit-only text-xs font-semibold text-red-400 hover:text-white border border-red-500/50 hover:bg-red-500/20 px-2 py-1 rounded">ACK</button>}
         <select value={req.status} onChange={e => updateStatus(req, e.target.value)}
           className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-xs text-gray-300 focus:outline-none focus:border-cyan-500/50">
           {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
-        <button onClick={() => openEdit(req)} className="text-gray-600 hover:text-cyan-400 transition-colors text-xs px-2 py-1 bg-gray-800 rounded">Edit</button>
-        <button onClick={() => deleteReq(req.id)} title="Delete request" aria-label="Delete request" className="text-gray-600 hover:text-red-400 transition-colors"><X className="w-4 h-4" /></button>
+        <button onClick={() => openEdit(req)} className="edit-only text-gray-600 hover:text-cyan-400 transition-colors text-xs px-2 py-1 bg-gray-800 rounded">Edit</button>
+        <button onClick={() => deleteReq(req.id)} title="Delete request" aria-label="Delete request" className="edit-only text-gray-600 hover:text-red-400 transition-colors"><X className="w-4 h-4" /></button>
         </>}
       </div>
     </div>
@@ -119,7 +126,7 @@ export default function ResourceRequests() {
   const types = useList("request_type");
   const { activeEvent, activeEventId } = useEvent();
   const tz = activeEvent?.timezone || "America/Phoenix";
-  const [requests, setRequests] = useState([]);
+  const [records, setRequests] = useState([]), outbox = useOutbox().entries, requests = withEntries("resource_requests", records, outbox, activeEventId, tz);      // with what is still on this device
   const [stations, setStations] = useState([]);
   const [operators, setOperators] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -139,7 +146,9 @@ export default function ResourceRequests() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkMsg, setBulkMsg] = useState(null);
   // Always a dropdown; defaults to login station if set, else ""
-  const [stationFilter, setStationFilter] = useState(() => localStorage.getItem("ecs_station_name") || "");
+  const [stationFilter, setStationFilter] = useState(() => who().stationName);
+  const me = useWho();
+  useWhoChange((w, old) => { if (w.stationName !== old.stationName) setStationFilter(w.stationName); });
 
   const load = async (silent = false) => {
     if (!activeEventId) { setLoading(false); return; }
@@ -149,7 +158,7 @@ export default function ResourceRequests() {
       db.resourceRequests.filter({ event_id: activeEventId }, "-created_date"),
       db.aideStations.filter({ event_id: activeEventId }),
       db.operators.filter({ event_id: activeEventId }),
-    ]); } catch { setLoading(false); return; }       // no connection: keep what is there
+    ]); } catch { setStations((x) => (x.length ? x : knownStations(activeEventId))); setOperators((x) => (x.length ? x : knownOperators(activeEventId))); setLoading(false); return; }       // no connection: keep what is there
     const [reqs, sts, ops] = got;
     setRequests(reqs);
     setStations(sts);
@@ -171,7 +180,7 @@ export default function ResourceRequests() {
     return () => { refresh.stop(); unsubs.forEach((u) => u()); };
   }, [activeEventId]);
 
-  // "Needs help" on Race Timing opens a request that is already filled in
+  // "Needs help" on Timing opens a request that is already filled in
   const location = useLocation(), navigate = useNavigate();
   useEffect(() => {
     if (!location.state?.draft) return;
@@ -186,8 +195,8 @@ export default function ResourceRequests() {
     setForm({
       ...EMPTY, type: types[0] || "",
       event_id: activeEventId,
-      station_name: localStorage.getItem("ecs_station_name") || "",
-      requested_by: localStorage.getItem("ecs_callsign") || "",
+      station_name: me.stationName,
+      requested_by: me.callsign,
     });
     setError(""); setShowForm(true);
   };
@@ -274,7 +283,7 @@ export default function ResourceRequests() {
     : null;
 
   // Only requests that are on screen count as selected (a filter change never acts on hidden ones)
-  const selected = filtered.filter(r => picked.has(r.id));
+  const selected = filtered.filter(r => picked.has(r.id) && !isNetRow(r.id));
   const toggle = (id) => setPicked(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const setMany = (ids, on) => setPicked(prev => { const n = new Set(prev); ids.forEach(id => on ? n.add(id) : n.delete(id)); return n; });
   const exitBulk = () => { setBulk(false); setPicked(new Set()); setBulkMsg(null); };
@@ -326,20 +335,20 @@ export default function ResourceRequests() {
           </div>
           <div className="flex items-center gap-2">
             <button onClick={() => bulk ? exitBulk() : setBulk(true)} data-bulk-toggle
-              className={`flex items-center gap-2 whitespace-nowrap px-4 py-2 font-semibold rounded-lg text-sm transition-all border ${bulk ? "bg-cyan-500/15 border-cyan-400 text-cyan-300" : "bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700"}`}>
+              className={`edit-only flex items-center gap-2 whitespace-nowrap px-4 py-2 font-semibold rounded-lg text-sm transition-all border ${bulk ? "bg-cyan-500/15 border-cyan-400 text-cyan-300" : "bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700"}`}>
               <ListChecks className="w-4 h-4" /> {bulk ? "Done" : "Bulk edit"}
             </button>
             <button onClick={openNew}
-              className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
+              className="edit-only flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
               <Plus className="w-4 h-4" /> New Request
             </button>
           </div>
         </div>
 
-        <Outbox event={activeEvent} stations={stations} sheet={!!localStorage.getItem("ecs_station_name")} />
+        <Outbox event={activeEvent} stations={stations} sheet={!!me.stationName} />
         {fresh.length > 0 && !bulk && (
           <div data-new-requests className="flex flex-wrap items-center gap-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm text-red-400"><span className="new-dot w-2.5 h-2.5 rounded-full bg-red-500" /><b className="flex-1">{fresh.length} new {fresh.length === 1 ? "request" : "requests"}</b>
-            {fresh.length > 1 && <button onClick={() => { if (confirm(`Acknowledge all ${fresh.length} new requests?`)) ack(fresh); }} className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-red-500/50 hover:bg-red-500/20">ACK all</button>}</div>)}
+            {fresh.length > 1 && <button onClick={() => { if (confirm(`Acknowledge all ${fresh.length} new requests?`)) ack(fresh); }} className="edit-only px-3 py-1.5 rounded-lg text-xs font-semibold border border-red-500/50 hover:bg-red-500/20">ACK all</button>}</div>)}
 
         {/* Bulk edit bar */}
         {bulk && (
@@ -362,6 +371,7 @@ export default function ResourceRequests() {
           </div>
         )}
 
+        <NetNote col="resource_requests" event={activeEvent} />
         {/* Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[

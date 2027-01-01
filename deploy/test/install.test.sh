@@ -390,6 +390,43 @@ env $UENV bash "$HERE/uninstall-instances.sh" --yes --purge-leftovers >/dev/null
 ok "real run removes both instances and archives them" "[ ! -e $U/opt/ecs ] && [ ! -e $U/opt/old ] && [ ! -e $U/opt/rtn ] && [ ! -e $U/units/rtn.service ] && [ ! -e $U/units/ecs.service ] && [ ! -e $U/cron/ecs ] && [ -f $U/archive/ecs.tar.gz ] && [ -f $U/archive/old.tar.gz ]"
 ok "real run leaves the unrelated service alone" "[ -f $U/units/other.service ] && [ -d $U/opt/other ]"
 
+echo "--- server.sh: the certificate"
+# cert "<A records>" "<AAAA records>" "<public IPv4>" "<public IPv6>" <certbot exit code> <https works: 0 or 1>
+cert() { ( export ENV_FILE="$TMP/cenv" SERVER_SH_SOURCE_ONLY=1; source "$HERE/server.sh"
+  DOMAIN=ecs.example.org; EMAIL=e@example.org; PORT=8123; MODE=local; V4=$1; V6=$2; M4=$3; M6=$4; CB=$5; WEB=$6
+  name_addresses() { if [ "$2" = 4 ]; then echo "$V4"; else echo "$V6"; fi; }
+  public_ip() { if [ "$1" = 4 ]; then echo "$M4"; else echo "$M6"; fi; }
+  certbot() { echo CERTBOT; return "$CB"; }; https_works() { return "$WEB"; }; sleep() { :; }
+  request_certificate; echo "TLS=$TLS"; [ "$TLS" = yes ] || https_failed ) 2>&1; }
+has() { ok "$1" "grep -q -- '$2' <<< \"\$out\""; }
+hasnt() { ok "$1" "! grep -q -- '$2' <<< \"\$out\""; }
+out=$(cert 192.0.2.7 "" 192.0.2.7 "" 0 0); has "all right: HTTPS works" "TLS=yes"; hasnt "and no warning" "WARNING"
+out=$(cert "" "" 192.0.2.7 "" 0 0); has "a name that points nowhere: says so" "does not point anywhere yet"; hasnt "and Let's Encrypt is not asked" "CERTBOT"
+out=$(cert 198.51.100.9 "" 192.0.2.7 "" 1 1); has "a name that points elsewhere: both addresses" "points to 198.51.100.9, but this server is 192.0.2.7"; has "says at the end that HTTPS does not work" "HTTPS IS NOT WORKING YET"
+has "with the command to run" "ecs-update --setup --domain ecs.example.org --email e@example.org --port 8123 --mode local"
+out=$(cert 198.51.100.9 "" 192.0.2.7 "" 0 0); has "behind a CDN: works all the same" "TLS=yes"
+out=$(cert 192.0.2.7 2001:db8::9 192.0.2.7 2001:db8::7 1 1); has "a wrong AAAA record" "AAAA record (2001:db8::9) that is not this server (2001:db8::7)"
+out=$(cert 192.0.2.7 "" "" "" 1 1); has "own address unknown: no wrong advice, the log is named" "letsencrypt.log"
+out=$(cert 192.0.2.7 "" 192.0.2.7 "" 0 1); has "a certificate, but nothing answers: not called done" "TLS=no"; has "and says what to check" "does not answer on this server"
+ok "the firewall is opened before the certificate is asked for" "[ \"\$(grep -n '^  configure_firewall' $HERE/server.sh | cut -d: -f1)\" -lt \"\$(grep -n '|| install_nginx' $HERE/server.sh | cut -d: -f1)\" ]"
+
+echo "--- compression for a site from before"
+comp() {  # comp <nginx accepts it: 0|1>, works on $TMP/ng/sites-available/ecs
+  ( export SERVER_SH_SOURCE_ONLY=1 NGINX_DIR="$TMP/ng"; source "$HERE/server.sh"
+    NAME=ecs; STAGE="$TMP/ngstage"
+    nginx() { return $((1 - OKAY)); }; systemctl() { echo "CALLED:systemctl $*"; }
+    OKAY=$1; add_compression; echo "EXIT=$?" ) 2>&1
+}
+mkdir -p "$TMP/ng/sites-available" "$TMP/ngstage/deploy"; cp "$HERE/nginx.conf" "$TMP/ngstage/deploy/"
+site="$TMP/ng/sites-available/ecs"
+before() { { sed '/# Compression/,/# end of compression/d' "$HERE/nginx.conf"; echo "# a line that certbot wrote"; } > "$site"; }
+before; out=$(comp 1)
+ok "update: the lines are added once, before client_max_body_size, and Nginx reloads" "[ \"\$(grep -c gzip_types $site)\" = 1 ] && [ \"\$(grep -n gzip_types $site | cut -d: -f1)\" -lt \"\$(grep -n client_max_body_size $site | cut -d: -f1)\" ] && grep -q 'certbot wrote' $site && echo \"\$out\" | grep -q 'reload nginx'"
+cp "$site" "$TMP/once"; out=$(comp 1); ok "update: nothing happens the second time" "cmp -s $site $TMP/once && ! echo \"\$out\" | grep -q CALLED"
+before; cp "$site" "$TMP/was"; out=$(comp 0); ok "update: when Nginx refuses, the old file is back and the update goes on" "cmp -s $site $TMP/was && echo \"\$out\" | grep -q 'EXIT=0' && ! echo \"\$out\" | grep -q CALLED"
+echo "server { listen 80; }" > "$site"; out=$(comp 1); ok "update: a file that looks different is left alone" "[ \"\$(cat $site)\" = 'server { listen 80; }' ] && echo \"\$out\" | grep -q 'EXIT=0'"
+rm -f "$site"; out=$(comp 1); ok "update: without an Nginx site nothing happens" "[ \"\$out\" = 'EXIT=0' ]"
+
 echo "--- generated config"
 sed -e "s|__DOMAIN__|ecs.example.org|g" -e "s|__BACKEND__|127.0.0.1:8123|g" "$HERE/nginx.conf" > "$TMP/site.conf"
 check "nginx: no placeholders left" "$(grep -c '__' "$TMP/site.conf")" "0"
@@ -398,6 +435,7 @@ check "nginx: old fixed port is gone" "$(grep -c '8090' "$TMP/site.conf")" "0"
 ok "systemd unit reads address and port from the env file" "grep -q -- '--http \${PW_LISTEN}:\${PW_PORT}' '$HERE/ecs.service'"
 ok "systemd unit loads the instance's env file" "grep -q '^EnvironmentFile=__ENV_FILE__' '$HERE/ecs.service'"
 check "nginx: X-Forwarded-For is set from the connecting address, never appended" "$(grep -c 'X-Forwarded-For \$remote_addr;' "$TMP/site.conf"):$(grep -c 'proxy_add_x_forwarded_for' "$TMP/site.conf")" "2:0"
+ok "nginx: compression is on, and not for live updates" "grep -q 'gzip_types .*application/json' '$TMP/site.conf' && ! grep 'gzip_types' '$TMP/site.conf' | grep -q event-stream"
 ok "nginx: realtime stays unbuffered with a long timeout" "grep -q 'proxy_buffering off' '$TMP/site.conf' && grep -q 'proxy_read_timeout 3h' '$TMP/site.conf'"
 ok "systemd unit serves the single-page app for every route" "grep -q -- '--indexFallback=true' '$HERE/ecs.service'"
 ok ".env.example documents the settings" "grep -q '^PW_PORT=8090' '$HERE/../.env.example' && grep -q '^PW_LISTEN=127.0.0.1' '$HERE/../.env.example' && grep -q '^PW_MODE=local' '$HERE/../.env.example'"

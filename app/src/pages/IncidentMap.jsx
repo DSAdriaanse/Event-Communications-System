@@ -169,15 +169,10 @@ export default function IncidentMap() {
   };
 
   const loadData = async () => {
-    const [sts, asgn, ops, reqs, freqs] = await Promise.all([
-      db.aideStations.list(),
-      db.assignments.list(),
-      db.operators.list(),
-      activeEventId ? db.resourceRequests.filter({ event_id: activeEventId }) : db.resourceRequests.list(),
-      activeEventId ? db.frequencies.filter({ event_id: activeEventId }) : db.frequencies.list(),
-    ]);
-    setStations(activeEventId ? sts.filter(s => s.event_id === activeEventId) : sts);
-    setAssignments(activeEventId ? asgn.filter(a => a.event_id === activeEventId) : asgn);
+    const E = activeEventId ? { event_id: activeEventId } : {};
+    const [sts, asgn, ops, reqs, freqs] = await Promise.all([db.aideStations, db.assignments, db.operators, db.resourceRequests, db.frequencies].map((c) => c.filter(E)));
+    setStations(sts);
+    setAssignments(asgn);
     setOperators(ops);
     setFrequencies(freqs);
     try { setOverlays(activeEventId ? await db.eventOverlays.filter({ event_id: activeEventId }) : []); } catch { setOverlays([]); }
@@ -206,9 +201,9 @@ export default function IncidentMap() {
   // APRS.fi heartbeat — fires while this page is open; backend enforces 5-min cooldown
   // so only the first caller per window actually hits the APRS.fi API.
   useEffect(() => {
-    callFunction('aprsFiTracker', {});
+    callFunction('aprsFiTracker', {}).catch(() => {});
     const interval = setInterval(() => {
-      callFunction('aprsFiTracker', {});
+      callFunction('aprsFiTracker', {}).catch(() => {});
     }, 60000); // ping every minute; backend skips if < 5 min since last real call
     return () => clearInterval(interval);
   }, []);
@@ -250,7 +245,7 @@ ${wpts}
     <div className="h-[calc(100dvh-3rem-var(--bar)-var(--safe))] lg:h-[calc(100dvh-var(--bar))] pb-7 bg-gray-950 flex flex-col">
       <div className="flex-none px-4 py-3 sm:px-6 sm:py-4 border-b border-gray-800 bg-gray-900 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-white font-bold">Event Map</h1>
+          <h1 className="text-white font-bold">Map</h1>
           <p className="text-gray-500 text-xs">{validStations.length} of {stations.length} positions plotted</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

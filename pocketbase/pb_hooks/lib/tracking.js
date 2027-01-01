@@ -11,8 +11,9 @@ const LEAVES = ["Out", "DNF", "Withdrawn"];
 const TYPES = ["Seen", "In", "Out", "DNS", "DNF", "Completed", "Comment", "Withdrawn"];
 const PINNED = ["Needs help", "Search started"];    // these stay until somebody closes them
 const iso = (ms) => (ms ? new Date(ms).toISOString() : "");
-const EARLY_MS = 10 * 60 * 1000;   // the same rule as on Bulk Entry (app/src/lib/bulk.js)
+const EARLY_MS = 10 * 60 * 1000;   // the same rule as on Station Data Entry (app/src/lib/bulk.js)
 const HEARD_MS = 30 * 60 * 1000;   // the same entry, heard on the radio and sent by the phone
+const TIMES_DIFFER_MS = 5 * 60 * 1000;   // from here on a person decides which of the two times is right
 const FASTEST_MPH = 12;            // for a race without an expected pace
 const FASTEST_TIMES_BASELINE = 2.5;
 
@@ -197,7 +198,7 @@ function checkBib(app, record) {
   const old = record.isNew() ? null : record.original();
   const others = app.findRecordsByFilter("participants", "bib_key = {:k} && id != {:id}", "", 1, 0, { k: key, id: record.id || "" });
   if (others.length) {
-    // a double from before this rule can still be edited; it is merged from the Bib Tracker
+    // a double from before this rule can still be edited; it is merged from the Bib Entry
     if (old && bibKey(old.getString("event_id"), old.getString("bib_number")) === key) { record.set("bib_key", ""); return; }
     throw new BadRequestError(`Bib ${bib} is already in this event.`);
   }
@@ -233,7 +234,7 @@ function describe(app, p, u) {
 }
 
 /**
- * POST /api/ecs/sighting { eventId, bib, type, stationId?, at?, comment?, callsign?, clientId?, held? }
+ * POST /api/ecs/sighting { eventId, bib, type, stationId?, at?, comment?, callsign?, clientId?, held?, sheet?, last? }
  * One call for "bib 42 is in": adds the bib if it is new, records the sighting, works out the rest.
  * The same clientId sent again returns the first result.
  */
@@ -249,60 +250,121 @@ function sighting(e) {
   const station = findOrNull($app, "aide_stations", stationId);
   if (stationId && (!station || station.getString("event_id") !== eventId)) throw new BadRequestError("Choose a station of this event.");
   let out;
-  $app.runInTransaction((tx) => { out = record(tx, { eventId, bib: text("bib", 100), type: text("type", 20), station, at, now, comment: text("comment", 2000), by: text("callsign", 40) || label, label, clientId: text("clientId", 64), form: "", held: Number(b.held) || 0 }, e); });
+  const sheet = text("sheet", 20).toUpperCase();
+  $app.runInTransaction((tx) => {
+    out = record(tx, { eventId, bib: text("bib", 100), type: text("type", 20), station, at, now, comment: text("comment", 2000), by: text("callsign", 40) || label, label, clientId: text("clientId", 64), form: "", sheet, last: !!b.last, held: Number(b.held) || 0 }, e);
+    if (b.last) require(`${__hooks}/lib/review.js`).leftOver(tx, eventId, sheet);
+  });
   return e.json(200, out);
 }
 
-/** Record one sighting. c: { eventId, bib, type, station (record or null), at, now, comment, by, label, clientId, form: confirmation code when it came by radio,
- * held: how long it waited on the device (ms). A time typed in later by hand is not that }. */
+/** The record of a bib, added if it is new. */
+function bibOf(tx, eventId, bib, label) {
+  let p = tx.findRecordsByFilter("participants", "bib_key = {:k}", "", 1, 0, { k: bibKey(eventId, bib) })[0];
+  if (p) return p;
+  p = new Record(tx.findCollectionByNameOrId("participants"));
+  p.set("event_id", eventId); p.set("bib_number", bib); p.set("runner_name", "Unknown"); p.set("created_by", label);
+  const races = tx.findRecordsByFilter("races", "event_id = {:e}", "", 2, 0, { e: eventId });
+  if (races.length === 1) p.set("race_id", races[0].id);
+  tx.save(p);
+  return p;
+}
+
+/**
+ * Record one sighting. c: { eventId, bib, type, station (record or null), at, now, comment, by, label, clientId, form: confirmation code
+ * when it came by radio, sheet: code of the phone's sheet, last: nothing else of that sheet is waiting, held: how long it waited on the
+ * device (ms; a time typed in later by hand is not that), anyway: not a copy, decided: a person said on Review that it belongs here }.
+ * A copy of what is here already is joined with it. One that net control corrected or deleted waits on Review (lib/review.js).
+ */
 function record(tx, c, e) {
-  const { eventId, type, station, at, clientId, label, form } = c, bib = String(c.bib || "").trim().slice(0, 100), comment = String(c.comment || "").trim().slice(0, 2000);
+  const { eventId, type, at, clientId, label, form } = c, bib = String(c.bib || "").trim().slice(0, 100), comment = String(c.comment || "").trim().slice(0, 2000);
   if (!bib) throw new BadRequestError("Enter a bib number.");
   if (TYPES.indexOf(type) < 0) throw new BadRequestError("Unknown entry type.");
+  const entries = require(`${__hooks}/lib/entries.js`);
+  // logged without a station, and then sent or read out for one: it belongs there, and is the same entry that net control has
+  const station = c.station || (!form && c.sheet ? entries.stationOfSheet(tx, eventId, c.sheet) : null);
   if ((type === "In" || type === "Out") && !station) throw new BadRequestError("Choose a station for in and out times.");
-  if (clientId) {
-    const sent = tx.findRecordsByFilter("participant_status_updates", "event_id = {:e} && client_id = {:c}", "", 1, 0, { e: eventId, c: clientId })[0];
-    const who = sent && findOrNull(tx, "participants", sent.getString("participant_id"));
-    if (who) return { ...describe(tx, who, sent), repeated: true };
+  const review = require(`${__hooks}/lib/review.js`);
+  const place = station ? station.getString("name") : "", stationId = station ? station.id : "", sheet = c.sheet || "", waited = c.held > entries.LATE_MS || (!!sheet && !form);      // on a sheet: net control may have it already, however short it waited
+  const same = c.decided ? null : review.seen(tx, eventId, clientId);
+  if (same) {
+    const u = findOrNull(tx, "participant_status_updates", same.getString("record_id")), who = u && findOrNull(tx, "participants", u.getString("participant_id"));
+    return who ? { ...describe(tx, who, u), repeated: true } : { bib, name: "", type, timestamp: iso(at), flag: "", visit: null, repeated: true };
   }
+  const data = { bib, type, station: stationId, station_name: place, at: iso(at), comment, by: c.by, ...(c.anyway ? { anyway: true } : {}) };
+  const line = { kind: "bib", client_id: clientId, via: form ? "radio" : waited ? "phone" : "", sheet, form, key: review.bibKey(type, stationId, bib), at, data, last: !!c.last };
+  const count = (what) => { if (!form && !c.decided) entries.catchUp(tx, eventId, place, "bibs", at, label, c.held, what); };
+  const hold = (reason, first, rec) => {
+    const other = rec ? rec.id : "", mine = rec ? review.bibNow(tx, rec) : null;
+    const kept = review.arrived(tx, eventId, { ...line, record_id: other, joined: first ? first.getString("client_id") : "copy" });
+    review.hold(tx, eventId, { kind: "bib", reason, line: first, recordId: other, mine, theirs: data, sheet, form: form || (first ? first.getString("form") : ""), arrivalId: kept ? kept.id : "" });
+    review.join(tx, first, clientId);
+    count("review");
+    return { bib, name: "", type, timestamp: iso(at), flag: "", visit: null, review: true };
+  };
   let p = tx.findRecordsByFilter("participants", "bib_key = {:k}", "", 1, 0, { k: bibKey(eventId, bib) })[0];
-  const isNew = !p;
-  if (isNew) {
-    p = new Record(tx.findCollectionByNameOrId("participants"));
-    p.set("event_id", eventId); p.set("bib_number", bib); p.set("runner_name", "Unknown"); p.set("created_by", label);
-    const races = tx.findRecordsByFilter("races", "event_id = {:e}", "", 2, 0, { e: eventId });
-    if (races.length === 1) p.set("race_id", races[0].id);
-    tx.save(p);
-  }
+  const isNew = !p, near = (x) => Math.abs(when(x) - at);
+  const here = (filter, max) => (isNew ? [] : tx.findRecordsByFilter("participant_status_updates", `participant_id = {:p} && update_type = {:t} && aide_station_id = {:s} && ${filter}`, "", 0, 0, { p: p.id, t: type, s: stationId, f: form })
+    .filter((r) => near(r) <= max).sort((x, y) => near(x) - near(y)));
+
   // the phone got its connection back while net control was still typing the form: it is here already
-  const early = !isNew && form && !c.anyway && tx.findRecordsByFilter("participant_status_updates", "participant_id = {:p} && update_type = {:t} && aide_station_id = {:s} && form_code != {:f}", "", 0, 0, { p: p.id, t: type, s: station ? station.id : "", f: form })
-    .filter((r) => Math.abs(when(r) - at) <= EARLY_MS).sort((x, y) => Math.abs(when(x) - at) - Math.abs(when(y) - at))[0];
+  let early = form && !c.anyway && !c.decided ? here("form_code != {:f}", EARLY_MS)[0] : null;
+  if (!early && form && sheet && station && !c.decided) {
+    // the same, but it was logged without a station
+    const bare = review.lines(tx, eventId, "kind = 'bib' && via = 'phone' && sheet = {:s} && key = {:k}", { s: sheet, k: review.bibKey(type, "", bib) }, at)
+      .map((l) => findOrNull(tx, "participant_status_updates", l.getString("record_id"))).filter((u) => u && !u.getString("aide_station_id") && near(u) <= EARLY_MS)[0];
+    if (bare) { bare.set("aide_station_id", stationId); bare.set("aide_station_name", place); tx.save(bare); early = bare; }
+  }
   if (early) {
+    const own = review.lineOf(tx, early.id, "phone").line;
+    review.join(tx, own, clientId);
+    review.arrived(tx, eventId, { ...line, record_id: early.id, joined: own ? own.getString("client_id") : "copy" });
     if (!early.getString("form_code")) { early.set("form_code", form); tx.save(early); }
     return { ...describe(tx, p, early), joined: true };
   }
-  const entries = require(`${__hooks}/lib/entries.js`), place = station ? station.getString("name") : "";
+
   // Net control heard this one on the radio before the phone could send it: one entry, with the phone's time.
-  const heard = !isNew && !form && c.held > entries.LATE_MS && tx.findRecordsByFilter("participant_status_updates", "participant_id = {:p} && update_type = {:t} && aide_station_id = {:s} && via = 'radio'", "", 0, 0, { p: p.id, t: type, s: station ? station.id : "" })
-    .filter((r) => Math.abs(when(r) - at) <= HEARD_MS).sort((x, y) => Math.abs(when(x) - at) - Math.abs(when(y) - at))[0];
-  let u = heard;
-  if (heard) {
-    const before = heard.getString("timestamp"), old = heard.getString("comment"), stamp = new Date(at).toISOString();
-    heard.set("timestamp", stamp); heard.set("via", "both"); heard.set("client_id", clientId);
-    if (comment && old.indexOf(comment) < 0) heard.set("comment", [old, comment].filter(Boolean).join("; "));
-    tx.save(heard);
-    if (before !== stamp) require(`${__hooks}/lib/changes.js`).write({ app: tx, auth: e.auth, requestInfo: () => e.requestInfo() }, heard, "update", { timestamp: before }, { timestamp: stamp });
-  } else {
-    u = new Record(tx.findCollectionByNameOrId("participant_status_updates"));
-    const values = {
-      event_id: eventId, participant_id: p.id, bib_number: p.getString("bib_number"), update_type: type, aide_station_id: station ? station.id : "", aide_station_name: place,
-      timestamp: new Date(at).toISOString(), comment, recorded_by: c.by, created_by: label, client_id: clientId, via: form ? "radio" : "", form_code: form,
-    };
-    Object.keys(values).forEach((k) => u.set(k, values[k]));
-    tx.save(u);                                                // the record hook works out the rest
+  let u = null;
+  if (!form && waited && !c.decided) {
+    const heard = here("via = 'radio'", HEARD_MS).map((r) => ({ r, ...review.lineOf(tx, r.id, "radio") })).filter((x) => !x.gone)[0];
+    if (heard) {
+      u = heard.r;
+      const was = heard.line ? review.json(heard.line, "data") : null, edited = !!was && review.timeEdited(review.bibNow(tx, u), was);
+      if (edited ? near(u) >= 60 * 1000 : near(u) > TIMES_DIFFER_MS) return hold(edited ? "changed" : "time", heard.line, u);
+      const before = u.getString("timestamp"), old = u.getString("comment"), stamp = edited ? before : iso(at);
+      u.set("timestamp", stamp); u.set("via", "both"); u.set("client_id", clientId);
+      if (comment && old.indexOf(comment) < 0) u.set("comment", [old, comment].filter(Boolean).join("; "));
+      tx.save(u);
+      if (before !== stamp) require(`${__hooks}/lib/changes.js`).write({ app: tx, auth: e.auth, requestInfo: () => e.requestInfo() }, u, "update", { timestamp: before }, { timestamp: stamp });
+      review.join(tx, heard.line, clientId);
+      review.arrived(tx, eventId, { ...line, record_id: u.id, joined: heard.line ? heard.line.getString("client_id") : "copy" });
+      count("here");
+      return { ...describe(tx, tx.findRecordById("participants", p.id), tx.findRecordById("participant_status_updates", u.id)), isNew, joined: true };
+    }
   }
-  if (!form) entries.catchUp(tx, eventId, place, "bibs", at, label, c.held);
-  return { ...describe(tx, tx.findRecordById("participants", p.id), tx.findRecordById("participant_status_updates", u.id)), isNew, ...(heard ? { joined: true } : {}) };
+
+  // The same line came the other way, and net control corrected or deleted it since.
+  if (!c.anyway && !c.decided && (form ? sheet : waited)) {
+    for (const first of review.lines(tx, eventId, "key = {:k} && via = {:v}", { k: line.key, v: form ? "phone" : "radio" }, at)) {
+      const onSheet = !!sheet && first.getString("sheet") === sheet;
+      if ((form && !onSheet) || Math.abs(review.ms(first.getString("at")) - at) > (onSheet ? HEARD_MS : EARLY_MS)) continue;
+      const rec = findOrNull(tx, "participant_status_updates", first.getString("record_id"));
+      if (!rec) return hold("deleted", first, null);
+      if (review.bibEdited(review.bibNow(tx, rec), review.json(first, "data"))) return hold("changed", first, rec);
+    }
+  }
+
+  p = p || bibOf(tx, eventId, bib, label);
+  u = new Record(tx.findCollectionByNameOrId("participant_status_updates"));
+  const values = {
+    event_id: eventId, participant_id: p.id, bib_number: p.getString("bib_number"), update_type: type, aide_station_id: stationId, aide_station_name: place,
+    timestamp: iso(at), comment, recorded_by: c.by, created_by: label, client_id: clientId, via: form ? "radio" : "", form_code: form,
+  };
+  Object.keys(values).forEach((k) => u.set(k, values[k]));
+  tx.save(u);                                                // the record hook works out the rest
+  if (!c.decided) review.arrived(tx, eventId, { ...line, record_id: u.id });
+  count();
+  return { ...describe(tx, tx.findRecordById("participants", p.id), tx.findRecordById("participant_status_updates", u.id)), isNew };
 }
 
 /**
@@ -364,7 +426,8 @@ function check(e) {
   }
   let repeated = false;
   $app.runInTransaction((tx) => {
-    if (clientId && tx.findRecordsByFilter("participant_status_updates", "event_id = {:e} && client_id = {:c}", "", 1, 0, { e: eventId, c: clientId }).length) { repeated = true; return; }
+    const review = require(`${__hooks}/lib/review.js`);
+    if (review.seen(tx, eventId, clientId)) { repeated = true; return; }
     const label = e.auth.getString("label"), who = text("callsign", 40) || label;
     const u = new Record(tx.findCollectionByNameOrId("participant_status_updates"));
     const values = {
@@ -373,6 +436,7 @@ function check(e) {
     };
     Object.keys(values).forEach((k) => u.set(k, values[k]));
     tx.save(u);
+    review.arrived(tx, eventId, { kind: "check", client_id: clientId, at, record_id: u.id });
     const tz = findOrNull(tx, "events", eventId).getString("timezone") || "America/Phoenix";
     const fmt = require(`${__hooks}/lib/tz.js`).fmtTz;
     const name = p.getString("runner_name");
@@ -413,4 +477,4 @@ function mergeBib(e) {
   return e.json(200, { merged });
 }
 
-module.exports = { access, matchVisits, progress, recompute, recomputeRace, recomputeEvent, check, acceptSighting, checkBib, sightingSaved, sighting, record, mergeBib };
+module.exports = { access, bibOf, matchVisits, progress, recompute, recomputeRace, recomputeEvent, check, acceptSighting, checkBib, sightingSaved, sighting, record, mergeBib };

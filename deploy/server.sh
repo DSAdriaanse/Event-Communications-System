@@ -174,6 +174,24 @@ install_service() {
   systemctl enable "$NAME" >/dev/null
 }
 
+# A site that was set up before compression was in nginx.conf gets those lines on an update. The rest of the file stays as it is: certbot and
+# people write in it too. When Nginx does not accept the result, the old file comes back. Never a reason for an update to fail.
+add_compression() {
+  local site="${NGINX_DIR:-/etc/nginx}/sites-available/$NAME" old new
+  [ -f "$site" ] || return 0                       # a proxy on another machine
+  ! grep -q 'gzip_types' "$site" || return 0
+  say "Turning on compression in Nginx"
+  old=$(mktemp); new=$(mktemp)
+  cp "$site" "$old"
+  awk 'NR == FNR { if (/# Compression/) on = 1; if (on) block = block $0 "\n"; if (/# end of compression/) on = 0; next }
+       /^[ \t]*client_max_body_size/ && !done { printf "%s\n", block; done = 1 } { print }' "$STAGE/deploy/nginx.conf" "$site" > "$new"
+  if ! grep -q 'gzip_types' "$new"; then warn "No place found for it in $site. Copy the lines under 'Compression' from deploy/nginx.conf into its server block."
+  elif cat "$new" > "$site" && nginx -t >/dev/null 2>&1 && systemctl reload nginx; then :
+  else cat "$old" > "$site"; warn "Nginx did not accept compression. Its settings are as they were before."; fi
+  rm -f "$old" "$new"
+  return 0
+}
+
 install_nginx() {
   say "Configuring Nginx for $DOMAIN (app on 127.0.0.1:$PORT)"
   sed -e "s|__DOMAIN__|$DOMAIN|g" -e "s|__BACKEND__|127.0.0.1:$PORT|g" "$STAGE/deploy/nginx.conf" > "/etc/nginx/sites-available/$NAME"
@@ -181,13 +199,63 @@ install_nginx() {
   rm -f /etc/nginx/sites-enabled/default
   nginx -t
   systemctl reload nginx
-  say "Requesting a TLS certificate (DNS for $DOMAIN must already point at this server)"
-  if certbot --nginx -d "$DOMAIN" -m "$EMAIL" --agree-tos --no-eff-email -n --redirect; then
-    TLS=yes
-  else
-    TLS=no
-    warn "certbot failed. The site works over plain HTTP for now. Fix DNS, then re-run:  server.sh setup --domain $DOMAIN --email $EMAIL"
+  request_certificate
+}
+
+# The addresses a name points to ("4" or "6"), one per line, and this server's address as the internet sees it (empty when unknown).
+name_addresses() { { getent "ahostsv$2" "$1" || true; } | awk '{print $1}' | grep -vE '^(127\.|::1$|::ffff:)' | sort -u || true; }
+public_ip() {
+  local ip; ip=$(curl -"$1" -fsS --max-time 8 https://checkip.amazonaws.com 2>/dev/null || curl -"$1" -fsS --max-time 8 https://api"${1/4/}".ipify.org 2>/dev/null || true)
+  [[ "$ip" =~ ^[0-9A-Fa-f.:]+$ ]] && echo "$ip" || true
+}
+
+# Sets DNS_PROBLEM to what is wrong with the name, or to nothing. Returns 1 only when there is no point in asking for a certificate.
+check_dns() {
+  DNS_PROBLEM=
+  local v4 v6 mine; v4=$(name_addresses "$DOMAIN" 4); v6=$(name_addresses "$DOMAIN" 6)
+  if [ -z "$v4$v6" ]; then DNS_PROBLEM="$DOMAIN does not point anywhere yet. Add an A record for it with this server's public IP address."; return 1; fi
+  mine=$(public_ip 4)
+  if [ -n "$mine" ] && ! grep -qxF "$mine" <<< "$v4"; then DNS_PROBLEM="$DOMAIN points to ${v4:-no IPv4 address}, but this server is $mine. Change its A record. A change can take a while to arrive everywhere."
+  elif [ -n "$v6" ]; then
+    mine=$(public_ip 6)
+    if [ -z "$mine" ] || ! grep -qxF "$mine" <<< "$v6"; then DNS_PROBLEM="$DOMAIN has an AAAA record ($v6) that is not this server${mine:+ ($mine)}. Remove it or correct it."; fi
   fi
+}
+
+https_works() { curl -fsS --max-time 15 --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/api/health" >/dev/null 2>&1; }
+
+request_certificate() {
+  say "Requesting a TLS certificate for $DOMAIN"
+  TLS=no; TLS_PROBLEM=
+  if ! check_dns; then TLS_PROBLEM=$DNS_PROBLEM; warn "$DNS_PROBLEM"; return 0; fi
+  # a name behind a CDN points elsewhere and can still work, so this is not a reason to stop
+  [ -z "$DNS_PROBLEM" ] || warn "$DNS_PROBLEM"
+  if ! certbot --nginx -d "$DOMAIN" -m "$EMAIL" --agree-tos --no-eff-email -n --redirect; then
+    TLS_PROBLEM=${DNS_PROBLEM:-"Let's Encrypt refused. The reason is above and in /var/log/letsencrypt/letsencrypt.log."}
+    return 0
+  fi
+  local i; for i in 1 2 3 4 5; do if https_works; then TLS=yes; return 0; fi; sleep 1; done
+  TLS_PROBLEM="There is a certificate, but https://$DOMAIN does not answer on this server. Check:  nginx -t  and  systemctl status nginx"
+}
+
+# The last thing on the screen, so that nobody misses it.
+https_failed() {
+  local rerun="$NAME-update --setup --domain $DOMAIN --email $EMAIL --port $PORT --mode local"
+  cat <<FAILED
+
+==========================================================================
+  HTTPS IS NOT WORKING YET. https://$DOMAIN will refuse to connect.
+
+  $TLS_PROBLEM
+
+  The app itself is installed and running. When this is fixed, run:
+
+    $rerun
+
+  Not more than a few times an hour: Let's Encrypt blocks a name for a
+  while after 5 failures.
+==========================================================================
+FAILED
 }
 
 configure_firewall() {
@@ -305,7 +373,7 @@ apply_pb_settings() {
 }
 
 cmd_setup() {
-  DOMAIN=; EMAIL=; SUPERUSER_EMAIL=; SUPERUSER_PW=; TLS=no; PORT=; MODE=; LISTEN=; PROXY_IPS=
+  DOMAIN=; EMAIL=; SUPERUSER_EMAIL=; SUPERUSER_PW=; TLS=no; PORT=; MODE=; LISTEN=; PROXY_IPS=; TLS_PROBLEM=; DNS_PROBLEM=
   ADMIN_PIN=; NEW_PIN=; FIRST_RUN=0; APRS_KEY=; MAIL_NAME=; MAIL_ADDR=
   SMTP_HOST=; SMTP_PORT=587; SMTP_USER=; SMTP_PASS=; SMTP_TLS=0
   while [ $# -gt 0 ]; do
@@ -377,18 +445,18 @@ cmd_setup() {
   [ -n "$SUPERUSER_EMAIL" ] || [ "$FIRST_RUN" != 1 ] || SUPERUSER_EMAIL=admin@$NAME.local
   create_superuser
   apply_pb_settings
+  configure_firewall          # first: the certificate is checked over port 80
   [ "$MODE" = proxy ] || install_nginx
-  configure_firewall
 
   say "Done"
   echo "Site:            http$([ "$TLS" = yes ] && echo s)://$DOMAIN   (app listens on $LISTEN:$PORT)"
   echo "Admin UI:        http$([ "$TLS" = yes ] && echo s)://$DOMAIN/_/"
   [ -n "$SUPERUSER_PW" ] && echo "Superuser login: $SUPERUSER_EMAIL / $SUPERUSER_PW   (shown once; change it in the admin UI)"
-  [ -n "$NEW_PIN" ] && echo "Admin PIN:       $NEW_PIN   (first login to the app, shown once; change it under Events > Admin PIN)"
+  [ -n "$NEW_PIN" ] && echo "Admin PIN:       $NEW_PIN   (first login to the app, shown once; change it under ECS Configuration)"
   if [ "$MODE" = proxy ]; then
     local conf; conf="$(dirname "$ENV_FILE")/nginx-proxy.conf"
     sed -e "s|__DOMAIN__|$DOMAIN|g" -e "s|__BACKEND__|$(backend_address)|g" "$STAGE/deploy/nginx.conf" > "$conf"
-    printf '%s {\n    reverse_proxy %s {\n        flush_interval -1\n    }\n}\n' "$DOMAIN" "$(backend_address)" > "$(dirname "$ENV_FILE")/Caddyfile-proxy.conf"
+    printf '%s {\n    encode gzip\n    reverse_proxy %s {\n        flush_interval -1\n    }\n}\n' "$DOMAIN" "$(backend_address)" > "$(dirname "$ENV_FILE")/Caddyfile-proxy.conf"
     cat <<PROXY
 
 On the reverse proxy server:
@@ -406,19 +474,20 @@ PROXY
 
 Next:
   1. Optional: edit $ENV_FILE (mail sender), then:  systemctl restart $NAME
-     (the aprs.fi key and the map tile server are set in the app by an admin, on the Events page)
+     (the aprs.fi key and the map tile server are set in the app by an admin, under ECS Configuration)
   2. Mail (bulletins, ICS forms) needs an SMTP server: set it in https://$DOMAIN/_/ under Settings > Mail settings, unless you passed --smtp-host.
-  3. To bring over data from the old app, from your laptop:  node migration/import-base44.mjs --json <export.json> --url https://$DOMAIN --email <superuser> --password '...' --dry-run
-  4. Harden SSH once your key login works: PasswordAuthentication no, PermitRootLogin no in /etc/ssh/sshd_config.d/
-  5. Copy $BACKUP_DIR off this machine regularly.
+  3. Harden SSH once your key login works: PasswordAuthentication no, PermitRootLogin no in /etc/ssh/sshd_config.d/
+  4. Copy $BACKUP_DIR off this machine regularly.
 NEXT
+  [ "$MODE" = proxy ] || echo "  5. At a cloud provider (AWS, for example), also open ports 80 and 443 in the provider's own firewall."
+  [ "$TLS" = yes ] || https_failed
 }
 
 main() {
   local cmd=${1:-}; shift || true
   case "$cmd" in
     setup)   need_root "$cmd" "$@"; cmd_setup "$@" ;;
-    release) need_root "$cmd" "$@"; do_release ;;
+    release) need_root "$cmd" "$@"; do_release; add_compression ;;
     *) die "usage: server.sh {setup|release} ..." ;;
   esac
 }

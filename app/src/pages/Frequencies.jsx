@@ -1,10 +1,12 @@
+import { useAccess } from "@/lib/mode";
+import NetNote, { FromNet } from "@/components/NetNote";
+import { onResync } from "@/api/live";
 import { useList } from "@/lib/site";
 import ListSelect from "@/components/ListSelect";
-import { suite } from "@/lib/site";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
-import { escapeDeep, eventForPrint, openPrint } from "@/lib/safeHtml";
+import { Link } from "react-router-dom";
 import { Plus, Edit2, Trash2, X, Save, Zap, Download, GripVertical } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 
@@ -20,53 +22,6 @@ const USE_COLORS = {
 
 const empty = { name: "", frequency_mhz: "", tone: "", mode: "", use: "Primary Net", repeater_offset: "", remarks: "", notes: "" };
 
-function exportICS205A(freqs, event) {
-  const date = event?.date || new Date().toISOString().split("T")[0];
-  const incidentName = event?.incident_name || event?.name || "Unknown";
-  const preparedBy = event?.net_control_callsign || "";
-
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
-<title>ICS 205A - ${incidentName}</title>
-<style>
-  body { font-family: Arial, sans-serif; font-size: 11pt; margin: 20mm; color: #000; }
-  h2 { text-align: center; margin: 0 0 4px; font-size: 14pt; }
-  .subtitle { text-align: center; font-size: 10pt; color: #444; margin-bottom: 16px; }
-  .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; margin-bottom: 16px; font-size: 10pt; }
-  table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
-  th { background: #1a1a2e; color: #fff; padding: 6px 8px; text-align: left; border: 1px solid #333; }
-  td { padding: 5px 8px; border: 1px solid #bbb; vertical-align: top; }
-  tr:nth-child(even) td { background: #f5f5f5; }
-  .footer { margin-top: 12px; font-size: 9pt; color: #666; text-align: right; }
-  @media print { body { margin: 10mm; } }
-</style></head><body>
-<h2>ICS 205A — Communications List</h2>
-<div class="subtitle">${suite()}</div>
-<div class="meta">
-  <span><strong>Incident Name:</strong> ${incidentName}</span>
-  <span><strong>Date Prepared:</strong> ${date}</span>
-  <span><strong>Prepared By (NCS):</strong> ${preparedBy}</span>
-</div>
-<table>
-  <thead><tr><th>#</th><th>Function/Channel</th><th>Freq (MHz)</th><th>Tone/NAC</th><th>Offset</th><th>Mode</th><th>Use</th><th>Remarks</th></tr></thead>
-  <tbody>
-    ${freqs.map((f, i) => `<tr>
-      <td>${i + 1}</td>
-      <td>${f.name}</td>
-      <td style="font-family:monospace">${Number(f.frequency_mhz).toFixed(4)}</td>
-      <td>${f.tone || ""}</td>
-      <td>${f.repeater_offset || "Simplex"}</td>
-      <td>${f.mode}</td>
-      <td>${f.use}</td>
-      <td>${f.remarks || f.notes || ""}</td>
-    </tr>`).join("")}
-  </tbody>
-</table>
-<div class="footer">${suite()} &mdash; ICS 205A</div>
-</body></html>`;
-
-  openPrint(html);
-}
-
 export default function Frequencies() {
   const modes = useList("frequency_mode");
   const [freqs, setFreqs] = useState([]);
@@ -74,18 +29,18 @@ export default function Frequencies() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(empty);
   const [loading, setLoading] = useState(true);
-  const { activeEventId, activeEvent } = useEvent();
+  const { activeEventId, activeEvent } = useEvent(), { canEdit } = useAccess();
 
   const load = async () => {
     setLoading(true);
-    const all = await db.frequencies.list();
-    const filtered = activeEventId ? all.filter(f => f.event_id === activeEventId) : all;
-    filtered.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-    setFreqs(filtered);
+    let all;
+    try { all = await db.frequencies.filter(activeEventId ? { event_id: activeEventId } : {}); } catch { setLoading(false); return; }       // no connection: keep what is there
+    all.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    setFreqs(all);
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, [activeEventId]);
+  useEffect(() => { load(); return onResync(load); }, [activeEventId]);
 
   const onDragEnd = async (result) => {
     if (!result.destination) return;
@@ -113,25 +68,26 @@ export default function Frequencies() {
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex-1 min-w-[11rem]">
-            <h1 className="text-2xl font-bold text-white">Frequencies</h1>
+            <h1 className="text-2xl font-bold text-white">Radio Frequencies</h1>
             <p className="text-gray-500 text-sm mt-1">{freqs.length} frequencies configured{activeEvent ? ` · ${activeEvent.name}` : ""}</p>
           </div>
           <div className="flex items-center gap-2">
             {freqs.length > 0 && (
-              <button onClick={() => exportICS205A(escapeDeep(freqs), eventForPrint(activeEvent))}
+              <Link to="/PaperForms?ics=ICS205A"
                 className="flex items-center gap-2 whitespace-nowrap px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 font-medium rounded-lg text-sm transition-all">
-                <Download className="w-4 h-4" /> ICS-205A
-              </button>
+                <Download className="w-4 h-4" /> ICS 205A
+              </Link>
             )}
-            <button onClick={openNew} className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
+            <button onClick={openNew} className="edit-only flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
               <Plus className="w-4 h-4" /> Add Frequency
             </button>
           </div>
         </div>
 
+        <NetNote col="frequencies" event={activeEvent} />
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
           <div className="hidden md:grid grid-cols-[24px_1fr_1fr_1fr_1fr_1fr_auto] px-4 py-3 border-b border-gray-800 text-xs text-gray-500 font-medium uppercase tracking-wider gap-3">
-            <span></span><span>Name</span><span>Freq (MHz)</span><span>Tone</span><span>Mode</span><span>Use</span><span className="text-right">Actions</span>
+            <span></span><span>Name</span><span>Freq (MHz)</span><span>Tone</span><span>Mode</span><span>Use</span><span className="edit-grip text-right">Actions</span>
           </div>
           {loading ? (
             <div className="p-8 text-center text-gray-600">Loading...</div>
@@ -143,14 +99,14 @@ export default function Frequencies() {
                 {(provided) => (
                   <div ref={provided.innerRef} {...provided.droppableProps}>
                     {freqs.map((f, index) => (
-                      <Draggable key={f.id} draggableId={f.id} index={index}>
+                      <Draggable key={f.id} draggableId={f.id} index={index} isDragDisabled={!canEdit}>
                         {(provided, snapshot) => (
                           <div
                             ref={provided.innerRef}
                             {...provided.draggableProps}
                             className={`grid grid-cols-[16px_minmax(0,1fr)_auto] md:grid-cols-[24px_1fr_1fr_1fr_1fr_1fr_auto] px-4 py-3.5 border-b border-gray-800/50 items-center gap-3 transition-colors ${snapshot.isDragging ? "bg-gray-700" : "hover:bg-gray-800/40"}`}
                           >
-                            <div {...provided.dragHandleProps} className="text-gray-600 hover:text-gray-400 cursor-grab active:cursor-grabbing">
+                            <div {...provided.dragHandleProps} className="edit-grip text-gray-600 hover:text-gray-400 cursor-grab active:cursor-grabbing">
                               <GripVertical className="w-4 h-4" />
                             </div>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 md:contents">
@@ -160,10 +116,11 @@ export default function Frequencies() {
                             <span className={`text-gray-400 text-sm ${f.tone ? "" : "hidden md:inline"}`}>{f.tone || "—"}</span>
                             <span className="text-gray-400 text-sm">{f.mode}</span>
                             <span className={`text-sm font-medium ${USE_COLORS[f.use] || "text-gray-400"}`}>{f.use}</span>
+                            {f.from_net && <span className="md:col-start-2 md:col-span-5 md:row-start-2"><FromNet row={f} tz={activeEvent?.timezone} /></span>}
                             </div>
                             <div className="flex items-center justify-end gap-2">
-                              <button onClick={() => openEdit(f)} className="p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>
-                              <button onClick={() => del(f.id)} className="p-1.5 text-gray-500 hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
+                              <button onClick={() => openEdit(f)} className="edit-only p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>
+                              <button onClick={() => del(f.id)} className="edit-only p-1.5 text-gray-500 hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
                             </div>
                           </div>
                         )}

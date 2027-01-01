@@ -5,7 +5,7 @@ import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { DEFAULTS } from "@/lib/watch";
 import { formatPace, parsePace } from "@/lib/pace";
-import { useAuth } from "@/components/PinGate";
+import { useAccess } from "@/lib/mode";
 import RaceTag, { RACE_COLORS } from "@/components/RaceTag";
 import CourseEditor from "@/components/races/CourseEditor";
 import { formatEventDateTime, fromEventLocalInput, getTzAbbr, toEventLocalInput } from "@/lib/eventTime";
@@ -79,7 +79,7 @@ function RaceForm({ race, count, eventId, tz, onDone }) {
         </label>
       </fieldset>
       <fieldset className="border-t border-gray-800 pt-3">
-        <legend className="text-xs text-gray-400 pr-2">Race Timing: minutes past the expected arrival at the next station</legend>
+        <legend className="text-xs text-gray-400 pr-2">Timing: minutes past the expected arrival at the next station</legend>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
           {MARGINS.map(({ key, label, placeholder }) => (
             <div key={key}><label className="text-xs text-gray-500 mb-1 block">{label}</label>
@@ -98,7 +98,7 @@ function RaceForm({ race, count, eventId, tz, onDone }) {
 
 export default function Races() {
   const { activeEvent, activeEventId, races } = useEvent();
-  const { isAdmin } = useAuth();
+  const { canEdit } = useAccess();
   const tz = activeEvent?.timezone || "America/Phoenix";
   const [stations, setStations] = useState([]);
   const [stops, setStops] = useState([]);
@@ -142,7 +142,7 @@ export default function Races() {
             <h1 className="text-2xl font-bold text-white">Races</h1>
             <p className="text-gray-500 text-sm mt-1">{activeEvent?.name}{races.length > 0 && noRace > 0 ? ` · ${noRace} bib${noRace === 1 ? "" : "s"} without a race` : ""}</p>
           </div>
-          {isAdmin && editing !== "new" && <button onClick={() => setEditing("new")} className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm"><Plus className="w-4 h-4" /> Add race</button>}
+          {canEdit && editing !== "new" && <button onClick={() => setEditing("new")} className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm"><Plus className="w-4 h-4" /> Add race</button>}
         </div>
 
         {editing === "new" && <RaceForm count={races.length} eventId={activeEventId} tz={tz} onDone={() => setEditing(null)} />}
@@ -151,10 +151,10 @@ export default function Races() {
           <div className="py-14 text-center text-gray-500 text-sm space-y-2">
             <Flag className="w-8 h-8 mx-auto opacity-30" />
             <p>No races. Bibs work without one.</p>
-            {isAdmin && <p className="text-xs text-gray-600 max-w-md mx-auto">Add a race to give bibs a course with stops and cutoffs. Events with several distances get one race for each.</p>}
+            {canEdit && <p className="text-xs text-gray-600 max-w-md mx-auto">Add a race to give bibs a course with stops and cutoffs. Events with several distances get one race for each.</p>}
           </div>
         )}
-        {races.length > 0 && isAdmin && stations.length === 0 && !loading && <p className="text-sm text-amber-400">A course is made of the event's positions. Add them under Positions, or let "Draft from a track" add them from a GPX or KML file.</p>}
+        {races.length > 0 && canEdit && stations.length === 0 && !loading && <p className="text-sm text-amber-400">A course is made of the event's positions. Add them under Positions / Stations, or let "Draft from a track" add them from a GPX or KML file.</p>}
 
         {races.map((race) => {
           const course = stops.filter((s) => s.race_id === race.id);
@@ -169,12 +169,12 @@ export default function Races() {
                     {race.start_time ? `Starts ${formatEventDateTime(race.start_time, tz)}` : "No start time"} · {course.length} stop{course.length === 1 ? "" : "s"}{course.length > 1 ? `, ${course[course.length - 1].mile} mi` : ""}{race.baseline_mph > 0 ? ` · ${formatPace(race.baseline_mph)}` : ""} · {n} bib{n === 1 ? "" : "s"}
                   </p>
                 </div>
-                {isAdmin && <div className="flex gap-3 text-gray-500">
+                {canEdit && <div className="flex gap-3 text-gray-500">
                   <button title="Edit race" onClick={() => setEditing(race.id)} className="hover:text-cyan-400"><Edit2 className="w-4 h-4" /></button>
                   <button title="Delete race" onClick={() => remove(race)} className="hover:text-red-400"><Trash2 className="w-4 h-4" /></button>
                 </div>}
               </div>
-              {!loading && <CourseEditor race={race} stops={course} stations={stations} tz={tz} canEdit={isAdmin} onSaved={load} />}
+              {!loading && <CourseEditor race={race} stops={course} stations={stations} tz={tz} canEdit={canEdit} onSaved={load} />}
             </div>
           );
         })}

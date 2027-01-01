@@ -1,7 +1,7 @@
 {
-  "name": "SWCRS Field",
-  "short_name": "SWCRS Field",
-  "description": "SWCRS Volunteer Mobile Entry",
+  "name": "SWCRS ECS",
+  "short_name": "SWCRS ECS",
+  "description": "Event Communications System",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#030712",

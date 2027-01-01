@@ -48,19 +48,31 @@ routerUse((e) => {
 // /api/functions/<name>. The report URL shape is stable: printed/emailed report links rely on it.
 const REQUIRE_AUTH = $apis.requireAuth("ecs_users");
 
-routerAdd("POST", "/api/functions/exportEventData", (e) => require(`${__hooks}/lib/functions.js`).exportEventData(e), REQUIRE_AUTH);
-routerAdd("POST", "/api/functions/importEventData", (e) => require(`${__hooks}/lib/functions.js`).importEventData(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/functions/sendICSEmail", (e) => require(`${__hooks}/lib/functions.js`).sendICSEmail(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/functions/aprsFiTracker", (e) => {
   const r = require(`${__hooks}/lib/functions.js`).aprsFiTracker();
   return e.json(r.status, r.body);
 }, REQUIRE_AUTH);
 
+// a whole event as a file, and back (lib/transfer.js)
+routerAdd("GET", "/api/ecs/export", (e) => require(`${__hooks}/lib/transfer.js`).read(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/import/start", (e) => require(`${__hooks}/lib/transfer.js`).start(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/import/part", (e) => require(`${__hooks}/lib/transfer.js`).part(e), REQUIRE_AUTH, $apis.bodyLimit(64 * 1024 * 1024));
+routerAdd("POST", "/api/ecs/import/finish", (e) => require(`${__hooks}/lib/transfer.js`).finish(e), REQUIRE_AUTH);
+
 // Printable reports: plain GET links, so they open in a browser or a script without a login. The link carries
 // the event's report key (?key=...), which signed-in users get from the route below. A session works too.
 routerAdd("GET", "/api/ecs/report-key", (e) => require(`${__hooks}/lib/functions.js`).reportKey(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/functions/generatePrintableReport", (e) => require(`${__hooks}/lib/functions.js`).generatePrintableReport(e));
-routerAdd("POST", "/api/functions/generatePrintableReport", (e) => require(`${__hooks}/lib/functions.js`).generatePrintableReport(e));
+
+routerAdd("GET", "/api/ecs/everything", (e) => require(`${__hooks}/lib/functions.js`).everything(e), REQUIRE_AUTH);
+
+// the AI connector (lib/mcp.js): the key is in the address
+for (const m of ["GET", "POST", "DELETE"]) routerAdd(m, "/api/ecs/mcp/{key}", (e) => require(`${__hooks}/lib/mcp.js`).serve(e), $apis.bodyLimit(256 * 1024));
+routerAdd("GET", "/api/ecs/ai-key", (e) => require(`${__hooks}/lib/mcp.js`).key(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/ai-key", (e) => require(`${__hooks}/lib/mcp.js`).key(e), REQUIRE_AUTH);
+// an AI service looks here for a way to sign in. Without this it would get the start page of ECS, and give up on it
+routerAdd("GET", "/.well-known/{path...}", (e) => e.json(404, { error: "Not found." }));
 
 // APRS.fi position poller (every 5 minutes)
 cronAdd("ecs_aprs_fi", "*/5 * * * *", () => {
@@ -70,7 +82,7 @@ cronAdd("ecs_aprs_fi", "*/5 * * * *", () => {
 // ---------------------------------------------------------------- orphaned links
 // Deleting a station, frequency, operator, participant or log entry clears the links that pointed at
 // it (and deletes a participant's status updates), in the same transaction as the delete.
-// See lib/orphans.js. A nightly job repairs anything older (data imported from Base44, say).
+// See lib/orphans.js. A nightly job repairs anything older.
 onRecordDeleteExecute((e) => {
   require(`${__hooks}/lib/orphans.js`).onDelete(e.app, e.record);
   e.next();
@@ -172,8 +184,13 @@ routerAdd("POST", "/api/ecs/sighting", (e) => require(`${__hooks}/lib/tracking.j
 // what may have waited on a device that was offline (lib/entries.js)
 routerAdd("POST", "/api/ecs/entry", (e) => require(`${__hooks}/lib/entries.js`).entry(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/reconcile", (e) => require(`${__hooks}/lib/entries.js`).reconcile(e), REQUIRE_AUTH);
+routerAdd("GET", "/api/ecs/reviews", (e) => require(`${__hooks}/lib/review.js`).list(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/review", (e) => require(`${__hooks}/lib/review.js`).decide(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/relay-form", (e) => require(`${__hooks}/lib/entries.js`).relayForm(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/station-update", (e) => require(`${__hooks}/lib/updates.js`).create(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/relay-prefix", (e) => require(`${__hooks}/lib/entries.js`).relayPrefix(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/station-here", (e) => require(`${__hooks}/lib/links.js`).here(e), REQUIRE_AUTH);
+routerAdd("GET", "/api/ecs/station-links", (e) => require(`${__hooks}/lib/links.js`).list(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/station-reports", (e) => require(`${__hooks}/lib/entries.js`).stationReports(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/check", (e) => require(`${__hooks}/lib/tracking.js`).check(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/accept-sighting", (e) => require(`${__hooks}/lib/tracking.js`).acceptSighting(e), REQUIRE_AUTH);
@@ -254,7 +271,7 @@ onRecordEnrich((e) => {
 onRecordCreateRequest((e) => { require(`${__hooks}/lib/auth.js`).takePin(e); e.next(); }, "events");
 onRecordUpdateRequest((e) => { require(`${__hooks}/lib/auth.js`).takePin(e); e.next(); }, "events");
 
-// Every event has a report key. A changed PIN also replaces the key, so old report links stop working.
+// Every event has a report key. A changed PIN also replaces the key, and that of the AI connector, so old links stop working.
 onRecordCreate((e) => {
   if (!e.record.getString("report_key")) e.record.set("report_key", $security.randomString(32));
   e.next();
@@ -262,6 +279,7 @@ onRecordCreate((e) => {
 onRecordUpdate((e) => {
   if (!e.record.getString("report_key") || e.record.original().getString("pin") !== e.record.getString("pin")) {
     e.record.set("report_key", $security.randomString(32));
+    if (e.record.original().getString("pin") !== e.record.getString("pin") && e.record.getString("ai_key")) e.record.set("ai_key", $security.randomString(40));
   }
   e.next();
 }, "events");

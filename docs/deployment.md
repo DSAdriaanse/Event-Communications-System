@@ -37,6 +37,10 @@ Run it with no options and it asks what it needs, shows a plan, and waits for a 
 6. Proxy mode only: the address to listen on and which proxy addresses may connect.
 7. Git branch.
 
+In local mode setup compares the hostname with this server's public address before it asks for the certificate, and checks afterwards that
+https really answers. If not, the last thing on the screen is **HTTPS IS NOT WORKING YET**, with the reason and the command to run again. At a cloud
+provider, ports 80 and 443 must also be open in the provider's own firewall. (To find the public address it asks checkip.amazonaws.com or ipify.org.)
+
 Anything passed as an option is not asked again: `--domain --mode local|proxy --email --superuser-email --port --listen --proxy-ip --branch --name --repo --yes --dry-run`.
 `--dry-run` asks and prints the plan without changing anything. `--yes` (or no terminal) never asks; it uses the options and defaults and stops with a clear message if something required is missing.
 
@@ -91,6 +95,9 @@ At the end setup prints a ready-to-paste Nginx site and saves it as `/etc/ecs/ng
 - `proxy_buffering off` and the long read timeout on `/api/realtime` (Caddy: `flush_interval -1`), or live updates stop;
 - request bodies of at least 8 MB (`client_max_body_size 20m;` in the supplied Nginx config), because map overlay uploads (GPX/KML) can be several MB;
 - `X-Forwarded-For` set to the connecting address, never appended to. ECS trusts the leftmost entry for its PIN-login rate limit, so a client must not be able to send its own.
+
+The supplied config also compresses the app and its lists (`gzip_types`; Caddy: `encode gzip`), which matters on a weak cell link. With Nginx on the app server, an update adds
+this to a site that was set up before. On a proxy of your own, copy those lines from `deploy/nginx.conf`.
 
 The app uses a single SQLite database, so run exactly one app server behind the proxy. The proxy can be shared, but the app cannot be load balanced.
 
@@ -180,14 +187,7 @@ The admin UI is at `/_/`. Restrict it by IP in `nginx.conf` if you like.
 
 ## Load your data
 
-To bring data over from the old Base44 app, see [`migration/README.md`](../migration/README.md). From any computer with Node 18 or later:
-
-```bash
-node migration/import-base44.mjs --json ./migration/base44-export/export.json --url https://ecs.apps.swcrs.org \
-     --email you@example.org --password '...' --dry-run     # check the counts, then run again without --dry-run
-```
-
-Or start empty and create events in the app.
+Create events in the app, or bring one over from another ECS: export it there (**Data Export**) and import the file here. To move everything to another server, copy the database from a backup in `/var/backups/ecs`.
 
 ## Orphaned records
 

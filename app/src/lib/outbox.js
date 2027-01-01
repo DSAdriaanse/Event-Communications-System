@@ -14,7 +14,7 @@ const KEY = "ecs_outbox";
 const RETRY_MS = 15000;
 const ASK_MS = 10 * 60 * 1000;       // a request that may not be needed anymore waits this long for an answer, then goes anyway
 
-// entries: { clientId, eventId, at, callsign, queued, sheet?, relayed?, form?, askedAt?, confirmed?, refused? } and
+// entries: { clientId, eventId, at, callsign, queued, sheet?, handed?, relayed?, form?, askedAt?, confirmed?, refused? } and
 //   a bib:       { bib, type, stationId, stationName, comment }
 //   the others:  { kind: "check" | "request" | "log" | "task", data }
 const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
@@ -39,9 +39,11 @@ const session = () => {
 function again(ms = RETRY_MS) { clearTimeout(timer); timer = setTimeout(flush, ms); }
 
 function send(e, unconfirmed) {
-  if (!e.kind) { const { stationName, queued, relayed, ...entry } = e; return recordSighting({ ...entry, held: Math.max(0, Date.now() - (queued || Date.now())) }); }
+  // nothing else of this sheet is waiting: the server can compare it with what net control typed in
+  const last = !!e.sheet && !read().some((x) => x.sheet === e.sheet && x.clientId !== e.clientId);
+  if (!e.kind) { const { stationName, queued, relayed, ...entry } = e; return recordSighting({ ...entry, last, held: Math.max(0, Date.now() - (queued || Date.now())) }); }
   if (e.kind === "check") return recordCheck({ ...e.data, eventId: e.eventId, clientId: e.clientId, callsign: e.callsign, made: e.at });
-  return recordEntry({ kind: e.kind, clientId: e.clientId, eventId: e.eventId, at: e.at, callsign: e.callsign, relayed: e.relayed, sheet: e.sheet, form: e.form, device: deviceId(), unconfirmed, data: e.data });
+  return recordEntry({ kind: e.kind, clientId: e.clientId, eventId: e.eventId, at: e.at, callsign: e.callsign, relayed: e.relayed, sheet: e.sheet, last, form: e.form, device: deviceId(), unconfirmed, data: e.data });
 }
 export const reachable = async () => { try { return (await fetch("/api/ecs/health", { cache: "no-store", signal: AbortSignal.timeout(8000) })).ok; } catch { return false; } };
 
@@ -113,8 +115,11 @@ export function enter(entry, waitMs = 4000) {
 
 export const discard = (clientId) => change((all) => all.filter((e) => e.clientId !== clientId));
 export const isWaiting = (clientId) => read().some((e) => e.clientId === clientId);
-/** These are on the sheet with this code. */
-export const putOnSheet = (ids, sheet) => patch(ids, { sheet });
+/** These are on the sheet with this code. station: what the sheet is for. An entry that was logged without one gets it, so that both copies say the same. */
+export const putOnSheet = (ids, sheet, station) => change((all) => all.map((e) => (!ids.includes(e.clientId) ? e
+  : { ...e, sheet, ...(!station?.id ? {} : !e.kind && !e.stationId ? { stationId: station.id, stationName: station.name } : e.kind === "request" && !e.data.station_name ? { data: { ...e.data, station_name: station.name } } : {}) })));
+/** They are in a message for net control (lib/handover.js), which has not been confirmed yet. false: not after all. */
+export const markHanded = (ids, on = true) => patch(ids, { handed: on ? new Date().toISOString() : undefined });
 /** Net control has them by radio; form: the confirmation code. They are still sent, so that net control gets the original. */
 export const markRelayed = (ids, form = "") => patch(ids, { relayed: new Date().toISOString(), form });
 /** "Still needed": send it now. */

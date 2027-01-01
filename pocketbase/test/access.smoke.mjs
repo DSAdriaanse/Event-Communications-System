@@ -22,6 +22,10 @@ const mk = async (name, pin) => (await call("POST", rec("events"), admin, { name
 const a = await mk("Access test A", "8264"), b = await mk("Access test B", "5551");
 await call("POST", rec("operators"), admin, { event_id: a.id, callsign: "TEST1", full_name: "Made Up", phone: "555-0100" });
 const ta = (await login("event", "8264", a.id)).j.token, tb = (await login("event", "5551", b.id)).j.token;
+{ // the collection that PocketBase makes by itself, which ECS does not use
+  const made = await call("POST", rec("users"), null, { email: "made.up@example.invalid", password: "made-up-123", passwordConfirm: "made-up-123" });
+  check(made.s === 404, `there is no collection "users" (${made.s})`);
+}
 check(!!admin && !!ta && !!tb, "admin and both event logins work");
 
 console.log("--- PINs");
@@ -54,9 +58,6 @@ check((await call("GET", url("nosuchevent0000", keyA))).s === 403, "unknown even
 const ok = await call("GET", url(a.id, keyA));
 check(ok.s === 200 && String(ok.j).includes("555-0100"), "report with the key opens without a login");
 check((await call("GET", url(a.id), ta)).s === 200 && (await call("GET", url(a.id), tb)).s === 403, "a session works for its own event only");
-check((await call("POST", "/api/functions/generatePrintableReport", null, { eventId: a.id, reportType: 3 })).s === 403, "same by POST");
-const exp = (await call("POST", "/api/functions/exportEventData", ta, { eventId: a.id })).j;
-check(exp.event?.name && !("pin" in exp.event) && !("report_key" in exp.event), "the export has no PIN or report key");
 await call("PATCH", rec("events", a.id), admin, { new_pin: "9999" });
 check((await call("GET", url(a.id, keyA))).s === 403, "changing the PIN cancels old report links");
 check((await login("event", "8264", a.id)).s === 401 && (await login("event", "9999", a.id)).s === 200, "and the new PIN is the one that works");

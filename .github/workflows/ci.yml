@@ -55,16 +55,6 @@ jobs:
           grep -q "admin PIN seeded" serve.log
           PB_URL=http://127.0.0.1:8090 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234 \
             PB_APP_URL=https://ecs.example PB_TRUSTED_PROXY=1 node deploy/pb-settings.mjs
-      - name: Importer tests, then a real import of the made-up fixture, run twice (the second run must skip everything)
-        run: |
-          node --test migration/import-base44.test.mjs
-          export PB_URL=http://127.0.0.1:8090 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234
-          node migration/import-base44.mjs --json migration/test/fixture-export.json | tee import1.log
-          grep -qE '^events +1 rows +1 +0 +0 +0' import1.log
-          grep -qE '^operators +2 rows +2 +0 +0 +0' import1.log
-          node migration/import-base44.mjs --json migration/test/fixture-export.json | tee import2.log
-          grep -qE '^events +1 rows +0 +1 +0 +0' import2.log
-          grep -qE '^operators +2 rows +0 +2 +0 +0' import2.log
       - if: failure()
         run: cat serve.log
 
@@ -98,6 +88,14 @@ jobs:
         run: |
           PB_URL=http://127.0.0.1:8090 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234 ECS_ADMIN_PIN=246810 \
             node pocketbase/test/access.smoke.mjs
+      - name: A whole event to a file and back, on paper, and for an AI assistant
+        run: |
+          PB_URL=http://127.0.0.1:8090 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234 ECS_ADMIN_PIN=246810 \
+            node pocketbase/test/transfer.smoke.mjs
+          PB_URL=http://127.0.0.1:8090 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234 ECS_ADMIN_PIN=246810 \
+            node pocketbase/test/everything.smoke.mjs
+          PB_URL=http://127.0.0.1:8090 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234 ECS_ADMIN_PIN=246810 \
+            node pocketbase/test/mcp.smoke.mjs
       - name: Races and courses
         run: PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/races.smoke.mjs
       - name: Runner tracking
@@ -109,12 +107,23 @@ jobs:
           node pocketbase/test/bulk.test.mjs
           node pocketbase/test/relay.test.mjs
           node pocketbase/test/steady.test.mjs
+          node pocketbase/test/local-query.test.mjs
+          node pocketbase/test/exchange.test.mjs
+          node pocketbase/test/update.test.mjs
+          node pocketbase/test/net-rows.test.mjs
           node pocketbase/test/sidebar.test.mjs
+          node pocketbase/test/modes.test.mjs
+          node pocketbase/test/ics-forms.test.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/tracking.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/nco.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/changes.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/site.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/lists.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/relay.smoke.mjs
+          PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/review.smoke.mjs
+          PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/updates.smoke.mjs
+          PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/links.smoke.mjs
+          PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/modes.smoke.mjs
+          PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/ics.smoke.mjs
       - if: failure()
         run: cat serve.log

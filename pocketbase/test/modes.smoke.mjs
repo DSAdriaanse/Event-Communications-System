@@ -1,0 +1,28 @@
+// Rules around modes: only an admin sets the table, and an event's own sign-in can set up its races. See README for the environment.
+const B = process.env.PB_URL, rec = (c, id = "") => `/api/collections/${c}/records${id && "/" + id}`;
+let bad = 0; const check = (ok, what, got) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok ? "" : " " + JSON.stringify(got)}`); if (!ok) bad++; };
+const call = async (m, p, t, b) => { const r = await fetch(B + p, { method: m, headers: { "content-type": "application/json", ...(t ? { authorization: t } : {}) }, body: b ? JSON.stringify(b) : undefined }); return { s: r.status, j: await r.json().catch(() => null) }; };
+const admin = (await call("POST", "/api/ecs/login", null, { mode: "admin", pin: process.env.ECS_ADMIN_PIN })).j.token;
+const make = async (name) => { const e = (await call("POST", rec("events"), admin, { name, status: "Active", new_pin: "5566" })).j; return { e, t: (await call("POST", "/api/ecs/login", null, { mode: "event", eventId: e.id, pin: "5566" })).j.token }; };
+const a = await make("Modes A"), b = await make("Modes B");
+const table = { Discussion: { nco: "modify", operator: "modify", crew: "off" } };
+let r = await call("PATCH", rec("events", a.e.id), a.t, { module_access: table }); check(r.s >= 400, "an event's sign-in does not set the table", r);
+r = await call("PATCH", rec("events", a.e.id), a.t, { disabled_modules: ["Races"] }); check(r.s >= 400, "nor what is off", r);
+r = await call("PATCH", rec("events", a.e.id), a.t, { conops_comms: "<p>Plan</p>" }); check(r.s === 200, "but still writes the texts", r);
+r = await call("PATCH", rec("events", a.e.id), admin, { module_access: table }); check(r.s === 200 && r.j.module_access.Discussion.crew === "off", "an admin sets it", r);
+r = await call("GET", rec("events", a.e.id), a.t); check(r.j.module_access?.Discussion?.operator === "modify", "and every device gets it", r.j);
+r = await call("POST", rec("operators"), a.t, { event_id: a.e.id, callsign: "TEST200", full_name: "Made Up", default_mode: "nco" }); check(r.s === 200 && r.j.default_mode === "nco", "a mode for a callsign", r);
+const race = await call("POST", rec("races"), a.t, { event_id: a.e.id, name: "Made-up 50" }); check(race.s === 200, "an event's sign-in adds a race", race);
+const st = (await call("POST", rec("aide_stations"), a.t, { event_id: a.e.id, name: "Start", station_id: "1" })).j;
+r = await call("POST", "/api/ecs/course", a.t, { raceId: race.j.id, stops: [{ station_id: st.id, mile: 0 }] }); check(r.s === 200, "and its course", r);
+r = await call("PATCH", rec("races", race.j.id), a.t, { name: "Made-up 60" }); check(r.s === 200, "and changes it", r);
+r = await call("POST", rec("races"), b.t, { event_id: a.e.id, name: "x" }); check(r.s >= 400, "not in another event", r);
+r = await call("PATCH", rec("races", race.j.id), b.t, { name: "x" }); check(r.s >= 400, "nor change one there", r);
+r = await call("PATCH", rec("races", race.j.id), a.t, { event_id: b.e.id }); check(r.s >= 400, "nor move one there", r);
+r = await call("POST", "/api/ecs/course", b.t, { raceId: race.j.id, stops: [] }); check(r.s >= 400, "nor its course", r);
+r = await call("DELETE", rec("races", race.j.id), b.t); check(r.s >= 400, "nor delete it", r);
+r = await call("POST", rec("races"), null, { event_id: a.e.id, name: "x" }); check(r.s >= 400, "nothing without a sign-in", r);
+r = await call("POST", "/api/ecs/course", null, { raceId: race.j.id, stops: [] }); check(r.s >= 400, "no course without a sign-in", r);
+r = await call("DELETE", rec("races", race.j.id), a.t); check(r.s === 204, "its own can be deleted", r);
+for (const x of [a, b]) await call("DELETE", rec("events", x.e.id), admin);
+console.log(bad ? `${bad} FAILED` : "ALL PASSED"); process.exit(bad ? 1 : 0);

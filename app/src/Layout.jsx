@@ -1,6 +1,10 @@
 import { steady } from "@/lib/steady";
 import Logo from "@/components/Logo";
-import { ADMIN_PAGES, DEFAULT_SECTIONS, withPages } from "@/lib/nav";
+import { ADMIN_PAGES, DEFAULT_SECTIONS, ONLINE_PAGES, TIMING_PAGE, withPages } from "@/lib/nav";
+import WhoAndWhere from "@/components/WhoAndWhere";
+import WorkOffline from "@/components/WorkOffline";
+import OfflineReady from "@/components/OfflineReady";
+import { useOffline } from "@/api/live";
 import { arrange } from "@/lib/sidebar";
 import { useSite } from "@/lib/site";
 import TaskAlerts from "@/components/nco/TaskAlerts";
@@ -8,16 +12,17 @@ import EventClock from "@/components/EventClock";
 import Copyright from "@/components/Copyright";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import {
-  Menu, X, ChevronDown, Maximize, Minimize, LogOut, GripVertical, Settings2, Sun, Moon
+  WifiOff, Menu, X, ChevronDown, Maximize, Minimize, LogOut, GripVertical, Settings2, Sun, Moon
 } from "lucide-react";
 import { useTheme } from "@/lib/useTheme";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import { db } from "@/api/ecs";
+import { countReviews, db, setReading } from "@/api/ecs";
 import { EventProvider, useEvent } from "@/components/EventContext";
 import { PinGateProvider, useAuth } from "@/components/PinGate";
-import { isModuleEnabled, MODULES } from "@/lib/modules";
+import { accessOf, isModuleEnabled, modeFor, modeName, MODULES, NAMES, VIEW_ONLY } from "@/lib/modules";
+import { PageContext, setMode, useMode } from "@/lib/mode";
 
 const MODULE_PAGES = MODULES.map(m => m.page);
 
@@ -38,7 +43,7 @@ const saveNavGroups = (groups, system) => localStorage.setItem(NAV_ORDER_KEY, JS
 // Pages that are accessible without an active event
 const ALWAYS_UNLOCKED = ["Events", "Landing", "APIInterface", "Configuration"];
 
-function NavItems({ activeEventId, currentPageName, onNavigate, dots, editMode, navGroups, offPages, onDragEnd }) {
+function NavItems({ activeEventId, currentPageName, onNavigate, dots, editMode, navGroups, offPages, onDragEnd, offline }) {
   if (editMode) {
     return (
       <DragDropContext onDragEnd={onDragEnd}>
@@ -86,12 +91,13 @@ function NavItems({ activeEventId, currentPageName, onNavigate, dots, editMode, 
           </div>
           {group.items.map(({ label, page, icon: Icon }) => {
             const active = currentPageName === page;
-            const locked = !activeEventId && !ALWAYS_UNLOCKED.includes(page);
+            const noNet = offline && ONLINE_PAGES.includes(page), locked = noNet || (!activeEventId && !ALWAYS_UNLOCKED.includes(page));
             if (locked) {
               return (
-                <div key={page} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 cursor-not-allowed select-none">
+                <div key={page} data-needs-net={noNet ? page : undefined} title={noNet ? "Needs a connection" : undefined} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 cursor-not-allowed select-none">
                   <Icon className="w-4 h-4 flex-shrink-0" />
                   {label}
+                  {noNet && <WifiOff className="ml-auto w-3.5 h-3.5" />}
                 </div>
               );
             }
@@ -157,11 +163,21 @@ function LayoutInner({ children, currentPageName }) {
   const { auth, logout, isAdmin } = useAuth();
   const { theme, setTheme } = useTheme();
 
-  // Modules switched off for the active event: hidden for operators, dimmed (still usable) for admins.
-  const off = new Set(MODULE_PAGES.filter(p => !isModuleEnabled(activeEvent, p)));
-  if (!isAdmin && races.length === 0) { off.add("Races"); off.add("BibWatch"); }     // nothing for operators to see until an admin adds one
-  const visibleGroups = navGroups.map(g => ({ ...g, items: isAdmin ? g.items : g.items.filter(i => !off.has(i.page) && !ADMIN_PAGES.includes(i.page)) })).filter(g => g.items.length > 0);
-  const pageDisabled = !isAdmin && !!activeEvent && off.has(currentPageName);
+  // What this mode has (lib/modules.js). An admin has everything; what is off for all modes is dimmed.
+  const mode = useMode();
+  const off = new Set(isAdmin && !mode ? MODULE_PAGES.filter(p => !isModuleEnabled(activeEvent, p)) : Object.keys(NAMES).filter(p => accessOf(activeEvent, p, mode) === "off"));
+  if (mode && races.length === 0) { off.add("BibWatch"); if (accessOf(activeEvent, "Races", mode) !== "modify") off.add("Races"); }     // nothing to see until there is a race
+  const visibleGroups = navGroups.map(g => ({ ...g, items: g.items.filter(i => (!mode || !off.has(i.page)) && (isAdmin || !ADMIN_PAGES.includes(i.page))) })).filter(g => g.items.length > 0);
+  const access = activeEvent ? accessOf(activeEvent, currentPageName, mode) : "modify";
+  const readOnly = access === "read" && !VIEW_ONLY.includes(currentPageName);
+  const other = access === "modify" ? "" : modeFor(activeEvent, currentPageName, access === "off" ? "open" : "modify");
+  useLayoutEffect(() => { setReading(readOnly); return () => setReading(false); }, [readOnly, currentPageName]);
+  const offline = useOffline(), wasOffline = useRef({});
+  // whether this page was opened without a connection
+  if (wasOffline.current.page !== currentPageName) wasOffline.current = { page: currentPageName, offline };
+  const closed = offline && ONLINE_PAGES.includes(currentPageName) && (currentPageName === TIMING_PAGE || wasOffline.current.offline);
+  if (!offline) wasOffline.current.offline = false;
+  const pageDisabled = !!mode && !!activeEvent && off.has(currentPageName);
 
   const handleDragEnd = (result) => {
     if (!result.destination) return;
@@ -198,16 +214,15 @@ function LayoutInner({ children, currentPageName }) {
         return;
       }
       try {
-        const [Communications, ResourceRequests] = await Promise.all([db.eventLogs.count({ event_id: activeEventId, type: "communication", acknowledged: false }), db.resourceRequests.count({ event_id: activeEventId, acknowledged: false })]);
-        setDots({ Communications, ResourceRequests });
+        const [Communications, ResourceRequests, Review] = await Promise.all([db.eventLogs.count({ event_id: activeEventId, type: "communication", acknowledged: false }), db.resourceRequests.count({ event_id: activeEventId, acknowledged: false }), countReviews(activeEventId)]);
+        setDots({ Communications, ResourceRequests, Review });
       } catch { /* offline: keep the last count */ }
     };
     loadUnackedCount();
-    // Refresh every 10 seconds
-    const interval = setInterval(loadUnackedCount, 10000);
-    // Subscribe to real-time updates
+    // live updates keep it right; once a minute in case one was missed
+    const interval = setInterval(loadUnackedCount, 60000);
     const refresh = steady(loadUnackedCount);
-    const offs = [db.eventLogs.subscribe(refresh), db.resourceRequests.subscribe(refresh)];
+    const offs = [db.eventLogs.subscribe(refresh), db.resourceRequests.subscribe(refresh), db.reviews.subscribe(refresh)];
     return () => {
       clearInterval(interval);
       refresh.stop();
@@ -264,13 +279,15 @@ function LayoutInner({ children, currentPageName }) {
           </div>
         )}
 
+        {!sidebarCollapsed && activeEventId && <WhoAndWhere key={activeEventId} eventId={activeEventId} />}
+
         <nav className="flex-1 px-2 py-4 overflow-y-auto space-y-0.5">
           {sidebarCollapsed ? (
             visibleGroups.flatMap(g => g.items).map(({ page, icon: Icon, label }) => {
               const active = currentPageName === page;
-              const locked = !activeEventId && !ALWAYS_UNLOCKED.includes(page);
+              const noNet = offline && ONLINE_PAGES.includes(page), locked = noNet || (!activeEventId && !ALWAYS_UNLOCKED.includes(page));
               if (locked) return (
-                <div key={page} title={label} className="flex items-center justify-center px-1 py-2.5 rounded-lg text-gray-700 cursor-not-allowed">
+                <div key={page} title={noNet ? `${label}: needs a connection` : label} className="flex items-center justify-center px-1 py-2.5 rounded-lg text-gray-700 cursor-not-allowed">
                   <Icon className="w-4 h-4 flex-shrink-0" />
                 </div>
               );
@@ -285,19 +302,21 @@ function LayoutInner({ children, currentPageName }) {
               );
             })
           ) : (
-            <NavItems activeEventId={activeEventId} currentPageName={currentPageName} dots={dots} editMode={editMode} navGroups={editMode ? navGroups : visibleGroups} offPages={isAdmin ? off : null} onDragEnd={handleDragEnd} />
+            <NavItems activeEventId={activeEventId} currentPageName={currentPageName} dots={dots} editMode={editMode} navGroups={editMode ? navGroups : visibleGroups} offPages={isAdmin && !mode ? off : null} onDragEnd={handleDragEnd} offline={offline} />
           )}
         </nav>
 
         <div className={`px-3 py-3 border-t border-gray-800 space-y-2 ${sidebarCollapsed ? "flex flex-col items-center" : ""}`}>
           {!sidebarCollapsed && (
             <div className="flex items-center justify-between">
-              <p className="text-xs text-gray-600">v2.0 · {isAdmin ? <span className="text-cyan-500 font-bold">ADMIN</span> : <span className="text-green-400">operator</span>}</p>
+              <p className="text-xs text-gray-600">v2.0 · {isAdmin ? <span className="text-cyan-500 font-bold">ADMIN</span> : <span className="text-green-400">{modeName(mode)}</span>}</p>
               <button onClick={toggleFullscreen} className="text-gray-600 hover:text-gray-300 transition-colors" title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}>
                 {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
               </button>
             </div>
           )}
+          {!sidebarCollapsed && activeEventId && <OfflineReady all eventId={activeEventId} />}
+          {activeEventId && <WorkOffline small={sidebarCollapsed} eventId={activeEventId} className="px-2 py-1.5 text-xs" />}
           {!sidebarCollapsed && (
             <button
               onClick={() => setTheme(t => t === "dark" ? "hc" : "dark")}
@@ -365,10 +384,13 @@ function LayoutInner({ children, currentPageName }) {
                 </div>
               )}
             </div>
+            {activeEventId && <WhoAndWhere key={activeEventId} eventId={activeEventId} className="px-6" />}
             <div className="px-3 py-2 space-y-0.5">
-              <NavItems activeEventId={activeEventId} currentPageName={currentPageName} onNavigate={() => setMobileOpen(false)} dots={dots} editMode={false} navGroups={visibleGroups} offPages={isAdmin ? off : null} onDragEnd={handleDragEnd} />
+              <NavItems activeEventId={activeEventId} currentPageName={currentPageName} onNavigate={() => setMobileOpen(false)} dots={dots} editMode={false} navGroups={visibleGroups} offPages={isAdmin && !mode ? off : null} onDragEnd={handleDragEnd} offline={offline} />
             </div>
             <div style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }} className="px-3 pt-3 mt-2 border-t border-gray-800">
+              {activeEventId && <div className="px-3 pb-2"><OfflineReady all eventId={activeEventId} /></div>}
+              {activeEventId && <WorkOffline eventId={activeEventId} className="px-3 py-2.5 text-sm" />}
               <button onClick={() => setTheme(t => t === "dark" ? "hc" : "dark")} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-400 hover:bg-gray-800">
                 {theme === "hc" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />} {theme === "hc" ? "Dark Theme" : "High Contrast"}
               </button>
@@ -386,11 +408,29 @@ function LayoutInner({ children, currentPageName }) {
           {pageDisabled ? (
             <div className="min-h-[60vh] flex items-center justify-center p-6">
               <div className="max-w-sm text-center space-y-2">
-                <p className="text-white font-semibold">This module is not enabled for this event</p>
-                <p className="text-sm text-gray-500">Ask your event administrator if you need it turned on.</p>
+                {other ? <>
+                  <p className="text-white font-semibold">{NAMES[currentPageName]} is not part of {modeName(mode)}</p>
+                  <button type="button" data-switch-mode onClick={() => setMode(other, isAdmin)} className="px-4 py-2 rounded-lg text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-gray-950">Switch to {modeName(other)}</button>
+                </> : ["Races", "BibWatch"].includes(currentPageName) && access !== "off" ? <p className="text-white font-semibold">This event has no races</p> : <>
+                  <p className="text-white font-semibold">This module is not enabled for this event</p>
+                  <p className="text-sm text-gray-500">Ask your event administrator if you need it turned on.</p>
+                </>}
               </div>
             </div>
-          ) : children}
+          ) : <>
+            {closed && (
+              <div data-closed-offline className="min-h-[60vh] flex items-center justify-center p-6">
+                <div className="max-w-sm text-center space-y-2">
+                  <WifiOff className="w-7 h-7 mx-auto text-gray-600" />
+                  <p className="text-white font-semibold">This page needs a connection</p>
+                  <p className="text-sm text-gray-500">{currentPageName === TIMING_PAGE ? "Without one, ECS does not know who checked in at other stations, so the times here would be wrong. It comes back by itself." : "It comes back by itself when you are online again."}</p>
+                </div>
+              </div>
+            )}
+            {/* kept, not removed: a half-filled form is still there afterwards */}
+            {readOnly && !closed && <p data-read-only className="px-4 sm:px-6 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400 bg-gray-900 border-b border-gray-800">Read only for {modeName(mode)}.{other && <button type="button" data-switch-mode onClick={() => setMode(other, isAdmin)} className="text-cyan-400 hover:underline">Switch to {modeName(other)} to edit</button>}</p>}
+            <div data-access={readOnly ? "read" : undefined} className={closed ? "hidden" : "contents"}><PageContext.Provider value={currentPageName}>{children}</PageContext.Provider></div>
+          </>}
           {/* sits in the page's own bottom margin, so it adds no scrolling */}
           <Copyright className="relative -mt-7" />
         </div>

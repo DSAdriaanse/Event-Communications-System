@@ -112,7 +112,7 @@ export default function BibWatch() {
           </> : w.level === "waiting" ? <>Starts {time(w.from)}</> : REASON[w.level]?.(w, race)}
         </div>
       </div>
-      <button onClick={() => setOpen(p.id)} className={`px-3 py-2 rounded-lg text-xs font-semibold ${alert ? "bg-cyan-500 hover:bg-cyan-400 text-gray-950" : "bg-gray-800 hover:bg-gray-700 text-gray-300"}`}>Check</button>
+      <button onClick={() => setOpen(p.id)} className={`edit-only px-3 py-2 rounded-lg text-xs font-semibold ${alert ? "bg-cyan-500 hover:bg-cyan-400 text-gray-950" : "bg-gray-800 hover:bg-gray-700 text-gray-300"}`}>Check</button>
       {unsent(p.id) && <p data-unsent className="col-span-2 text-xs rounded-lg px-3 py-1.5 bg-amber-500/10 text-amber-400">{unsent(p.id).data.status}, on this device, not sent yet</p>}
       {p.check_status && (
         <p className={`col-span-2 text-xs rounded-lg px-3 py-1.5 ${w.level === "pinned" ? "bg-red-500/15 text-red-400 font-semibold" : "bg-gray-800 text-gray-300"}`}>
@@ -133,7 +133,7 @@ export default function BibWatch() {
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-6xl mx-auto space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex-1 min-w-[11rem]"><h1 className="text-2xl font-bold text-white">Race Timing</h1><p className="text-gray-500 text-sm mt-1">{activeEvent?.name}</p></div>
+          <div className="flex-1 min-w-[11rem]"><h1 className="text-2xl font-bold text-white">Timing</h1><p className="text-gray-500 text-sm mt-1">{activeEvent?.name}</p></div>
           {races.length > 1 && <select aria-label="Race" value={raceId} onChange={(e) => setRaceId(e.target.value)} className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
             <option value="">All races</option>{races.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>}
           <Link to="/TimingReport" className="flex items-center gap-2 px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold rounded-lg text-sm"><FileText className="w-4 h-4" /> Timing report</Link>
@@ -160,8 +160,8 @@ export default function BibWatch() {
                     <span className="flex items-center gap-2 mb-1"><span className="font-mono font-bold text-cyan-400 text-sm">{p.bib_number}</span><RaceTag race={race} races={races} /><span className="text-sm text-white truncate">{p.runner_name}</span></span>
                     <b className="text-gray-200">{odd(p)}</b>. {FLAG_TEXT[p.odd_flag]}
                   </div>
-                  {p.odd_flag !== "off_course" && <button onClick={() => settle(p, true)} className="px-3 py-2 rounded-lg text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200">Entry is right</button>}
-                  <button onClick={() => settle(p, false)} className="px-3 py-2 rounded-lg text-xs font-semibold text-red-400 hover:bg-red-500/10">Delete entry</button>
+                  {p.odd_flag !== "off_course" && <button onClick={() => settle(p, true)} className="edit-only px-3 py-2 rounded-lg text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200">Entry is right</button>}
+                  <button onClick={() => settle(p, false)} className="edit-only px-3 py-2 rounded-lg text-xs font-semibold text-red-400 hover:bg-red-500/10">Delete entry</button>
                 </div>
               ))}
             </section>

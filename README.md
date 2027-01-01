@@ -45,11 +45,6 @@ addresses. The supplied proxy config sets that header to the connecting address 
 
 To remove instances later: `bash deploy/uninstall-instances.sh` lists every instance on the server and removes the ones you pick.
 
-## Importing data from the legacy Base44 deployment (optional, one time)
-
-See [`migration/README.md`](migration/README.md). Place the exported CSVs in `migration/base44-export/` (git-ignored) and run
-the importer from any computer with Node 18 or later. Ids and timestamps are preserved.
-
 ## How it works
 
 ### Authentication (PIN model, now enforced by the server)
@@ -64,8 +59,8 @@ and is readable by admins only. The PIN **list of events** on the login screen c
 Behind a proxy the bootstrap sets PocketBase's trusted-proxy header (`X-Forwarded-For`) so throttling sees real client IPs.
 
 ### Server functions (`/api/functions/<name>`)
-`exportEventData`, `importEventData`, `sendICSEmail`, `aprsFiTracker` require a session.
-`generatePrintableReport` (ICS 201/204/205A/213/309, resource requests, bib report, offline snapshot, full report) opens
+`sendICSEmail`, `aprsFiTracker` require a session.
+`generatePrintableReport` (`reportType` ICS201, ICS204, ICS205A, ICS213, ICS309 or ICS213RR) opens
 from a plain link that carries the event's report key, so it works without a login. Copy links from **API Interface**. Changing the
 event PIN replaces the key and old links stop working.
 
@@ -76,18 +71,18 @@ station has **Select group**. Applying asks first, skips requests that already h
 Requests hidden by a filter are never changed. **Done** leaves bulk mode.
 
 ### Races and courses
-Optional. On the **Races** page an admin adds a race for each distance or start in the event, with a name, a short label, a color and a start
+Optional. On the **Races** page net control or an admin adds a race for each distance or start in the event, with a name, a short label, a color and a start
 time. Each race has a **course**: its stops in order, with a mile and an optional cutoff. A stop is one visit, so a station that is passed
 several times is listed several times ("visit 2 of 3"). **Repeat a section** adds laps. **Draft from a track** fills a course in
-from a GPX or KML file on the Event Map: it finds the stations the track passes, in order, with their miles, and can add positions for
+from a GPX or KML file on the Map: it finds the stations the track passes, in order, with their miles, and can add positions for
 waypoints that have none. A course is saved as a whole.
 Bibs are put in a race one by one or with the CSV import (a `race` column with the race's name or label, or one race for the whole file). With two
-or more races, bibs show the race's label. Operators can see courses but not change them. Duplicating an event copies races and courses
-without their dates. The JSON export does not contain races yet.
+or more races, bibs show the race's label. A Station Operator can see courses but not change them. Duplicating an event copies races and courses
+without their dates.
 
 ### Bib tracking: seen only, or in and out
 **Bib tracking** in the event's settings chooses between one tap per station (**Seen**) and separate **In** and **Out** times. Entries are made on
-the Bib Tracker, the bib keypad or the volunteer page. The Bib Tracker also takes a time, for entries that arrive later by radio or on paper.
+the Bib Entry, the bib keypad or the volunteer page. Bib Entry also takes a time, for entries that arrive later by radio or on paper.
 
 The server works out where a runner is from all of their entries in time order (`POST /api/ecs/sighting`, `pb_hooks/lib/tracking.js`), so a late
 entry never moves anybody back, and correcting or deleting one puts the runner right again:
@@ -97,14 +92,14 @@ entry never moves anybody back, and correcting or deleting one puts the runner r
 - **No connection:** every entry is stored on the phone with its time the moment it is tapped, and sent when the phone is back in range. A counter
   shows how many are waiting. The page has to be open to send, and without HTTPS it cannot be opened or reloaded out of range, so keep it open.
   Requests are not stored: they say **NOT SENT**, and for an emergency to use the radio.
-  Until a phone has sent its entries, the bibs in them can look late on Race Timing.
+  Until a phone has sent its entries, the bibs in them can look late on Timing.
 - Mistakes: **Undo** right after an entry, or open the bib and edit its history (type, station, time, visit).
-- A bib exists once per event. Bibs that were already double can be merged on the Bib Tracker.
+- A bib exists once per event. Bibs that were already double can be merged on Bib Entry.
 - The clock shown on every page runs on the server's time, in the event's time zone, and entries are stamped with it, so a phone with a wrong clock
   does no harm. Keep the server's own clock right (NTP).
 - An entry that fails to save says so and can be sent again without being recorded twice.
 
-### Race Timing
+### Timing
 Shows which bibs to check on. For everybody in a race with a start time, a course and an **expected pace**, ECS works out when they are due at the next
 station: from the moment they were logged **Out** (or **Seen**), at the pace of their own last leg. Until they have run
 one that is the race's expected pace. If a station did not log them, the legs on both sides of it count as one, with any time spent there. With
@@ -130,7 +125,7 @@ expected pace for everybody.
 It only knows what has been logged. It is a reminder to check on people, not proof that somebody is safe or missing.
 
 ### Timing report
-**Timing report** on Race Timing shows how everybody is doing at this moment: counts per race, who is **overdue**, who is **behind**, and a table of all bibs, always
+**Timing report** on Timing shows how everybody is doing at this moment: counts per race, who is **overdue**, who is **behind**, and a table of all bibs, always
 in bib order. Under the title it lists the settings of each race that the
 numbers rest on. It follows new entries by itself, and **Print** makes a landscape copy with the time it was made.
 
@@ -140,14 +135,131 @@ New messages and new resource requests have a red dot, also in the sidebar, unti
 Messages sent by net control are acknowledged at once: from the event's net control callsign, an operator with the role Net Control Operator, or a position of
 the type Net Control. The event's settings can ask for an ACK on those as well.
 
-### Bulk Entry
+### Station Data Entry
 
 For a station without a connection that reads its list over the radio. One paper form, or one sheet on a phone, is typed in and saved as a
 whole or not at all. Then the page is blank for the next one and shows a **confirmation code** to read back. The station writes that on its
 form or enters it on the phone. Requests, bibs and messages keep the code, and the page lists the forms received, so paperwork can be matched later.
 
 - A phone's sheet has a **sheet code** ("CB-A7": the 7th sheet of phone A at Casa Blanca), unique in the event. With the station chosen, "A7" is enough.
+- The page always has the same parts as the paper form. If Resource Requests, Bib Entry or the Communications Log is switched off for the event, a note says so; entries are still saved.
 - A bib that is here already is left out unless asked. A request that looks like another one is saved and marked, never dropped.
+
+### Data Exchange: entries as text or a file
+
+For a station whose laptop has no internet, but has a radio program. **Data Exchange** turns what is waiting on the device into a message, to copy as text or save as a file: Winlink, VARA, fldigi, a USB stick. ECS does not control the radio.
+
+```
+ECS1 02-A7 K7QXP 31DEC 1425 2 LINES FROM CASA BLANCA BY N0CALL *N10
+1 IN 31DEC 42/1405 117/1407 *71A
+2 REQ 31DEC 1415 URGENT | Water | 20 gallons *TPF
+END 02-A7
+```
+
+- At net control, **Station Data Entry > Load text or file** fills in the page. **Nothing is saved until net control has looked through it.** Lines can be corrected or removed; what the station sent stays visible, and is kept, so that the station's own copy does not undo the correction later (it goes to Review).
+- Every line ends with a check code. A damaged or missing line is not taken but named; the station sends "only lines 3" again. There is no confirmation code to read back before the message is complete.
+- A message for another event is refused. Loading the same one twice saves nothing twice, and the originals that go out over the internet later join it.
+- An entry that was logged without a station gets the station of its message, so that both copies are known to be the same. Messages are joined like bibs and requests: one line in the log, whichever copy comes first.
+- Runners are bib numbers only. The page warns when a comment or message has a runner's name in it. The text is not encrypted.
+- Emergencies: call them in by voice.
+
+### Station Data Update: the way back
+
+**Station Data Update** (at net control) makes a text for one station: runners due there with the times from Timing, also those who will get there after it closes; runners who are late at the station before and may have been missed there ("maybe on the way"); every bulletin that was issued, as text without pictures; radio messages to ALL NET, to that station or to an operator who is assigned there, from the last 12 hours and always everything since the update it starts from; the state of its requests; closing times, assignments and frequencies; and the confirmation codes of its messages that arrived completely. The last known position of every runner is an option. The station loads it on **Data Exchange > From net control**.
+
+```
+ECSU1 02-U5 K7QXP FROM 4 31DEC 2330 4 LINES FOR CASA BLANCA BY N0CALL *7AM
+1 REQ En Route | Water: 20 gallons | 31DEC 2240 *9RC
+2 DUE 01JAN 77/0159 *JT7
+3 GONE 42 *RD4
+4 ASG NONE *NFB
+END 02-U5
+```
+
+- Updates are numbered for each station. "Only what changed since update 4" is taken from what was in update 4, which the server keeps. The station's next message says which update it has (`HAVE 5`), and net control's page then starts from that one. When in doubt, send everything: that works from any state.
+- An update counts only when all its lines are in. One for another station or event, an older one, or one that skips an update is refused, with the reason.
+- At the station it is only to look at. While there is no connection, Resource Requests, Bib Entry, the Communications Log, Frequencies, Assignments and ICS 213 on Paper Forms show it too, marked "net control" with its time. That happens when a page is drawn: nothing of it is stored with the entries or in the offline copy, so it can not be sent back. Once online, the server's records replace it. A confirmation code in it confirms the station's message by itself.
+- The text is not encrypted, and nothing in it proves who sent it. When in doubt, ask by voice.
+
+### Operator and station
+
+Asked at sign-in, and shown in the sidebar, where both can be changed at any time, also without a connection. They fill in the forms on this device and go with what is entered here. They are labels, not a sign-in: they give no rights.
+
+The operator is chosen from the event's Operators list. "Someone else..." takes any callsign, for a stand-in; it is marked until it is on the list. Entries keep the callsign that was set when they were made. NCO alerts go by the list, the assignments and the event's NCS callsign.
+
+### Work offline
+
+A switch at the bottom of the sidebar, for a connection that keeps coming and going. While it is on, ECS asks the server nothing and sends nothing: pages answer at once from the copy on the device, and entries wait. An amber bar says so, with **Go online**. On an address without https the copy is only in the open tab: it works there, but after a reload somebody has to go online first. It counts for all tabs of that browser, stays on after a reload, and ends with Go online or signing out. Live updates stop too, so the page shows the time of the copy. Emergencies: use the radio.
+
+### What is entered here shows at once
+
+The Communications Log, Resource Requests and Bib Entry show an entry in their list as soon as it is made, also without a connection, marked with where it stands: sending, saved here and waiting to be sent, in a message that is not confirmed, or with net control by radio. It is replaced by the server's record once that is there.
+
+### Mobile Entry from full ECS
+
+Somebody who is signed in to full ECS goes on in Mobile Entry as the operator and station in the sidebar, also offline, with **Full ECS** to go back. On a phone that signed in to Mobile Entry itself, **Leave** signs out, and asks first when there is no connection to sign in again.
+
+### ICS forms
+
+**Paper Forms** also prints the ICS forms, filled in from the event as it is at that moment: **201** Incident Briefing, **204** Assignment List, **205A** Communications List, **213** General Message for every bulletin that was issued, **213RR** open Resource Requests and **309** Communications Log. They look like the blank forms, can be printed together with them, and work without a connection from the copy on the device. In a mode that can modify Paper Forms, 201, 204 and 205A can be e-mailed to all operators of the event who have an address. The report links under **API Interface** give the same forms. A bulletin is printed and mailed as ICS 213 too. The forms are in `icsForms.js`, once for the app and once for the server; a test compares the two.
+
+### The report with everything
+
+**Data Export > Report with everything** opens all of an event that a person can read as one page, to read or to print: plans, people, courses, requests, bulletins, the log, every bib with its entries, what came by radio, reviews, changes and updates. No ids, keys or PIN. It needs a sign-in to the event. What is left out, and why, is listed in `pocketbase/pb_hooks/lib/everything.js`; `everything.smoke.mjs` fails when a field of the database is neither printed nor on that list.
+
+### AI connector (MCP)
+
+**API Interface > AI connector** makes an address with which an AI assistant (Claude, ChatGPT and others that support the Model Context Protocol) reads one event. It is off until an admin turns it on for that event.
+
+- It only reads. There are three tools: an overview of the event, one list (with search, and in pages), and one runner. They give what the report with everything has, so no ids, keys or PIN. It does include names, phone numbers, e-mail addresses and the log, and those go to the AI service that you connect.
+- The address holds the key and needs no sign-in: whoever has it can read the event. **New address** and **Turn off** stop the old one at once, and so does a changed event PIN. Like any address it can end up in the access log of the web server.
+- An AI service on the internet can only reach a public `https` address. A server on your own network works only for a program on that network.
+- In Claude: Customize, Connectors, +, Add custom connector, and paste the address.
+
+The server is `pocketbase/pb_hooks/lib/mcp.js`. It answers clients that start with `initialize` (protocol versions 2024-11-05 to 2025-11-25) and those of 2026-07-28, always with plain JSON, without streams.
+
+### An event as a file
+
+**Data Export** saves the whole event as one JSON file: every record, also what no page shows, such as which phone sent an entry and what was changed later. Files of documents are in it. The event's PIN is too, and names and phone numbers, so keep the file as you would those. Not in it: the settings under ECS Configuration, the key of the report links, and the map background.
+
+An admin can import such a file, here or on another server:
+
+- **As a new event**: a copy, with its own records. On a server that does not have the event it keeps its ids.
+- **In place of the active event**: for a file that was edited. The event keeps its PIN and its id, so phones with entries that are not sent yet do not double them. What was entered after the export is lost.
+
+All of it is imported or nothing; a mistake in an edited file is named. In an edited file, records can be changed, removed or added (without `id` and `event_id`). Where each runner is, is worked out again from the bib entries. Names from the lists that this server does not have are added to its lists. While a large event is saved (about 10 seconds for 450 bibs with 13,000 entries), nobody else can save.
+
+### Modes
+
+Under **Operator** and **Station** in the sidebar is the **Mode**: **Net Control**, **Station Operator** or **Station Crew** (a volunteer without a radio). It decides which pages are in the sidebar and which of them can be changed. Anybody can switch at any time, also without a connection and without a PIN, so nobody is locked out when a station has to take over the net. A page that is only to read has a button to switch.
+
+- **Pages by mode** in Events > Edit (admins) has every page with **Off**, **Read** or **Modify** for each mode, per event. It is in the order and the sections of the sidebar, which are set in ECS Configuration. **Reset to standard** brings back the table that a new event starts with. Pages that are only for entering (Mobile Entry, Data Exchange, Station Data Entry, Station Data Update) have no Read. An event from before there were modes keeps its switched-off modules off for everybody.
+- **Mode at sign-in** on the Personnel page is what somebody starts with who chooses that callsign, at sign-in or in the sidebar. Without one it is Station Operator.
+- **Net Control** also turns on the alerts of the NCO Task Assistant.
+- An admin has every page, and can choose a mode to see what it looks like. Pages that are off for everybody are dimmed.
+
+Modes arrange the pages. They are not a data-access rule: whoever has the event PIN can change everything in the event, except its name, PIN, status and this table.
+
+### Station Connectivity
+
+A page to look at, with every station of the event:
+
+- **Internet**: **Live** (since when), **Intermittent** (the connection was lost three times or more in the last hour), **Dead for 12 min**, or **Never connected**. A station is connected while a device with that station in its sidebar, or on Mobile Entry, has ECS open; it reports every minute. A phone with its screen off, or somebody who works offline by choice, shows as dead.
+- **Signed in there**: the callsigns that were at that station's devices, since when, or until when.
+- **Last heard**: the latest of the internet and the radio. Radio is what net control wrote down for the station: a form, a message from Data Exchange or a log entry from that station.
+
+**Positions / Stations** has the same in short: Online, Offline for 12 min, Radio, or No contact yet.
+
+### Data Review
+
+What a station reads over the radio also arrives from the phone, once that has a connection again. Copies that agree are joined without asking. **Data Review** has the few that do not, with both versions next to each other:
+
+- net control corrected or deleted the entry before the phone's copy arrived
+- the two times are more than 5 minutes apart
+- a bib is on the form but not on the device's sheet, so it was probably heard wrong. If the device has another one at about that time, both are saved, and keeping one deletes the other
+- requests that look the same, and bib entries that do not fit the course
+
+Net control's version stays until somebody decides. A request with a higher priority than net control saw is never held back. Every decision is in the log. The page has a red dot in the sidebar while something waits, and is not there when both Bib Entry and Resource Requests are switched off.
 
 ### Working without a connection
 
@@ -158,20 +270,24 @@ form or enters it on the phone. Requests, bibs and messages keep the code, and t
 - An emergency says NOT SENT, use the radio, until it is sent or read out. A request older than 30 minutes asks "Still needed?" before it is sent; without an answer it goes after 10 minutes, with a remark.
 - When the phone is back, its copies are matched with the form: a request on the same sheet, of the same type, with the same time or words is joined
   with it, and a bib gets the phone's time. What only looks the same is marked on Resource Requests: **Same request** or **Keep both**.
-- The log counts what a station is catching up on, and Race Timing says when nothing has come in from a station where bibs are overdue.
+- The log counts what a station is catching up on, and Timing says when nothing has come in from a station where bibs are overdue.
 
 ### Opening ECS without a connection
 
-Needs **https**. After a visit the browser keeps the program on the device, so ECS opens again without a connection. Signing in on a phone also takes along
-one event: its stations, callsigns, bibs and races (not the messages or anything else), and which station the person is at. An event's sign-in is kept until
-they press **Leave**, sign out, or the PIN changes. The PIN itself and an admin's sign-in are not kept: an admin can enter things offline and signs in again to send them.
+Needs **https**. While somebody is signed in, the browser keeps the program and a copy of the active event on the device, renewed every 5 minutes. So ECS
+opens again without a connection: a laptop goes straight to the event, a phone offers the volunteer page of its station or full ECS.
 
-- Before leaving coverage: open the volunteer page and look for **Opens offline** under the event's name.
-- Opened without a connection, ECS offers **Continue** at that station. The rest of ECS needs a connection.
-- On an iPhone, add ECS to the Home Screen and sign in from there. Safari may clear what it stored for a site that was not used for 7 days.
+- The red bar says from when the copy is ("As of 21:40"). New entries wait and are sent later; changes to what others also use are refused.
+- The map and the text editor are files of their own, fetched right after the first page (`app/src/lib/later.jsx`), so the first page is there sooner on a weak link. A moment after the start everything is on the device.
+- **Timing is closed while offline**, also when it was open: without the other stations its times would be wrong. Station Data Entry, Review, Event Report, Events, API Interface and ECS Configuration need a connection too, but one that is open already stays open, so nothing typed is lost.
+- Not in the copy: other events, the history of each bib, the map background, and all but the latest 2000 log entries.
+- The copy has the operators' contact details. It is removed on **Sign Out** or **Leave**, when the PIN changes, and after a week without a connection. The PIN itself is never in it.
+- An event's sign-in is kept with it, so entries go out by themselves when the connection is back. An admin's is not: opened offline, ECS shows the event as an operator sees it, and asks to sign in again afterwards.
+- Before leaving coverage, look for **Opens offline** in the sidebar, or under the event's name on the volunteer page. Somebody who only used the volunteer page has only that page offline.
+- On an iPhone, add ECS to the Home Screen and sign in from there. The look of the bar with the clock is fixed at that moment: an icon from before January 2027 has to be deleted and added again to lose the blurred band. Make sure nothing is waiting to be sent first, deleting it can delete that too. Safari may clear what it stored for a site that was not used for 7 days.
 
 ### Paper Forms
-Blank forms to print before the event: the **Station Relay Form** (same parts and order as Bulk Entry), a **Bib Log**, **Resource Requests** and a **Radio Log**.
+Blank forms to print before the event: the **Station Relay Form** (same parts and order as Station Data Entry), a **Bib Log**, **Resource Requests** and a **Radio Log**.
 Each page has the event, dates, net control callsign and time zone on it, and for a station its name, frequencies, miles and closing times. Print them again
 after changing any of that. Choose the forms, the stations and the number of copies; a station that is closed is left out unless you tick it.
 
@@ -197,12 +313,12 @@ pressed Done: either every so often (every 2 hours, counted from 00:15) or at se
 tasks, spread over the hour. **Done** covers everything up to now, or the next time if nothing is open, and is written to the event log.
 
 Whoever is net control gets a card at the bottom right of every page 5 minutes before a task, when it is due, and when it is 5 minutes overdue, with a sound for
-the last two. Net control is everybody signed in with the admin PIN, the event's net control callsign, or an operator with the
+the last two. Net control is everybody in the mode Net Control or signed in with the admin PIN, the event's net control callsign, or an operator with the
 role **Net Control Operator**: on an assignment during its times, or on the operator if there is no such assignment.
 Under **Alerts on this device** it can also be always on or off. The page says why there are no alerts, and **Test alert** shows one. Cards only appear while the event is **Active**, and need ECS to be open in the browser.
 
 ### Map overlays (GPX / KML / KMZ)
-On the **Event Map**, **Upload** adds a course, route or area file (GPX, KML, or zipped KML/KMZ) as an overlay: tracks, routes, areas
+On the **Map**, **Upload** adds a course, route or area file (GPX, KML, or zipped KML/KMZ) as an overlay: tracks, routes, areas
 and waypoints are drawn on the map. The browser converts the file to small GeoJSON (no elevation or time; long tracks are simplified
 to fit, 25 MB file limit) and stores it with the event. Each person can hide an overlay for themselves; styling, zooming and
 deleting are shared. Uploading a file with the same file name replaces that overlay.
@@ -282,7 +398,6 @@ Tucson GMRS Association, Inc. use it free of charge under a grant from the autho
 
 ## Notes
 
-* **Module switches:** in Events > Edit, an admin can switch each module on or off per event. Operators of that event no longer see disabled modules in the sidebar (or on the mobile entry tabs) and get a notice if they open the URL; admins see everything, with disabled modules dimmed. This is a UI-level switch, not a data-access rule.
 * Access is PIN based (admin PIN, per-event PIN); there are no individual user accounts.
 * Documents are links to files hosted elsewhere.
 * E-mail goes through your own SMTP server.

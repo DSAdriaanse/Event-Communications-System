@@ -1,3 +1,5 @@
+import { MODES } from "@/lib/modules";
+import { onResync } from "@/api/live";
 import { useList } from "@/lib/site";
 import ListSelect from "@/components/ListSelect";
 import { useEffect, useState } from "react";
@@ -13,7 +15,7 @@ const STATUS_COLORS = {
   Standby: "bg-amber-500/10 text-amber-400 border-amber-500/20",
 };
 
-const empty = { callsign: "", full_name: "", phone: "", email: "", license_class: "", role: "", certifications: [], status: "", notes: "", position_source: "None", tracking_identifier: "", latitude: "", longitude: "" };
+const empty = { callsign: "", full_name: "", phone: "", email: "", license_class: "", role: "", default_mode: "", certifications: [], status: "", notes: "", position_source: "None", tracking_identifier: "", latitude: "", longitude: "" };
 
 function SortIcon({ col, sortCol, sortDir }) {
   if (sortCol !== col) return <ChevronUp className="w-3 h-3 opacity-20" />;
@@ -37,16 +39,19 @@ export default function Operators() {
 
   const load = async () => {
     setLoading(true);
-    const [ops, asgn] = await Promise.all([
-      db.operators.list(),
-      db.assignments.list(),
-    ]);
-    setOperators(activeEventId ? ops.filter(o => o.event_id === activeEventId) : ops);
-    setAssignments(activeEventId ? asgn.filter(a => a.event_id === activeEventId) : asgn);
+    let got;
+    const E = activeEventId ? { event_id: activeEventId } : {};
+    try { got = await Promise.all([
+      db.operators.filter(E),
+      db.assignments.filter(E),
+    ]); } catch { setLoading(false); return; }       // no connection: keep what is there
+    const [ops, asgn] = got;
+    setOperators(ops);
+    setAssignments(asgn);
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, [activeEventId]);
+  useEffect(() => { load(); return onResync(load); }, [activeEventId]);
 
   const openNew = () => { setForm({ ...empty, license_class: licenses[0], status: statuses[0] }); setEditing(null); setShowForm(true); setCertInput(""); };
   const openEdit = (op) => { setForm({ ...op, certifications: op.certifications || [] }); setEditing(op.id); setShowForm(true); setCertInput(""); };
@@ -121,7 +126,7 @@ export default function Operators() {
             <h1 className="text-2xl font-bold text-white">Operator Roster</h1>
             <p className="text-gray-500 text-sm mt-1">{operators.length} operators registered{activeEvent ? ` · ${activeEvent.name}` : ""}</p>
           </div>
-          <button onClick={openNew} className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
+          <button onClick={openNew} className="edit-only flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
             <Plus className="w-4 h-4" /> Add Operator
           </button>
         </div>
@@ -156,7 +161,7 @@ export default function Operators() {
             <SortHeader col="license_class" label="License" />
             <SortHeader col="status" label="Status" />
             <SortHeader col="station" label="Assigned To" />
-            <span className="hidden md:block text-xs font-medium uppercase tracking-wider text-gray-500 text-right">Actions</span>
+            <span className="edit-grip hidden md:block text-xs font-medium uppercase tracking-wider text-gray-500 text-right">Actions</span>
           </div>
           {loading ? (
             <div className="p-8 text-center text-gray-600">Loading...</div>
@@ -181,8 +186,8 @@ export default function Operators() {
                   </span>
                   </div>
                   <div className="flex items-center justify-end gap-2">
-                    <button onClick={() => openEdit(op)} className="p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>
-                    <button onClick={() => del(op.id)} className="p-1.5 text-gray-500 hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
+                    <button onClick={() => openEdit(op)} className="edit-only p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>
+                    <button onClick={() => del(op.id)} className="edit-only p-1.5 text-gray-500 hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
                   </div>
                 </div>
               );
@@ -232,6 +237,14 @@ export default function Operators() {
                 <label className="text-xs text-gray-400 mb-1 block">Role</label>
                 <ListSelect list="role" aria-label="Role" empty="No role" value={form.role} onChange={v => setForm(f => ({ ...f, role: v }))}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none" />
+              </div>
+
+              <div>
+                <label className="text-xs text-gray-400 mb-1 block">Mode at sign-in <span className="text-gray-600">(can be changed in the sidebar at any time)</span></label>
+                <select aria-label="Mode at sign-in" value={form.default_mode || ""} onChange={e => setForm(f => ({ ...f, default_mode: e.target.value }))}
+                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
+                  <option value="">Not set (Station Operator)</option>{MODES.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+                </select>
               </div>
 
               {/* Position Source */}

@@ -49,7 +49,7 @@ export default function Documents() {
           rel="noopener noreferrer"
           className="inline-flex items-center gap-2 px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all"
         >
-          <ExternalLink className="w-4 h-4" /> Open Documents
+          <ExternalLink className="w-4 h-4" /> Open documents
         </a>
       </div>
     </div>

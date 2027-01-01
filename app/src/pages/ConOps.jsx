@@ -1,7 +1,8 @@
 import { useEvent } from "@/components/EventContext";
-import { useAuth } from "@/components/PinGate";
+import { useAccess } from "@/lib/mode";
 import { BookOpen } from "lucide-react";
-import RichText, { RichView } from "@/components/RichText";
+import RichText from "@/components/RichText";
+import { RichView } from "@/components/RichView";
 import { SaveButton, SharedTextNotice } from "@/components/SharedTextStatus";
 import { useSharedText } from "@/lib/useSharedText";
 
@@ -29,7 +30,7 @@ function RichSection({ title, description, text, canEdit }) {
 
 export default function ConOps() {
   const { activeEvent, activeEventId } = useEvent();
-  const { canEdit } = useAuth();
+  const { canEdit } = useAccess();
 
   const text = useSharedText("conops_comms");
 
@@ -38,7 +39,7 @@ export default function ConOps() {
       <div className="min-h-screen bg-gray-950 flex items-center justify-center">
         <div className="text-center text-gray-600">
           <BookOpen className="w-10 h-10 mx-auto mb-3 opacity-30" />
-          <p className="text-sm">Select an event to view ConOps.</p>
+          <p className="text-sm">Select an event to view the Radio Operations Plan.</p>
         </div>
       </div>
     );
@@ -55,7 +56,7 @@ export default function ConOps() {
         {activeEvent && (
           <RichSection
             title="Communications ConOps"
-            description="How the frequency plan will work and how communications will be executed. Exported to ICS 205A Section 3."
+            description="How the frequency plan will work and how communications will be executed. Part of ICS 205A."
             text={text}
             canEdit={canEdit}
           />

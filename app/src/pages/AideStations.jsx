@@ -1,3 +1,6 @@
+import { useAccess } from "@/lib/mode";
+import StationLink, { useStationLinks } from "@/components/StationLink";
+import { onResync } from "@/api/live";
 import ListSelect from "@/components/ListSelect";
 import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
@@ -36,7 +39,8 @@ export default function AideStations() {
   const [assetInput, setAssetInput] = useState("");
   const [loading, setLoading] = useState(true);
   const [copyTimes, setCopyTimes] = useState(false);
-  const { activeEventId, activeEvent } = useEvent();
+  const { activeEventId, activeEvent } = useEvent(), { canEdit } = useAccess();
+  const links = useStationLinks(activeEventId);
   const tz = activeEvent?.timezone || "America/Phoenix";
 
   // Convert a UTC ISO string to a datetime-local input value in the event's timezone
@@ -71,19 +75,21 @@ export default function AideStations() {
 
   const load = async () => {
     setLoading(true);
-    const [all, allFreqs, ovs] = await Promise.all([
-      db.aideStations.list(),
-      db.frequencies.list(),
+    let got;
+    const E = activeEventId ? { event_id: activeEventId } : {};
+    try { got = await Promise.all([
+      db.aideStations.filter(E),
+      db.frequencies.filter(E),
       activeEventId ? db.eventOverlays.filter({ event_id: activeEventId }).catch(() => []) : Promise.resolve([]),
-    ]);
+    ]); } catch { setLoading(false); return; }       // no connection: keep what is there
+    const [all, allFreqs, ovs] = got;
     setOverlays(ovs);
-    const filtered = activeEventId ? all.filter(s => s.event_id === activeEventId) : all;
-    filtered.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-    setStations(filtered);
-    setFrequencies(activeEventId ? allFreqs.filter(f => f.event_id === activeEventId) : allFreqs);
+    all.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    setStations(all);
+    setFrequencies(allFreqs);
     setLoading(false);
   };
-  useEffect(() => { load(); }, [activeEventId]);
+  useEffect(() => { load(); return onResync(load); }, [activeEventId]);
 
   const onDragEnd = async (result) => {
     if (!result.destination) return;
@@ -136,17 +142,17 @@ export default function AideStations() {
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex-1 min-w-[11rem]">
-            <h1 className="text-2xl font-bold text-white">Positions</h1>
+            <h1 className="text-2xl font-bold text-white">Positions / Stations</h1>
             <p className="text-gray-500 text-sm mt-1">{stations.length} positions configured{activeEvent ? ` · ${activeEvent.name}` : ""}</p>
           </div>
-          <button onClick={openNew} className="flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
+          <button onClick={openNew} className="edit-only flex items-center gap-2 whitespace-nowrap px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold rounded-lg text-sm transition-all">
             <Plus className="w-4 h-4" /> Add Position
           </button>
         </div>
 
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
-          <div className="hidden md:grid grid-cols-[24px_auto_1fr_1fr_1fr_auto] px-4 py-3 border-b border-gray-800 text-xs text-gray-500 font-medium uppercase tracking-wider gap-3">
-            <span></span><span>ID</span><span>Name / Type</span><span>Frequencies</span><span>Status</span><span className="text-right">Actions</span>
+          <div className="hidden md:grid grid-cols-[24px_auto_1fr_1fr_8rem_9rem_auto] px-4 py-3 border-b border-gray-800 text-xs text-gray-500 font-medium uppercase tracking-wider gap-3">
+            <span></span><span>ID</span><span>Name / Type</span><span>Frequencies</span><span>Status</span><span>Contact</span><span className="edit-grip text-right">Actions</span>
           </div>
           {loading ? (
             <div className="p-8 text-center text-gray-600">Loading...</div>
@@ -158,14 +164,14 @@ export default function AideStations() {
                 {(provided) => (
                   <div ref={provided.innerRef} {...provided.droppableProps}>
                     {stations.map((st, index) => (
-                      <Draggable key={st.id} draggableId={st.id} index={index}>
+                      <Draggable key={st.id} draggableId={st.id} index={index} isDragDisabled={!canEdit}>
                         {(provided, snapshot) => (
                           <div
                             ref={provided.innerRef}
                             {...provided.draggableProps}
-                            className={`grid grid-cols-[16px_minmax(0,1fr)_auto] md:grid-cols-[24px_auto_1fr_1fr_1fr_auto] px-4 py-3.5 border-b border-gray-800/50 items-center gap-3 transition-colors ${snapshot.isDragging ? "bg-gray-700" : "hover:bg-gray-800/40"}`}
+                            className={`grid grid-cols-[16px_minmax(0,1fr)_auto] md:grid-cols-[24px_auto_1fr_1fr_8rem_9rem_auto] px-4 py-3.5 border-b border-gray-800/50 items-center gap-3 transition-colors ${snapshot.isDragging ? "bg-gray-700" : "hover:bg-gray-800/40"}`}
                           >
-                            <div {...provided.dragHandleProps} className="text-gray-600 hover:text-gray-400 cursor-grab active:cursor-grabbing">
+                            <div {...provided.dragHandleProps} className="edit-grip text-gray-600 hover:text-gray-400 cursor-grab active:cursor-grabbing">
                               <GripVertical className="w-4 h-4" />
                             </div>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 md:contents">
@@ -191,10 +197,11 @@ export default function AideStations() {
                               })() : "—"}
                             </div>
                             <span className={`inline-block px-2 py-0.5 rounded-full text-xs border w-fit ${STATUS_COLORS[st.status] || "bg-gray-700 text-gray-300 border-gray-600"}`}>{st.status}</span>
+                            <span className="order-3 md:order-none">{links && <StationLink link={links[st.id]} />}</span>
                             </div>
                             <div className="flex items-center justify-end gap-2">
-                              <button onClick={() => openEdit(st)} className="p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>
-                              <button onClick={() => del(st.id)} className="p-1.5 text-gray-500 hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
+                              <button onClick={() => openEdit(st)} className="edit-only p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>
+                              <button onClick={() => del(st.id)} className="edit-only p-1.5 text-gray-500 hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
                             </div>
                           </div>
                         )}
@@ -250,7 +257,7 @@ export default function AideStations() {
                     <div>
                       <label className="text-xs text-gray-400 mb-1 block">Waypoint</label>
                       {wps.length === 0 ? (
-                        <p className="text-xs text-amber-400">No waypoints yet. Upload a GPX or KML file on the Event Map page first.</p>
+                        <p className="text-xs text-amber-400">No waypoints yet. Upload a GPX or KML file on the Map page first.</p>
                       ) : (
                         <select value={current ? current.name : ""} data-testid="waypoint-select"
                           onChange={e => {

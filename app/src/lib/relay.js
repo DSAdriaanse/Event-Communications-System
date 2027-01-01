@@ -8,13 +8,13 @@ export const isEmergency = (e) => (e.kind === "request" || e.kind === "log") && 
 /** A request this old may be settled by now, so a person says if it is still needed. Not for what was read out already, or an emergency. */
 export const mustAsk = (e, t) => e.kind === "request" && !e.confirmed && !e.relayed && !isEmergency(e) && t - Date.parse(e.at) > STALE_MIN * MIN;
 
-/** What belongs on the sheet for the radio operator, in the order of the paper form and Bulk Entry: { requests, bibs, messages }. */
+/** What belongs on the sheet for the radio operator, in the order of the paper form and Station Data Entry: { requests, bibs, messages }. */
 export function relayList(entries) {
   const by = (a, b) => isEmergency(b) - isEmergency(a) || Date.parse(a.at) - Date.parse(b.at), e = entries.filter((x) => !x.refused);
   return { requests: e.filter((x) => x.kind === "request").sort(by), bibs: e.filter((x) => !x.kind).sort(by), messages: e.filter((x) => x.kind === "log" && x.data.type !== "note").sort(by) };
 }
-/** Those that nobody has read out yet. */
-export const toRelay = (entries) => { const l = relayList(entries); return [...l.requests, ...l.bibs, ...l.messages].filter((e) => !e.relayed); };
+/** Those that are not on their way to net control yet: not read out, and not in a message (lib/handover.js). */
+export const toRelay = (entries) => { const l = relayList(entries); return [...l.requests, ...l.bibs, ...l.messages].filter((e) => !e.relayed && !e.handed); };
 
 /** How serious it is that entries are still on this device: 0, 1 (paper log, tell the radio operator) or 2 (read them out now). */
 export function offlineLevel(entries, event, t) {

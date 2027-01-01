@@ -6,10 +6,6 @@
   :root {
     --background: 0 0% 100%;
     --foreground: 0 0% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
     --primary: 0 0% 9%;
     --primary-foreground: 0 0% 98%;
     --secondary: 0 0% 96.1%;
@@ -23,29 +19,12 @@
     --border: 0 0% 89.8%;
     --input: 0 0% 89.8%;
     --ring: 0 0% 3.9%;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
     --radius: 0.5rem;
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
   }
 
   .dark {
     --background: 0 0% 3.9%;
     --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
     --primary: 0 0% 98%;
     --primary-foreground: 0 0% 9%;
     --secondary: 0 0% 14.9%;
@@ -59,19 +38,6 @@
     --border: 0 0% 14.9%;
     --input: 0 0% 14.9%;
     --ring: 0 0% 83.1%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 224.3 76.3% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
   }
 }
 
@@ -172,7 +138,23 @@ input[type="datetime-local"], input[type="date"], input[type="time"] { color-sch
   :root.offline .min-h-screen { min-height: calc(100vh - var(--bar)); }
 }
 
-/* Formatted text: the briefing, ConOps and bulletins, in the editor and to read (components/RichText.jsx). */
+/* On the Home Screen of an iPhone or iPad. Since iOS 26 the system draws a blurred band under the clock, unless something fixed, opaque, full
+   width and more than 10 px high is at the very top; then the area of the clock takes that color. This is that strip (App.jsx). It lies in the
+   space above each page's own header. The style of the status bar in index.html has to be "default" too. */
+.ios-top { display: none; }
+@supports (-webkit-touch-callout: none) {
+  html { background-color: #030712; }
+  [data-theme="hc"] { background-color: #ffffff; }
+  @media (display-mode: standalone) {
+    .ios-top { display: block; position: fixed; top: 0; left: 0; right: 0; height: max(12px, env(safe-area-inset-top, 0px)); z-index: 45; background-color: #030712; }
+    :root:has(.page-top) .ios-top { background-color: #111827; }
+    [data-theme="hc"] .ios-top { background-color: #ffffff !important; }
+    [data-theme="hc"]:has(.page-top) .ios-top { background-color: #f0f0f0 !important; }
+  }
+}
+@media print { .ios-top { display: none !important; } }
+
+/* Formatted text: the briefing, ConOps and bulletins, in the editor and to read (components/RichTextEditor.jsx, RichView.jsx). */
 .rich-text { color: #e5e7eb; font-size: 14px; line-height: 1.7; outline: none; overflow-wrap: anywhere; }
 .rich-text h1, .rich-text h2, .rich-text h3 { color: #f9fafb; font-weight: 600; line-height: 1.3; margin: 0.6em 0 0.3em; }
 .rich-text h1 { font-size: 1.7em; } .rich-text h2 { font-size: 1.35em; } .rich-text h3 { font-size: 1.15em; }
@@ -197,3 +179,7 @@ input[type="datetime-local"], input[type="date"], input[type="time"] { color-sch
 /* something new that nobody has acknowledged yet */
 .new-dot { animation: new-dot 1s infinite; }
 @keyframes new-dot { 0%, 49% { opacity: 1; box-shadow: 0 0 8px 2px rgb(239 68 68 / .7); } 50%, 100% { opacity: .35; box-shadow: none; } }
+
+/* A page that is only to read in the mode of this device (Layout.jsx): what changes something is not there. Grips keep their column. */
+[data-access="read"] .edit-only { display: none !important; }
+[data-access="read"] .edit-grip { visibility: hidden; }

@@ -1,3 +1,4 @@
+import { useOffline } from "@/api/live";
 import RaceTag from "@/components/RaceTag";
 import { useState } from "react";
 import { db } from "@/api/ecs";
@@ -26,6 +27,7 @@ const UPDATE_ICON = {
 };
 
 export default function BibParticipantDetail({ participant, event, updates, stations = [], stops = [], races = [], onClose, onRefresh, onDelete, tz = "America/Phoenix" }) {
+  const offline = useOffline();
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ bib_number: participant.bib_number, runner_name: participant.runner_name, notes: participant.notes || "", race_id: participant.race_id || "" });
   const [editingUpdate, setEditingUpdate] = useState(null);
@@ -90,7 +92,7 @@ export default function BibParticipantDetail({ participant, event, updates, stat
             {!confirmDelete ? (
               <button
                 onClick={() => setConfirmDelete(true)}
-                className="flex items-center gap-1.5 whitespace-nowrap px-2 sm:px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 rounded-lg transition-all"
+                className="edit-only flex items-center gap-1.5 whitespace-nowrap px-2 sm:px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 rounded-lg transition-all"
               >
                 <Trash2 className="w-3.5 h-3.5" /> Delete Bib
               </button>
@@ -167,7 +169,7 @@ export default function BibParticipantDetail({ participant, event, updates, stat
                 </div>
                 <button
                   onClick={() => { setEditing(true); setForm({ bib_number: participant.bib_number, runner_name: participant.runner_name, notes: participant.notes || "", race_id: participant.race_id || "" }); }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-gray-400 hover:text-cyan-400 hover:bg-gray-800 rounded-lg transition-all flex-shrink-0"
+                  className="edit-only flex items-center gap-1.5 px-3 py-1.5 text-xs text-gray-400 hover:text-cyan-400 hover:bg-gray-800 rounded-lg transition-all flex-shrink-0"
                 >
                   <Edit2 className="w-3.5 h-3.5" /> Edit
                 </button>
@@ -177,10 +179,10 @@ export default function BibParticipantDetail({ participant, event, updates, stat
 
           {/* History */}
           <div className="px-6 py-4">
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">History ({updates.length})</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">History{offline && !updates.length ? "" : ` (${updates.length})`}</p>
             {error && <p role="alert" className="text-sm text-red-400 mb-3">{error}</p>}
             {sorted.length === 0 ? (
-              <p className="text-sm text-gray-600 italic">No updates recorded.</p>
+              <p className="text-sm text-gray-600 italic">{offline ? "The history needs a connection." : "No updates recorded."}</p>
             ) : (
               <div className="space-y-2">
                 {sorted.map(upd => (
@@ -229,8 +231,8 @@ export default function BibParticipantDetail({ participant, event, updates, stat
                           </div>
                         </div>
                         <div className="flex gap-1.5 flex-shrink-0">
-                          {upd.update_type !== "Check" && <button onClick={() => startEditUpdate(upd)} className="p-1 text-gray-600 hover:text-cyan-400 transition-colors"><Edit2 className="w-3.5 h-3.5" /></button>}
-                          <button onClick={() => deleteUpdate(upd)} className="p-1 text-gray-600 hover:text-red-400 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
+                          {upd.update_type !== "Check" && <button onClick={() => startEditUpdate(upd)} className="edit-only p-1 text-gray-600 hover:text-cyan-400 transition-colors"><Edit2 className="w-3.5 h-3.5" /></button>}
+                          <button onClick={() => deleteUpdate(upd)} className="edit-only p-1 text-gray-600 hover:text-red-400 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
                       </div>
                     )}

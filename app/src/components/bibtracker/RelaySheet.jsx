@@ -3,10 +3,11 @@ import { Check, X } from "lucide-react";
 import { markRelayed, putOnSheet, useOutbox } from "@/lib/outbox";
 import { isEmergency, priorityOf, relayList, sheetCode } from "@/lib/relay";
 import { typeLabel } from "@/lib/sightings";
+import { knownStations, stationIn, who } from "@/lib/who";
 import { formatEventTime, getTzAbbr } from "@/lib/eventTime";
 
 /**
- * Everything that did not reach the server, in large letters, to read out over the radio. Same order as the paper form and Bulk Entry.
+ * Everything that did not reach the server, in large letters, to read out over the radio. Same order as the paper form and Station Data Entry.
  * The whole sheet has one code. Net control reads back a confirmation code; with that the sheet is done, and the next one starts empty.
  */
 export default function RelaySheet({ tz, eventId, stations = [], onClose }) {
@@ -14,13 +15,14 @@ export default function RelaySheet({ tz, eventId, stations = [], onClose }) {
   const [copied, setCopied] = useState(() => new Set());     // lines the radio operator has read
   const [form, setForm] = useState("");
   const [old, setOld] = useState(false);
-  const list = relayList(entries.filter((e) => !e.relayed)), all = [...list.requests, ...list.bibs, ...list.messages], done = entries.filter((e) => e.relayed);
+  const list = relayList(entries.filter((e) => !e.relayed && !e.handed)), all = [...list.requests, ...list.bibs, ...list.messages], done = entries.filter((e) => e.relayed);
   const where = (e) => e.stationName || e.data?.station_name || e.data?.from_station || "", names = [...new Set(all.map(where).filter(Boolean))];
   const code = all.find((e) => e.sheet)?.sheet || "", loose = all.filter((e) => e.sheet !== code || !code).map((e) => e.clientId).join();
   useEffect(() => {
     if (!loose) return;
     const id = all.find((e) => e.stationId)?.stationId;
-    putOnSheet(loose.split(","), code || sheetCode(all[0].eventId, stations.find((s) => s.id === id || (!id && s.name === names[0])) || (names[0] && { id, name: names[0] })));
+    const st = stations.find((s) => s.id === id || (!id && s.name === names[0])) || (names[0] ? { id, name: names[0] } : stationIn(stations.length ? stations : knownStations(all[0].eventId), who()));
+    putOnSheet(loose.split(","), code || sheetCode(all[0].eventId, st), names.length > 1 ? null : st);
   }, [loose, code]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const was = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = was; }; }, []);
   const toggle = (id) => setCopied((c) => { const n = new Set(c); if (!n.delete(id)) n.add(id); return n; });

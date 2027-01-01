@@ -1,6 +1,8 @@
 import { steady } from "@/lib/steady";
-import { createContext, useContext, useState, useEffect } from "react";
-import { db } from "@/api/ecs";
+import { createContext, useContext, useRef, useState, useEffect } from "react";
+import { openedFromCopy } from "@/api/copy";
+import { db, fetchRows } from "@/api/ecs";
+import { serverDown } from "@/api/live";
 import { pb } from "@/api/pb";
 
 const EventContext = createContext(null);
@@ -10,11 +12,19 @@ export function EventProvider({ children }) {
   const [activeEventId, setActiveEventId] = useState(() => localStorage.getItem("activeEventId") || null);
   const [loading, setLoading] = useState(true);
 
+  const known = useRef([]);
+  const readable = () => pb.authStore.isValid || openedFromCopy();
+
   const loadEvents = async () => {
     let data = [];
-    if (pb.authStore.isValid) {
-      try { data = await db.events.list("-date"); } catch { data = []; }
+    if (readable()) {
+      try {
+        // without a connection the ones on the page stay: the copy on this device has one event only, and may be older
+        if (known.current.length && serverDown()) return;
+        data = known.current.length ? await fetchRows("events", {}, "-date") : await db.events.list("-date");
+      } catch (e) { if (!e?.status && known.current.length) return; data = []; }
     }
+    known.current = data;
     setEvents(data);
     setLoading(false);
     // Auto-select first active event if none selected
@@ -32,7 +42,7 @@ export function EventProvider({ children }) {
     // Event settings (e.g. module switches) change live for everyone viewing the event.
     const refresh = steady(loadEvents), offLive = db.events.subscribe(refresh);
     return () => { offAuth(); offLive(); refresh.stop(); };
-  }, []);
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Races of the active event, for the race tags shown next to bibs
   const [races, setRaces] = useState([]);
@@ -40,7 +50,7 @@ export function EventProvider({ children }) {
     let gone = false;
     const loadRaces = async () => {
       let list = [];
-      if (activeEventId && pb.authStore.isValid) {
+      if (activeEventId && readable()) {
         try { list = await db.races.filter({ event_id: activeEventId }, "sort_order,created_date"); } catch { return; }
       }
       if (!gone) setRaces(list);

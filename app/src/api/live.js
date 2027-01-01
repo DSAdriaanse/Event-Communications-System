@@ -9,6 +9,7 @@
 // in the middle of an event that runs longer than the token's 72 hours.
 import { useEffect, useState } from 'react';
 import pb from './pb';
+import { onWorkOffline, settled, worksOffline } from './workOffline';
 
 const RETRY_MS = 3000;
 const CHECK_MS = 60 * 1000;
@@ -17,9 +18,10 @@ const ASLEEP_MS = 30 * 1000;
 
 const resyncers = new Set();
 const watchers = new Set();
+const downs = new Set();
 let started = false;
-let live = navigator.onLine !== false;                     // false while the live connection is down or the server does not answer
-let feed = true, answers = navigator.onLine !== false;     // the two halves of it
+let live = navigator.onLine !== false && !worksOffline();                     // false while the live connection is down or the server does not answer
+let feed = true, answers = live;     // the two halves of it
 let soon = null;
 const BEAT_MS = 15 * 1000, BEAT_WAIT_MS = 8 * 1000;
 
@@ -29,6 +31,7 @@ function update() {
   const v = feed && answers;
   if (live === v) return;
   live = v;
+  if (v) settled();
   watchers.forEach((f) => f(v));
 }
 
@@ -41,12 +44,23 @@ async function beat() {
   let ok = false;
   try { ok = (await fetch('/api/ecs/health', { cache: 'no-store', signal: AbortSignal.timeout(BEAT_WAIT_MS) })).ok; } catch { /* no answer */ }
   if (!ok) { clearTimeout(soon); soon = setTimeout(beat, RETRY_MS); }
+  if (!ok) settled();
+  // The SDK gives up when it could not connect at the first try, as when somebody goes online again too early. Not while connect() below is
+  // still trying: a connection that nobody listens to yet would never count as one.
+  else if (!feed && !pb.realtime.eventSource && !pb.realtime.reconnectAttempts && pb.realtime.subscriptions.PB_CONNECT?.length) pb.realtime.initConnect();
   if (ok === answers) return;
   answers = ok;
   const was = live;
   update();
+  if (!ok) fell();
   if (!was && live) { resync(); checkSession(); }
 }
+
+const fell = () => { [...downs].forEach((f) => f()); downs.clear(); };
+/** The server does not answer at all. (Live updates alone can be down while it does.) */
+export const serverDown = () => !answers;
+/** Call fn once, when the server stops answering. Returns a function that takes it back. */
+export function onDown(fn) { downs.add(fn); return () => { downs.delete(fn); }; }
 
 function onConnect() {
   const missed = !live;
@@ -88,9 +102,22 @@ export async function checkSession() {
   } catch { /* keep the current token */ }
 }
 
+// No live connection either while somebody chose to work offline. The SDK opens one from several places, all through here.
+const open = pb.realtime.initConnect.bind(pb.realtime);
+pb.realtime.initConnect = () => { if (!worksOffline()) open(); };
+let chosen = worksOffline();
+function choose() {
+  if (chosen === worksOffline()) return;
+  chosen = worksOffline();
+  if (chosen) { pb.realtime.disconnect(); feed = false; answers = false; update(); fell(); return; }
+  beat();
+  pb.realtime.initConnect();
+}
+
 function start() {
   if (started) return;
   started = true;
+  onWorkOffline(choose);
   pb.realtime.onDisconnect = (topics) => { if (topics.length) setLive(false); };
   connect();
   // The server ties a live connection to whoever opened it and refuses anybody else, so signing in or out
@@ -104,7 +131,8 @@ function start() {
   });
   setInterval(checkSession, CHECK_MS);
   setInterval(beat, BEAT_MS);
-  window.addEventListener('offline', () => { answers = false; update(); });
+  beat();                                          // a link can be dead from the start
+  window.addEventListener('offline', () => { answers = false; update(); fell(); });
   window.addEventListener('online', beat);
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
@@ -120,6 +148,9 @@ export function onResync(fn) {
   return () => { resyncers.delete(fn); };
 }
 
+/** Call fn(live) when the connection is lost or back. */
+export function onLive(fn) { watchers.add(fn); return () => { watchers.delete(fn); }; }
+
 /** true while live updates work, false while the connection is down. */
 export function useLive() {
   const [v, setV] = useState(live);
@@ -133,6 +164,7 @@ export function useOffline() {
   const [off, setOff] = useState(!live);
   useEffect(() => {
     if (on) { setOff(false); return; }
+    if (worksOffline()) { setOff(true); return; }
     const t = setTimeout(() => setOff(true), 2500);
     return () => clearTimeout(t);
   }, [on]);

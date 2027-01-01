@@ -35,10 +35,12 @@ for (const [what, stops] of [["a station of another event", [S(X, 0)]], ["miles 
 check((await stored()).length === 3, "a refused course changes nothing");
 
 console.log("--- who may do what");
-check((await course([S(A, 0)], op)).s === 403, "operators cannot change a course");
+check((await course([S(A, 0)], op2)).s === 403, "another event cannot change a course");
+r = await course([after[0], after[1], S(B, 20)], op); check(r.s === 200 && r.j.stops.length === 3, "the event's own sign-in can: net control sets races up");
 check((await course([S(A, 0)], null)).s === 401, "nor can visitors");
 check((await call("POST", rec("race_stops"), admin, { event_id: ev.id, race_id: race.id, station_id: A.id, mile: 1 })).s === 403, "stops cannot be written one by one");
-check((await call("POST", rec("races"), op, { event_id: ev.id, name: "x" })).s === 400 && (await call("PATCH", rec("races", race.id), op, { name: "x" })).s === 404, "operators cannot add or change races");
+check((await call("POST", rec("races"), op2, { event_id: ev.id, name: "x" })).s === 400 && (await call("PATCH", rec("races", race.id), op2, { name: "x" })).s === 404 && (await call("DELETE", rec("races", race.id), op2)).s === 404, "another event cannot add, change or delete races here");
+check((await call("PATCH", rec("races", race.id), op, { name: "Long" })).s === 200, "the event's own sign-in can change one");
 check((await stored(op)).length === 3 && (await stored(op2)).length === 0, "operators read their own event's courses only");
 check((await call("PATCH", rec("races", race.id), admin, { event_id: other.id })).s === 404, "a race cannot move to another event");
 
@@ -47,9 +49,6 @@ const p = (await call("POST", rec("participants"), op, { event_id: ev.id, bib_nu
 check(p.s === 200 && p.j.race_id === race.id, "a bib can be put in a race");
 check((await call("POST", rec("participants"), admin, { event_id: ev.id, bib_number: "8", runner_name: "Made Up", race_id: far.id })).s === 400, "but not in another event's race");
 check((await call("PATCH", rec("participants", p.j.id), admin, { race_id: far.id })).s === 400, "nor be moved to one");
-const exp = (await call("POST", "/api/functions/exportEventData", admin, { eventId: ev.id })).j;
-const imp = await call("POST", "/api/functions/importEventData", admin, { eventId: other.id, data: exp });
-check(imp.j.success === true && imp.j.results.participants.created === 1, "export and import of an event with races still works");
 
 console.log("--- deleting");
 check((await call("DELETE", rec("aide_stations", B.id), admin)).s === 204 && (await stored()).length === 2, "deleting a station takes its stops off the course");

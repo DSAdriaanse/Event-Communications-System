@@ -1,3 +1,5 @@
+import { useAccess } from "@/lib/mode";
+import { onResync } from "@/api/live";
 import { useList } from "@/lib/site";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { db } from "@/api/ecs";
@@ -47,6 +49,7 @@ function snap15(ms) { return Math.round(ms / SNAP_MS) * SNAP_MS; }
 export default function EventSchedule() {
   const roles = useList("role");
    const { activeEventId } = useEvent();
+  const { canEdit } = useAccess();
    const [event, setEvent] = useState(null);
    const [stations, setStations] = useState([]);
    const [assignments, setAssignments] = useState([]);
@@ -61,13 +64,14 @@ export default function EventSchedule() {
 
   const load = async () => {
     setLoading(true);
-    const [allEvents, st, as] = await Promise.all([
-      db.events.list(),
+    let got;
+    try { got = await Promise.all([
+      db.events.filter({ id: activeEventId }),
       db.aideStations.filter({ event_id: activeEventId }),
       db.assignments.filter({ event_id: activeEventId }),
-    ]);
-    const ev = allEvents.find(e => e.id === activeEventId) || null;
-    setEvent(ev);
+    ]); } catch { setLoading(false); return; }       // no connection: keep what is there
+    const [[ev], st, as] = got;
+    setEvent(ev || null);
     st.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     setStations(st);
     setAssignments(as);
@@ -75,7 +79,9 @@ export default function EventSchedule() {
   };
 
   useEffect(() => {
-    if (activeEventId) load();
+    if (!activeEventId) return;
+    load();
+    return onResync(load);
   }, [activeEventId]);
 
   // Update current time every second for the "now" line
@@ -111,6 +117,7 @@ export default function EventSchedule() {
   // --- Drag logic (shared for assignments and stations) ---
   // type: "assignment" | "station"
   const startDrag = useCallback((e, item, edge, type) => {
+    if (!canEdit) return;
     e.preventDefault();
     const origStart = type === "station" ? toMs(item.start_datetime) : toMs(item.start_time);
     const origEnd   = type === "station" ? toMs(item.end_datetime)   : toMs(item.end_time);
@@ -181,6 +188,7 @@ export default function EventSchedule() {
 
   // Click on timeline row to place an unscheduled assignment
   const placeAssignment = useCallback(async (e, assignment) => {
+    if (!canEdit) return;
     const rect = timelineRef.current?.getBoundingClientRect();
     if (!rect) return;
     const clickPct = (e.clientX - rect.left) / rect.width;
@@ -215,7 +223,7 @@ export default function EventSchedule() {
 
         {/* Header */}
         <div>
-          <h1 className="text-2xl font-bold text-white">Event Schedule</h1>
+          <h1 className="text-2xl font-bold text-white">Schedule</h1>
           <p className="text-gray-500 text-sm mt-1">{event?.name}{event?.operational_period ? ` · Op Period: ${event.operational_period}` : ""}</p>
           {!hasEventTimes && (
             <p className="text-xs text-amber-400/70 mt-1">⚠ No event start/end times set — timeline derived from station and assignment times.</p>

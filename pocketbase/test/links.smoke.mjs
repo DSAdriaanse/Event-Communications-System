@@ -1,0 +1,37 @@
+#!/usr/bin/env node
+// Which stations are online, and which net control hears by radio (lib/links.js). Env: PB_URL, ECS_ADMIN_PIN
+import { connectivity, linkOf } from "../../app/src/lib/stationLink.js";
+const U = process.env.PB_URL || "http://127.0.0.1:8090", R = (c, id) => `/api/collections/${c}/records${id ? "/" + id : ""}`;
+let failed = 0;
+const check = (ok, what, got) => { console.log((ok ? "PASS " : "FAIL ") + what + (ok || got === undefined ? "" : ` ${JSON.stringify(got)}`)); if (!ok) failed++; };
+const call = async (m, p, t, b) => { const r = await fetch(U + p, { method: m, headers: { "content-type": "application/json", ...(t ? { authorization: t } : {}) }, body: b ? JSON.stringify(b) : undefined }); return { s: r.status, j: await r.json().catch(() => null) }; };
+const login = async (b) => (await call("POST", "/api/ecs/login", null, b)).j.token, admin = await login({ mode: "admin", pin: process.env.ECS_ADMIN_PIN });
+const event = async (pin) => { const ev = (await call("POST", R("events"), admin, { name: `Links ${pin}`, new_pin: pin, status: "Active" })).j; return { id: ev.id, t: await login({ mode: "event", eventId: ev.id, pin }) }; };
+const A = await event("73021"), B = await event("73022"), st = {};
+for (const name of ["One", "Two", "Three", "Four", "Five"]) st[name] = (await call("POST", R("aide_stations"), A.t, { event_id: A.id, name })).j.id;
+const here = (stationId, t = A.t, x) => call("POST", "/api/ecs/station-here", t, { eventId: A.id, stationId, callsign: "test1", ...x });
+const id = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const list = async (t = A.t) => call("GET", `/api/ecs/station-links?eventId=${A.id}`, t);
+await here(st.One); await here(st.One); await here(st.One, admin, { callsign: "test9" });
+await call("POST", "/api/ecs/relay-form", A.t, { clientId: id(), eventId: A.id, stationId: st.Two, rows: [{ kind: "bib", id: id().slice(0, 15), at: new Date().toISOString(), bib: "42", type: "Seen" }] });
+await call("POST", R("event_logs"), A.t, { event_id: A.id, type: "communication", from_station: "Three", to_station: "Net Control", content: "All quiet" });
+const late = await call("POST", "/api/ecs/entry", A.t, { kind: "log", clientId: id(), eventId: A.id, at: new Date(Date.now() - 3600e3).toISOString(), callsign: "TEST1", data: { type: "communication", from_station: "Four", content: "Sent when back in range" } });
+const l = (await list()).j, is = Object.fromEntries(Object.entries(st).map(([n, i]) => [n, linkOf(l.stations[i], Date.parse(l.now))]));
+check(is.One.is === "online" && is.One.by === "TEST9", "a device reported: online, with the callsign", is.One);
+check(is.Two.is === "radio" && is.Three.is === "radio", "a form, or a message that was written down: radio", [is.Two, is.Three]);
+check(late.s === 200 && is.Four === null, "what a device sent afterwards is not the radio", [late, l.stations[st.Four]]);
+check(is.Five === null, "never heard");
+const one = l.stations[st.One], c1 = connectivity(one, Date.parse(l.now));
+check(c1.internet === "live" && c1.how === "internet" && one.people.map((p) => p.by).join() === "TEST9,TEST1" && Date.parse(one.since) <= Date.parse(one.seen), "who is signed in there, the latest first", one);
+await here(st.One, A.t, { drops: 4 }); await here(st.One, admin, { callsign: "test9", drops: 0 });
+const l2 = (await list()).j; check(connectivity(l2.stations[st.One], Date.parse(l2.now)).internet === "intermittent" && l2.stations[st.One].since === one.since, "lost four times in the last hour: intermittent, and the same connection", l2.stations[st.One]);
+check(connectivity(l.stations[st.Two], Date.parse(l.now)).internet === "never" && connectivity(l.stations[st.Two], Date.parse(l.now)).how === "radio" && connectivity(l.stations[st.Five], Date.parse(l.now)).heard === 0, "radio only, and never heard");
+await Promise.all(Array.from({ length: 12 }, (_, i) => here(st.Five, A.t, { callsign: `many${i}` })));
+check((await list()).j.stations[st.Five].people.length === 12, "twelve devices at the same moment", (await list()).j.stations[st.Five]);
+check((await list(B.t)).s === 403 && (await here(st.One, B.t)).s === 403 && (await list(null)).s >= 400, "only for this event");
+check((await here(st.One, B.t, { eventId: B.id })).j.ok === false && (await here("x")).j.ok === false, "a station of another event, or one that is gone, is ignored");
+check((await call("GET", R("station_links"), A.t)).s >= 400, "the table itself is not readable");
+await call("DELETE", R("aide_stations", st.One), admin);
+check((await list()).j.stations[st.One] === undefined, "a deleted station is gone");
+console.log(failed ? `${failed} FAILED` : "ALL PASSED");
+process.exit(failed ? 1 : 0);

@@ -2,7 +2,7 @@
 // requests and finished NCO tasks. (Bibs and bib checks: lib/tracking.js.) Everything keeps the time it happened, and has an id
 // made by the browser, so sending it again does not record it twice.
 //
-// While a station is offline its list is read over the radio and typed in on Bulk Entry as one form, with the code on the phone's
+// While a station is offline its list is read over the radio and typed in on Station Data Entry as one form, with the code on the phone's
 // sheet. So when the phone's own copies arrive, they find that form here. A request that was on the same sheet, with the same type
 // and the same time or words, is joined with it. One that only looks the same is kept and marked, and a person decides.
 
@@ -30,16 +30,16 @@ function log(tx, eventId, label, values) {
   return r;
 }
 
-/** One log entry per station that counts what comes in after it was offline, instead of a surprise in many places. kind: "bibs" | "requests" | "messages"; held: how long it waited on the device (ms), if that is not since at */
-function catchUp(tx, eventId, station, kind, at, label, held) {
+/** One log entry per station that counts what comes in after it was offline, instead of a surprise in many places. kind: "bibs" | "requests" | "messages"; held: how long it waited on the device (ms), if that is not since at; what: "here" (it was here already) or "review" */
+function catchUp(tx, eventId, station, kind, at, label, held, what) {
   const now = Date.now();
   if (!station || (held === undefined ? now - at : held) < BATCH_LATE_MS) return;
   let rec = tx.findRecordsByFilter("event_logs", "event_id = {:e} && from_station = {:s} && batch_at >= {:t}", "-batch_at", 1, 0, { e: eventId, s: station, t: iso(now - BATCH_GAP_MS) })[0];
   let b = {};
   if (rec) try { b = JSON.parse(rec.getString("batch")) || {}; } catch (_) { /* start again */ }
-  b[kind] = (b[kind] || 0) + 1; b.from = Math.min(b.from || at, at); b.to = Math.max(b.to || at, at);
+  b[kind] = (b[kind] || 0) + 1; if (what) b[what] = (b[what] || 0) + 1; b.from = Math.min(b.from || at, at); b.to = Math.max(b.to || at, at);
   const n = [["bibs", "bib entry", "bib entries"], ["requests", "request", "requests"], ["messages", "message", "messages"]].filter(([k]) => b[k]).map(([k, one, many]) => `${b[k]} ${b[k] === 1 ? one : many}`).join(", ");
-  const content = `[Catching up] ${station} is back online. Received: ${n}, from ${clock(tx, eventId, b.from)}${b.to - b.from > MIN ? ` to ${clock(tx, eventId, b.to)}` : ""}.`;
+  const content = `[Catching up] ${station} is back online. Received: ${n}, from ${clock(tx, eventId, b.from)}${b.to - b.from > MIN ? ` to ${clock(tx, eventId, b.to)}` : ""}.${b.here ? ` Here already: ${b.here}.` : ""}${b.review ? ` To review: ${b.review}.` : ""}`;
   if (!rec) rec = log(tx, eventId, label, { content, from_station: station });
   rec.set("content", content); rec.set("batch", b); rec.set("batch_at", iso(now));
   tx.save(rec);
@@ -89,6 +89,12 @@ function fullCode(tx, eventId, station, typed) {
   return hit ? `${hit.getString("prefix")}${Number(m[2])}` : String(typed).trim().toUpperCase().slice(0, 20);
 }
 
+/** The station that net control entered this sheet for, or null. */
+function stationOfSheet(tx, eventId, sheet) {
+  const f = tx.findRecordsByFilter("relay_forms", "event_id = {:e} && sheet = {:s}", "-at", 1, 0, { e: eventId, s: sheet })[0];
+  return f ? tx.findRecordsByFilter("aide_stations", "event_id = {:e} && name = {:n}", "", 1, 0, { e: eventId, n: f.getString("station_name") })[0] || null : null;
+}
+
 // ---- requests
 
 /** Put another copy of a request (inc) into the one that is kept. The kept one's text and status win; what only the other knew is added. */
@@ -98,6 +104,7 @@ function join(tx, kept, inc) {
   if (inc.notes && notes.indexOf(inc.notes) < 0) more.push(inc.notes);
   if (more.length) kept.set("notes", [notes].concat(more).filter(Boolean).join("\n"));
   if (!kept.getString("requested_by")) kept.set("requested_by", inc.requested_by || "");
+  if (!kept.getString("station_name") && inc.station_name) kept.set("station_name", inc.station_name);
   if (!kept.getFloat("quantity") && inc.quantity) { kept.set("quantity", inc.quantity); kept.set("unit", inc.unit || ""); }
   if (inc.via !== "radio") kept.set("made_at", iso(inc.at));        // the phone knows the time
   ["relay_code", "form_code"].forEach((f) => { if (!kept.getString(f) && inc[f]) kept.set(f, inc[f]); });
@@ -113,13 +120,16 @@ function alikeText(a, b) {
 
 function request(tx, c) {
   const d = c.data, str = (k, max) => String(d[k] === undefined || d[k] === null ? "" : d[k]).trim().slice(0, max);
-  const again = find(tx, "resource_requests", c.id) || tx.findRecordsByFilter("resource_requests", "event_id = {:e} && phone_id ~ {:p}", "", 1, 0, { e: c.eventId, p: c.id })[0];
+  const review = require(`${__hooks}/lib/review.js`);
+  const again = c.decided ? null : find(tx, "resource_requests", c.id) || tx.findRecordsByFilter("resource_requests", "event_id = {:e} && phone_id ~ {:p}", "", 1, 0, { e: c.eventId, p: c.id })[0];
   if (again) return { id: again.id, repeated: true };
   const item = str("item", 5000), stationName = str("station_name", 255), type = str("type", 100) || require(`${__hooks}/lib/lists.js`).first("request_type");
   if (!item) throw new BadRequestError("What is needed?");
   const via = c.form ? "radio" : d.via === "phone" ? "phone" : "", late = c.now - c.at > LATE_MS;
-  const inc = { id: c.id, via, item, at: c.at, notes: str("notes", 5000), requested_by: str("requested_by", 255), quantity: Number(d.quantity) || 0, unit: str("unit", 100), relay_code: c.sheet, form_code: c.form || "" };
+  const inc = { id: c.id, via, item, at: c.at, notes: str("notes", 5000), requested_by: str("requested_by", 255), quantity: Number(d.quantity) || 0, unit: str("unit", 100), station_name: stationName, relay_code: c.sheet, form_code: c.form || "" };
   const priority = str("priority", 20) || "Routine", label = c.label;
+  const line = { kind: "request", client_id: c.decided ? "" : c.id, via: via || (c.sheet ? "phone" : ""), sheet: c.sheet, form: inc.form_code, key: type, at: c.at, last: !!c.last, data: { type, item, priority, notes: inc.notes, quantity: inc.quantity, unit: inc.unit, station_name: stationName, requested_by: inc.requested_by, at: iso(c.at) } };
+  const joinLine = (rec) => { const own = review.lineOf(tx, rec.id, c.form ? "phone" : "radio").line; review.join(tx, own, c.id); review.arrived(tx, c.eventId, { ...line, record_id: rec.id, joined: own ? own.getString("client_id") : "copy" }); };
   const near = (list) => list.sort((x, y) => Math.abs(madeAt(x) - c.at) - Math.abs(madeAt(y) - c.at));
 
   // read out from this sheet, and typed in by net control
@@ -130,7 +140,8 @@ function request(tx, c) {
   if (same) {
     join(tx, same, inc);
     tx.save(same);
-    catchUp(tx, c.eventId, stationName, "requests", c.at, label);
+    joinLine(same);
+    catchUp(tx, c.eventId, stationName, "requests", c.at, label, undefined, "here");
     return { id: same.id, joined: true };
   }
 
@@ -142,11 +153,31 @@ function request(tx, c) {
     if ((RANK[priority] || 0) > (RANK[early.getString("priority")] || 0)) early.set("priority", priority);
     if (early.getString("duplicate_of") && !find(tx, "resource_requests", early.getString("duplicate_of"))) early.set("duplicate_of", "");
     tx.save(early);
+    joinLine(early);
     return { id: early.id, joined: true };
   }
 
+  // The same line came the other way, and net control changed its type or deleted it since. A higher priority than net control saw does not wait.
+  const first = c.decided || !c.sheet && !c.heard ? null : review.lines(tx, c.eventId, "kind = 'request' && key = {:k} && via = {:v} && ((sheet != '' && sheet = {:s}) || (form != '' && form = {:f}))", { k: type, v: c.form ? "phone" : "radio", s: c.sheet, f: c.form ? "" : c.heard }, c.at)
+    .map((l) => ({ l, was: review.json(l, "data"), rec: find(tx, "resource_requests", l.getString("record_id")) }))
+    .filter((x) => (!x.rec || x.rec.getString("type") !== type) && (RANK[priority] || 0) <= (RANK[x.was.priority] || 0) && (alikeText(x.was.item, item) || Math.abs(review.ms(x.was.at) - c.at) <= MIN))[0];
+  if (first && first.rec) {
+    join(tx, first.rec, inc);
+    tx.save(first.rec);
+    joinLine(first.rec);
+    if (via === "phone") catchUp(tx, c.eventId, stationName, "requests", c.at, label, undefined, "here");
+    return { id: first.rec.id, joined: true };
+  }
+  if (first) {
+    const kept = review.arrived(tx, c.eventId, { ...line, joined: first.l.getString("client_id") });
+    review.hold(tx, c.eventId, { kind: "request", reason: "deleted", line: first.l, mine: null, theirs: line.data, sheet: c.sheet, form: inc.form_code || first.l.getString("form"), arrivalId: kept.id });
+    review.join(tx, first.l, c.id);
+    if (via === "phone") catchUp(tx, c.eventId, stationName, "requests", c.at, label, undefined, "review");
+    return { review: true };
+  }
+
   let twin = read[0] || null;
-  if (!twin && stationName && (via === "radio" || late)) {
+  if (!twin && !c.decided && stationName && (via === "radio" || late)) {
     twin = near(tx.findRecordsByFilter("resource_requests", "event_id = {:e} && station_name = {:s} && type = {:t} && status != 'Cancelled'", "", 0, 0, { e: c.eventId, s: stationName, t: type })
       // not two requests from one sheet or one form: whoever wrote them meant both
       .filter((r) => Math.abs(madeAt(r) - c.at) <= ALIKE_MS && !(c.form && r.getString("form_code") === c.form) && !(c.device && r.getString("device") === c.device)))[0] || null;
@@ -154,16 +185,27 @@ function request(tx, c) {
   const waited = Math.round((c.now - c.at) / MIN), unsure = !!c.unconfirmed && late;
   const r = new Record(tx.findCollectionByNameOrId("resource_requests"));
   const values = {
-    id: c.id, event_id: c.eventId, type, item, priority, status: str("status", 20) || "Pending", station_name: stationName, requested_by: inc.requested_by, fulfilled_by: str("fulfilled_by", 255),
+    ...(c.decided ? {} : { id: c.id }), event_id: c.eventId, type, item, priority, status: str("status", 20) || "Pending", station_name: stationName, requested_by: inc.requested_by, fulfilled_by: str("fulfilled_by", 255),
     notes: [inc.notes, unsure ? `Waited ${waited} min on the phone. Nobody confirmed that it is still needed.` : ""].filter(Boolean).join("\n"), unit: inc.unit, via, device: c.device, relay_code: c.sheet, form_code: inc.form_code, made_at: late || via === "radio" ? iso(c.at) : "",
     duplicate_of: twin ? twin.id : "", created_by: label,
   };
   Object.keys(values).forEach((k) => r.set(k, values[k]));
   if (inc.quantity) r.set("quantity", inc.quantity);
   tx.save(r);
+  review.arrived(tx, c.eventId, { ...line, record_id: r.id });
   require(`${__hooks}/lib/changes.js`).logNewRequest(tx, label, r, twin ? `May be the same as: ${twin.getString("item")}` : "");
-  if (via === "phone") catchUp(tx, c.eventId, stationName, "requests", c.at, label);
+  if (via === "phone" && !c.decided) catchUp(tx, c.eventId, stationName, "requests", c.at, label);
   return { id: r.id, duplicate: twin ? twin.getString("item") : "" };
+}
+
+/** Review: a request that net control deleted is needed after all. */
+function requestAgain(tx, c) {
+  // without the codes, so that it is not joined with something else of that sheet
+  const out = request(tx, { eventId: c.eventId, at: c.at, label: c.label, id: "", now: Date.now(), decided: true, sheet: "", form: "", heard: "", device: "", data: { ...c.data, via: "phone" } });
+  const r = tx.findRecordById("resource_requests", out.id);
+  r.set("relay_code", c.sheet); r.set("form_code", c.form);
+  tx.save(r);
+  return out;
 }
 
 /** POST /api/ecs/reconcile { id, same }: a person says whether a marked request is the same as the other one. */
@@ -189,6 +231,7 @@ function reconcile(e) {
     const changes = require(`${__hooks}/lib/changes.js`);
     changes.write({ app: tx, auth: e.auth, requestInfo: () => e.requestInfo() }, r, "delete", changes.plain(r), null);
     tx.delete(r);
+    tx.findRecordsByFilter("arrivals", "record_id = {:r}", "", 0, 0, { r: r.id }).forEach((a) => { a.set("record_id", kept.id); tx.save(a); });
     log(tx, eventId, label, { message_type: "Resource Request", from_station: kept.getString("station_name"), content: `[Resource Request] SAME REQUEST: ${r.getString("item")} joined into ${kept.getString("type")} \u2014 ${kept.getString("item")}` });
   });
   return e.json(200, { ok: true });
@@ -206,12 +249,39 @@ function fromNetControl(tx, eventId, callsign, stationName, t) {
   if (!shifts.length) return rows("operators", "role", NCO).some((o) => is(o, "callsign"));
   return shifts.some((a) => a.getString("status") !== "Completed" && !(Date.parse(a.getString("start_time")) > t) && !(Date.parse(a.getString("end_time")) < t));
 }
+/** Words only, after what sending it as text does to some characters (plain() in app/src/lib/exchange.js). */
+const onAir = (s) => plainText(String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/>/g, " over ").replace(/</g, " under ").replace(/\*/g, "x").replace(/[^\x20-\x7e]/g, " "));
+/** The copy of this message that came the other way: net control's, or the one of the station's own device. The same sheet, and the same words. */
+function otherCopy(tx, c, content) {
+  if (!c.sheet && !c.heard) return null;
+  const review = require(`${__hooks}/lib/review.js`), same = (l) => onAir(review.json(l, "data").content) === onAir(content);
+  return review.lines(tx, c.eventId, "kind = 'log' && via = {:v} && ((sheet != '' && sheet = {:s}) || (form != '' && form = {:f}))", { v: c.form ? "phone" : "radio", s: c.sheet, f: c.form ? "" : c.heard }, c.at)
+    .map((line) => ({ line, rec: find(tx, "event_logs", line.getString("record_id")), same: same(line) })).filter((x) => x.rec && (x.same || alikeText(review.json(x.line, "data").content, content)))
+    .sort((a, b) => b.same - a.same)[0] || null;
+}
 
 function message(tx, c) {
-  const again = find(tx, "event_logs", c.id);
-  if (again) return { id: again.id, repeated: true };
+  const again = find(tx, "event_logs", c.id), seen = again ? null : require(`${__hooks}/lib/review.js`).seen(tx, c.eventId, c.id);
+  if (again || seen) return { id: again ? again.id : seen.getString("record_id"), repeated: true };          // also when it was joined with the other copy, or deleted since
   const d = c.data, content = String(d.content || "").trim(), type = d.type === "note" ? "note" : "communication";
   if (!content) throw new BadRequestError("The message is empty.");
+  const review = require(`${__hooks}/lib/review.js`), other = type === "communication" ? otherCopy(tx, c, content) : null;
+  const arrived = (recordId) => { if (type === "communication") review.arrived(tx, c.eventId, { kind: "log", client_id: c.id, via: c.form ? "radio" : c.sheet ? "phone" : "", sheet: c.sheet, form: c.form || "", at: c.at, data: { content }, record_id: recordId, joined: other ? other.line.getString("client_id") : "", last: !!c.last }); };
+  if (other) {
+    // one message in the log, whichever came first: with the station's time and words, and what net control made of it
+    const { rec } = other, now = rec.getString("content");
+    if (c.form) { if (!rec.getString("form_code")) rec.set("form_code", c.form); }
+    else {
+      rec.set("created_date", iso(c.at));
+      if (onAir(now) === onAir(content)) rec.set("content", content); else if (now.indexOf(content) < 0) rec.set("content", `${now}\n(As the station sent it: ${content})`);
+      ["from_callsign", "from_station"].forEach((k) => { if (!rec.getString(k) && d[k]) rec.set(k, String(d[k]).slice(0, 255)); });
+    }
+    tx.save(rec);
+    review.join(tx, other.line, c.id);
+    arrived(rec.id);
+    if (!c.form) catchUp(tx, c.eventId, rec.getString("from_station"), "messages", c.at, c.label, undefined, "here");
+    return { id: rec.id, joined: true };
+  }
   const v = { id: c.id, type, content: c.relayed ? `${content}\n(Also read out over the radio, ${clock(tx, c.eventId, c.relayed)}${c.heard ? `, form ${c.heard}` : ""})` : content, created_date: iso(c.at), received_at: c.now - c.at > LATE_MS ? iso(c.now) : "" };
   ["from_callsign", "from_station", "to_station", "priority", "message_type", "acknowledged_by"].forEach((k) => { if (d[k]) v[k] = String(d[k]).slice(0, 255); });
   if (d.acknowledged) v.acknowledged = true;
@@ -219,6 +289,7 @@ function message(tx, c) {
   // net control does not have to acknowledge its own messages
   if (type === "communication" && !v.acknowledged && !tx.findRecordById("events", c.eventId).getBool("nco_needs_ack") && fromNetControl(tx, c.eventId, v.from_callsign, v.from_station, c.at)) { v.acknowledged = true; v.acknowledged_by = v.from_callsign || v.from_station; }
   log(tx, c.eventId, c.label, v);
+  arrived(c.id);
   if (type === "communication" && !c.form) catchUp(tx, c.eventId, v.from_station, "messages", c.at, c.label);
   return { id: c.id };
 }
@@ -236,7 +307,7 @@ function task(tx, c) {
   return { ok: true };
 }
 
-/** POST /api/ecs/entry { kind: "request" | "log" | "task", clientId, eventId, at, callsign?, relayed?, unconfirmed?, sheet?, form?, device?, data } */
+/** POST /api/ecs/entry { kind: "request" | "log" | "task", clientId, eventId, at, callsign?, relayed?, unconfirmed?, sheet?, last?, form?, device?, data } */
 const code = (v) => String(v || "").trim().toUpperCase().slice(0, 20);
 
 function entry(e) {
@@ -249,15 +320,22 @@ function entry(e) {
   if (at < now - 14 * 24 * 60 * MIN) throw new BadRequestError("This is more than two weeks old.");
   const make = { request, log: message, task }[String(b.kind)];
   if (!make) throw new BadRequestError("Unknown kind of entry.");
-  const c = { id: b.clientId.slice(0, 15), eventId, now, at, callsign: String(b.callsign || "").trim().slice(0, 40), label: e.auth.getString("label"), relayed: Date.parse(b.relayed) || 0, unconfirmed: b.unconfirmed, sheet: code(b.sheet), heard: code(b.form), device: String(b.device || "").slice(0, 64), data: b.data || {} };
+  const c = { id: b.clientId.slice(0, 15), eventId, now, at, callsign: String(b.callsign || "").trim().slice(0, 40), label: e.auth.getString("label"), relayed: Date.parse(b.relayed) || 0, unconfirmed: b.unconfirmed, sheet: code(b.sheet), last: !!b.last, heard: code(b.form), device: String(b.device || "").slice(0, 64), data: b.data || {} };
   let out;
-  $app.runInTransaction((tx) => { out = make(tx, c); });
+  const review = require(`${__hooks}/lib/review.js`);
+  $app.runInTransaction((tx) => {
+    const same = review.seen(tx, eventId, c.id);               // also when somebody deleted it since
+    out = same ? { id: same.getString("record_id"), repeated: true } : make(tx, c);
+    if (!same && !out.repeated && b.kind !== "request" && !(b.kind === "log" && review.seen(tx, eventId, c.id))) review.arrived(tx, eventId, { kind: String(b.kind), client_id: c.id, via: c.sheet ? "phone" : "", sheet: c.sheet, at, record_id: out.id || "", last: c.last });
+    if (c.last) review.leftOver(tx, eventId, c.sheet);
+  });
   return e.json(200, out);
 }
 
 /**
- * POST /api/ecs/relay-form { clientId, eventId, stationId, readBy, sheet?, again?, rows: [{ kind: "request" | "bib" | "message", id, at, ... }] }
- * One list that was read over the radio, saved as a whole or not at all. Returns { code }, the confirmation code to read back.
+ * POST /api/ecs/relay-form { clientId, eventId, stationId, readBy, sheet?, again?, rows: [{ kind: "request" | "bib" | "message", id, at, ..., original? }], removed?: [{ kind, id, original }], missing?: [line numbers of a message that did not arrive], have?: the last update that the station has }
+ * One list that was read over the radio, saved as a whole or not at all. Returns { code }, the confirmation code to read back, and review: how many lines a person has to look at.
+ * original: the line as a station sent it as text, when net control changed it or took it out.
  * 400 { message, row }: that row cannot be saved. { received }: this sheet was entered before; send again: true to save it all the same.
  */
 function relayForm(e) {
@@ -281,26 +359,47 @@ function relayForm(e) {
       const used = tx.findRecordsByFilter("relay_forms", "event_id = {:e}", "", 0, 0, { e: eventId }).map((r) => r.getString("code"));
       let form = "";
       for (let digits = 3; !form; digits++) for (let i = 0; i < 200 && !form; i++) { const n = String(Math.floor(Math.random() * 9 * Math.pow(10, digits - 1)) + Math.pow(10, digits - 1)); if (used.indexOf(n) < 0) form = n; }
-      const count = { request: 0, bib: 0, message: 0 };
+      const review = require(`${__hooks}/lib/review.js`), count = { request: 0, bib: 0, message: 0 };
+      /** A line as the station sent it, for "arrivals". r.original: { at, type, bib?, comment?, item?, priority?, notes? } */
+      const asSent = (r) => {
+        const o = r.original, at = Date.parse(o.at), str = (v, max) => String(v || "").trim().slice(0, max), type = str(o.type, 100);
+        if (isNaN(at)) throw new BadRequestError("The time that was sent is not valid.");
+        return r.kind === "bib"
+          ? { key: review.bibKey(type, station.id, str(o.bib, 100)), at: iso(at), data: { bib: str(o.bib, 100), type, station: station.id, station_name: name, at: iso(at), comment: str(o.comment, 2000), by: readBy } }
+          : { key: type, at: iso(at), data: { type, item: str(o.item, 5000), priority: str(o.priority, 20) || "Routine", notes: str(o.notes, 5000), station_name: name, requested_by: readBy, at: iso(at) } };
+      };
+      let held = 0;
       rows.forEach((r) => {
         bad = String(r.id || "");
         const at = Date.parse(r.at);
         if (!/^[a-z0-9]{15}$/.test(bad) || count[r.kind] === undefined) throw new BadRequestError("Unknown line.");
         if (isNaN(at) || at > now + 5 * MIN) throw new BadRequestError("The time is not valid or is in the future.");
         const c = { id: bad, eventId, now, at, label, callsign: by, form, sheet, device: "", data: r };
-        if (r.kind === "request") request(tx, { ...c, data: { ...r, station_name: name, requested_by: readBy } });
+        let got = null;
+        if (r.kind === "request") got = request(tx, { ...c, data: { ...r, station_name: name, requested_by: readBy } });
         else if (r.kind === "message") message(tx, { ...c, data: { content: r.content, priority: r.priority, message_type: "General", from_callsign: readBy, from_station: name, to_station: "Net Control", acknowledged: true, acknowledged_by: by || "Net Control" } });
-        else tracking.record(tx, { eventId, bib: r.bib, type: r.type, station, at, now, comment: r.comment, by: readBy || by || label, label, clientId: bad, form, anyway: !!r.anyway });
+        else got = tracking.record(tx, { eventId, bib: r.bib, type: r.type, station, at, now, comment: r.comment, by: readBy || by || label, label, clientId: bad, form, sheet, anyway: !!r.anyway });
         count[r.kind]++;
+        if (got && got.review) held++;
+        // net control corrected this line of a message before saving it: the station's own copy will still have what it sent
+        const own = r.original && r.kind !== "message" && review.seen(tx, eventId, bad);
+        if (own && own.getString("via") === "radio") { const o = asSent(r); Object.keys(o).forEach((k) => own.set(k, o[k])); tx.save(own); }
+      });
+      // and lines that net control took out
+      (Array.isArray(b.removed) ? b.removed.slice(0, 300) : []).forEach((r) => {
+        if (!r.original || !sheet || r.kind === "message" || !/^[a-z0-9]{15}$/.test(String(r.id || "")) || review.seen(tx, eventId, r.id)) return;
+        review.arrived(tx, eventId, { kind: r.kind, client_id: r.id, via: "radio", sheet, form, ...asSent(r), at: Date.parse(r.original.at) });
       });
       bad = "";
+      held += review.leftOver(tx, eventId, sheet);
       const summary = [["request", "requests"], ["bib", "bibs"], ["message", "messages"]].filter(([k]) => count[k]).map(([k, many]) => `${count[k]} ${count[k] === 1 ? k : many}`).join(", ");
+      const missing = (Array.isArray(b.missing) ? b.missing : []).map(Number).filter((n) => n > 0 && n < 1000).slice(0, 400).join(",");
       const f = new Record(tx.findCollectionByNameOrId("relay_forms"));
-      const v = { event_id: eventId, code: form, sheet, client_id: clientId, station_name: name, read_by: readBy, entered_by: by || label, at: iso(now), summary };
+      const v = { event_id: eventId, code: form, sheet, client_id: clientId, station_name: name, read_by: readBy, entered_by: by || label, at: iso(now), summary, missing, have: Math.max(0, Math.floor(Number(b.have)) || 0) };
       Object.keys(v).forEach((k) => f.set(k, v[k]));
       tx.save(f);
       log(tx, eventId, label, { from_station: name, from_callsign: readBy, form_code: form, content: `[Relay form] ${name}${readBy ? `, read by ${readBy}` : ""}: ${summary}. Confirmation code ${form}${sheet ? `, sheet ${sheet}` : ""}.` });
-      out = { code: form, summary };
+      out = { code: form, summary, ...(held ? { review: held } : {}) };
     });
   } catch (err) {
     if (!bad) throw err;
@@ -320,4 +419,4 @@ function stationReports(e) {
   return e.json(200, { stations, catchingUp });
 }
 
-module.exports = { LATE_MS, catchUp, entry, reconcile, relayForm, relayPrefix, stationCode, stationReports };
+module.exports = { LATE_MS, catchUp, entry, log, reconcile, requestAgain, relayForm, relayPrefix, stationCode, stationOfSheet, stationReports };

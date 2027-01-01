@@ -1,18 +1,15 @@
-import { Toaster } from "@/components/ui/toaster"
-import { QueryClientProvider } from '@tanstack/react-query'
-import { queryClientInstance } from '@/lib/query-client'
 import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import Layout from './Layout.jsx';
 import { EventProvider } from '@/components/EventContext';
 import { PinGateProvider } from '@/components/PinGate';
 import LiveStatus from '@/components/LiveStatus';
+import { later } from '@/lib/later';
 
 // Pages
 import Landing from './pages/Landing';
 import Dashboard from './pages/Dashboard';
 import Communications from './pages/Communications';
-import IncidentMap from './pages/IncidentMap';
 import AideStations from './pages/AideStations';
 import Frequencies from './pages/Frequencies';
 import Operators from './pages/Operators';
@@ -24,6 +21,10 @@ import BibWatch from './pages/BibWatch';
 import Configuration from './pages/Configuration';
 import PaperForms from './pages/PaperForms';
 import BulkEntry from './pages/BulkEntry';
+import Review from './pages/Review';
+import OfflineStation from './pages/OfflineStation';
+import StationStatus from './pages/StationStatus';
+import StationUpdates from './pages/StationUpdates';
 import TimingReport from './pages/TimingReport';
 import EventReport from './pages/EventReport';
 import EventSchedule from './pages/EventSchedule';
@@ -38,6 +39,8 @@ import APIInterface from './pages/APIInterface';
 import IssueBulletin from './pages/IssueBulletin';
 import BulletinView from './pages/BulletinView';
 
+const IncidentMap = later(() => import('./pages/IncidentMap'), 'The map');
+
 const LayoutWrapper = ({ children, currentPageName }) => (
   <Layout currentPageName={currentPageName}>{children}</Layout>
 );
@@ -50,6 +53,10 @@ const AppRoutes = () => {
       <Route path="/Dashboard" element={<LayoutWrapper currentPageName="Dashboard"><Dashboard /></LayoutWrapper>} />
       <Route path="/Communications" element={<LayoutWrapper currentPageName="Communications"><Communications /></LayoutWrapper>} />
       <Route path="/BulkEntry" element={<LayoutWrapper currentPageName="BulkEntry"><BulkEntry /></LayoutWrapper>} />
+      <Route path="/OfflineStation" element={<LayoutWrapper currentPageName="OfflineStation"><OfflineStation /></LayoutWrapper>} />
+      <Route path="/StationStatus" element={<LayoutWrapper currentPageName="StationStatus"><StationStatus /></LayoutWrapper>} />
+      <Route path="/StationUpdates" element={<LayoutWrapper currentPageName="StationUpdates"><StationUpdates /></LayoutWrapper>} />
+      <Route path="/Review" element={<LayoutWrapper currentPageName="Review"><Review /></LayoutWrapper>} />
       <Route path="/Configuration" element={<LayoutWrapper currentPageName="Configuration"><Configuration /></LayoutWrapper>} />
       <Route path="/PaperForms" element={<LayoutWrapper currentPageName="PaperForms"><PaperForms /></LayoutWrapper>} />
       <Route path="/IncidentMap" element={<LayoutWrapper currentPageName="IncidentMap"><IncidentMap /></LayoutWrapper>} />
@@ -82,13 +89,13 @@ const AppRoutes = () => {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClientInstance}>
+    <>
       <Router>
         <AppRoutes />
       </Router>
       <LiveStatus />
-      <Toaster />
-    </QueryClientProvider>
+      <div className="ios-top" aria-hidden="true" />
+    </>
   )
 }
 
