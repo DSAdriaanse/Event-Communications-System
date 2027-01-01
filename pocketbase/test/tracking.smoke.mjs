@@ -134,13 +134,9 @@ for (const [what, b, tok, s] of [["no bib", { bib: " ", type: "Seen" }, op, 400]
 }
 check((await runner("1")).length === 0, "nothing was added by those");
 
-console.log("--- export, import, deleting");
-const exp = (await call("POST", "/api/functions/exportEventData", admin, { eventId: ev.id })).j;
-const third = await make("events", { name: "Third" });
-const imp = (await call("POST", "/api/functions/importEventData", admin, { eventId: third.id, data: exp })).j;
-check(imp.success === true && imp.results.participants.created === 4, "an event with sightings can be exported and imported", imp);
+console.log("--- deleting");
 check((await call("DELETE", rec("participants", dns.id), admin)).s === 204 && (await sightings("500")).length === 0, "deleting a bib deletes its sightings");
 check((await call("DELETE", rec("races", race.id), admin)).s === 204 && (await runner("42"))[0].current_stop_id === "", "deleting the race keeps the bibs");
-for (const id of [ev.id, other.id, third.id]) check((await call("DELETE", rec("events", id), admin)).s === 204, "deleting an event with sightings works");
+for (const id of [ev.id, other.id]) check((await call("DELETE", rec("events", id), admin)).s === 204, "deleting an event with sightings works");
 console.log(failed ? `${failed} FAILED` : "ALL PASSED");
 process.exit(failed ? 1 : 0);

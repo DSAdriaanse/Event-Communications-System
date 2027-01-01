@@ -64,7 +64,7 @@ and is readable by admins only. The PIN **list of events** on the login screen c
 Behind a proxy the bootstrap sets PocketBase's trusted-proxy header (`X-Forwarded-For`) so throttling sees real client IPs.
 
 ### Server functions (`/api/functions/<name>`)
-`exportEventData`, `importEventData`, `sendICSEmail`, `aprsFiTracker` require a session.
+`sendICSEmail`, `aprsFiTracker` require a session.
 `generatePrintableReport` (ICS 201/204/205A/213/309, resource requests, bib report, offline snapshot, full report) opens
 from a plain link that carries the event's report key, so it works without a login. Copy links from **API Interface**. Changing the
 event PIN replaces the key and old links stop working.
@@ -83,7 +83,7 @@ from a GPX or KML file on the Map: it finds the stations the track passes, in or
 waypoints that have none. A course is saved as a whole.
 Bibs are put in a race one by one or with the CSV import (a `race` column with the race's name or label, or one race for the whole file). With two
 or more races, bibs show the race's label. A Station Operator can see courses but not change them. Duplicating an event copies races and courses
-without their dates. The JSON export does not contain races yet.
+without their dates.
 
 ### Bib tracking: seen only, or in and out
 **Bib tracking** in the event's settings chooses between one tap per station (**Seen**) and separate **In** and **Out** times. Entries are made on
@@ -207,6 +207,17 @@ Somebody who is signed in to full ECS goes on in Mobile Entry as the operator an
 ### ICS forms
 
 **Paper Forms** also prints the ICS forms, filled in from the event as it is at that moment: **201** Incident Briefing, **204** Assignment List, **205A** Communications List, **213** General Message for every bulletin that was issued, **213RR** open Resource Requests and **309** Communications Log. They look like the blank forms, can be printed together with them, and work without a connection from the copy on the device. In a mode that can modify Paper Forms, 201, 204 and 205A can be e-mailed to all operators of the event who have an address. The report links under **API Interface** give the same forms. A bulletin is printed and mailed as ICS 213 too. The forms are in `icsForms.js`, once for the app and once for the server; a test compares the two.
+
+### An event as a file
+
+**Data Export** saves the whole event as one JSON file: every record, also what no page shows, such as which phone sent an entry and what was changed later. Files of documents are in it. The event's PIN is too, and names and phone numbers, so keep the file as you would those. Not in it: the settings under ECS Configuration, the key of the report links, and the map background.
+
+An admin can import such a file, here or on another server:
+
+- **As a new event**: a copy, with its own records. On a server that does not have the event it keeps its ids.
+- **In place of the active event**: for a file that was edited. The event keeps its PIN and its id, so phones with entries that are not sent yet do not double them. What was entered after the export is lost.
+
+All of it is imported or nothing; a mistake in an edited file is named. In an edited file, records can be changed, removed or added (without `id` and `event_id`). Where each runner is, is worked out again from the bib entries. Names from the lists that this server does not have are added to its lists. While a large event is saved (about 10 seconds for 450 bibs with 13,000 entries), nobody else can save.
 
 ### Modes
 

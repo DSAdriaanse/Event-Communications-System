@@ -2,6 +2,7 @@
 //   db.<collection>.list(sort, limit) / filter(query, sort, limit) / get(id) / create / update / delete / subscribe(cb)
 //   callFunction(name, params)  -> POST /api/functions/<name>
 // Records are returned as plain objects with ISO "T...Z" timestamps.
+import { complete, countsOf, isEdited, partsOf, renumber, toFile } from '@/lib/transfer';
 import pb from './pb';
 import { onResync, serverDown } from './live';
 import { isNetRow } from '@/lib/netRows';
@@ -301,4 +302,41 @@ export async function adminRequest(method, path) {
   let data; try { data = text ? JSON.parse(text) : null; } catch { data = null; }
   if (!res.ok) throw new Error((data && (data.error || data.message)) || `Request failed (${res.status})`);
   return data;
+}
+
+// ---------------------------------------------------------------- a whole event as a file (lib/transfer.js)
+
+async function ask(path, body) {
+  const res = await fetch(path, { method: body ? 'POST' : 'GET', headers: { ...(body ? { 'content-type': 'application/json' } : {}), authorization: pb.authStore.token }, body: body ? JSON.stringify(body) : undefined })
+    .catch(() => { throw new Error('No connection to the server.'); });
+  const v = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(v?.message || `The server answered ${res.status}.`);
+  return v;
+}
+
+/** Everything in an event. told(text) says how far it is. What points at something is fetched before it, so that during an event nothing is there without what it points at. */
+export async function exportEvent(eventId, told = () => {}) {
+  const head = await ask(`/api/ecs/export?eventId=${eventId}`), records = {};
+  for (const c of [...head.collections].reverse()) {
+    records[c] = [];
+    for (let after = ''; ;) {
+      told(`${c.replace(/_/g, ' ')}${records[c].length ? ` ${records[c].length}` : ''}`);
+      const { rows, next } = await ask(`/api/ecs/export?eventId=${eventId}&collection=${c}&after=${after}`);
+      records[c].push(...rows);
+      if (!next) break;
+      after = next;
+    }
+  }
+  return toFile(head, records);
+}
+
+/** Bring a file in (admins): as an event of its own, or in place of all that is in an event. Resolves to { eventId, counts }. */
+export async function importEvent(file, { replace = '', name = '' } = {}, told = () => {}) {
+  const { importId, taken } = await ask('/api/ecs/import/start', { eventId: file.event.id });
+  // the ids stay where they can, so that a phone that still has entries from this event does not send them in a second time
+  const same = replace ? replace === file.event.id : !taken;
+  const f = complete(same ? file : renumber(complete(file), replace)), parts = partsOf(f, Object.keys(file.records));
+  for (let n = 0; n < parts.length; n++) { told(`${Math.round((n / parts.length) * 100)}%`); await ask('/api/ecs/import/part', { importId, n, data: parts[n] }); }
+  told('saving');
+  return ask('/api/ecs/import/finish', { importId, parts: parts.length, event: { ...f.event, ...(name ? { name } : {}) }, lists: f.lists, counts: countsOf(f), replace, edited: isEdited(file) });
 }

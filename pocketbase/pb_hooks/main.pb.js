@@ -48,13 +48,17 @@ routerUse((e) => {
 // /api/functions/<name>. The report URL shape is stable: printed/emailed report links rely on it.
 const REQUIRE_AUTH = $apis.requireAuth("ecs_users");
 
-routerAdd("POST", "/api/functions/exportEventData", (e) => require(`${__hooks}/lib/functions.js`).exportEventData(e), REQUIRE_AUTH);
-routerAdd("POST", "/api/functions/importEventData", (e) => require(`${__hooks}/lib/functions.js`).importEventData(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/functions/sendICSEmail", (e) => require(`${__hooks}/lib/functions.js`).sendICSEmail(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/functions/aprsFiTracker", (e) => {
   const r = require(`${__hooks}/lib/functions.js`).aprsFiTracker();
   return e.json(r.status, r.body);
 }, REQUIRE_AUTH);
+
+// a whole event as a file, and back (lib/transfer.js)
+routerAdd("GET", "/api/ecs/export", (e) => require(`${__hooks}/lib/transfer.js`).read(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/import/start", (e) => require(`${__hooks}/lib/transfer.js`).start(e), REQUIRE_AUTH);
+routerAdd("POST", "/api/ecs/import/part", (e) => require(`${__hooks}/lib/transfer.js`).part(e), REQUIRE_AUTH, $apis.bodyLimit(64 * 1024 * 1024));
+routerAdd("POST", "/api/ecs/import/finish", (e) => require(`${__hooks}/lib/transfer.js`).finish(e), REQUIRE_AUTH);
 
 // Printable reports: plain GET links, so they open in a browser or a script without a login. The link carries
 // the event's report key (?key=...), which signed-in users get from the route below. A session works too.
