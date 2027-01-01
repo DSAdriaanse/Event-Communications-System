@@ -4,12 +4,12 @@ import Layout from './Layout.jsx';
 import { EventProvider } from '@/components/EventContext';
 import { PinGateProvider } from '@/components/PinGate';
 import LiveStatus from '@/components/LiveStatus';
+import { later } from '@/lib/later';
 
 // Pages
 import Landing from './pages/Landing';
 import Dashboard from './pages/Dashboard';
 import Communications from './pages/Communications';
-import IncidentMap from './pages/IncidentMap';
 import AideStations from './pages/AideStations';
 import Frequencies from './pages/Frequencies';
 import Operators from './pages/Operators';
@@ -38,6 +38,8 @@ import VolunteerMobile from './pages/VolunteerMobile';
 import APIInterface from './pages/APIInterface';
 import IssueBulletin from './pages/IssueBulletin';
 import BulletinView from './pages/BulletinView';
+
+const IncidentMap = later(() => import('./pages/IncidentMap'), 'The map');
 
 const LayoutWrapper = ({ children, currentPageName }) => (
   <Layout currentPageName={currentPageName}>{children}</Layout>

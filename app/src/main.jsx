@@ -9,6 +9,7 @@ import { startOfflineCopy } from '@/lib/phone'
 import { startCopy } from '@/api/copy'
 import { startPresence } from '@/lib/presence'
 import { startFromNet } from '@/lib/fromNet'
+import { fetchParts } from '@/lib/later'
 
 startSite()
 startOfflineCopy()
@@ -22,3 +23,4 @@ startOutbox()   // entries left on this device go out whatever page is opened
 ReactDOM.createRoot(document.getElementById('root')).render(
   <App />
 )
+fetchParts()

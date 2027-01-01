@@ -1,5 +1,5 @@
 import { Loader2, Save } from "lucide-react";
-import { RichView } from "@/components/RichText";
+import { RichView } from "@/components/RichView";
 
 export function SaveButton({ text }) {
   const { status, save, theirs } = text;

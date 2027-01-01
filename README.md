@@ -278,6 +278,7 @@ Needs **https**. While somebody is signed in, the browser keeps the program and 
 opens again without a connection: a laptop goes straight to the event, a phone offers the volunteer page of its station or full ECS.
 
 - The red bar says from when the copy is ("As of 21:40"). New entries wait and are sent later; changes to what others also use are refused.
+- The map and the text editor are files of their own, fetched right after the first page (`app/src/lib/later.jsx`), so the first page is there sooner on a weak link. A moment after the start everything is on the device.
 - **Timing is closed while offline**, also when it was open: without the other stations its times would be wrong. Station Data Entry, Review, Event Report, Events, API Interface and ECS Configuration need a connection too, but one that is open already stays open, so nothing typed is lost.
 - Not in the copy: other events, the history of each bib, the map background, and all but the latest 2000 log entries.
 - The copy has the operators' contact details. It is removed on **Sign Out** or **Leave**, when the PIN changes, and after a week without a connection. The PIN itself is never in it.

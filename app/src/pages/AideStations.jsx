@@ -76,17 +76,17 @@ export default function AideStations() {
   const load = async () => {
     setLoading(true);
     let got;
+    const E = activeEventId ? { event_id: activeEventId } : {};
     try { got = await Promise.all([
-      db.aideStations.list(),
-      db.frequencies.list(),
+      db.aideStations.filter(E),
+      db.frequencies.filter(E),
       activeEventId ? db.eventOverlays.filter({ event_id: activeEventId }).catch(() => []) : Promise.resolve([]),
     ]); } catch { setLoading(false); return; }       // no connection: keep what is there
     const [all, allFreqs, ovs] = got;
     setOverlays(ovs);
-    const filtered = activeEventId ? all.filter(s => s.event_id === activeEventId) : all;
-    filtered.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-    setStations(filtered);
-    setFrequencies(activeEventId ? allFreqs.filter(f => f.event_id === activeEventId) : allFreqs);
+    all.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    setStations(all);
+    setFrequencies(allFreqs);
     setLoading(false);
   };
   useEffect(() => { load(); return onResync(load); }, [activeEventId]);

@@ -169,15 +169,10 @@ export default function IncidentMap() {
   };
 
   const loadData = async () => {
-    const [sts, asgn, ops, reqs, freqs] = await Promise.all([
-      db.aideStations.list(),
-      db.assignments.list(),
-      db.operators.list(),
-      activeEventId ? db.resourceRequests.filter({ event_id: activeEventId }) : db.resourceRequests.list(),
-      activeEventId ? db.frequencies.filter({ event_id: activeEventId }) : db.frequencies.list(),
-    ]);
-    setStations(activeEventId ? sts.filter(s => s.event_id === activeEventId) : sts);
-    setAssignments(activeEventId ? asgn.filter(a => a.event_id === activeEventId) : asgn);
+    const E = activeEventId ? { event_id: activeEventId } : {};
+    const [sts, asgn, ops, reqs, freqs] = await Promise.all([db.aideStations, db.assignments, db.operators, db.resourceRequests, db.frequencies].map((c) => c.filter(E)));
+    setStations(sts);
+    setAssignments(asgn);
     setOperators(ops);
     setFrequencies(freqs);
     try { setOverlays(activeEventId ? await db.eventOverlays.filter({ event_id: activeEventId }) : []); } catch { setOverlays([]); }

@@ -154,7 +154,7 @@ input[type="datetime-local"], input[type="date"], input[type="time"] { color-sch
 }
 @media print { .ios-top { display: none !important; } }
 
-/* Formatted text: the briefing, ConOps and bulletins, in the editor and to read (components/RichText.jsx). */
+/* Formatted text: the briefing, ConOps and bulletins, in the editor and to read (components/RichTextEditor.jsx, RichView.jsx). */
 .rich-text { color: #e5e7eb; font-size: 14px; line-height: 1.7; outline: none; overflow-wrap: anywhere; }
 .rich-text h1, .rich-text h2, .rich-text h3 { color: #f9fafb; font-weight: 600; line-height: 1.3; margin: 0.6em 0 0.3em; }
 .rich-text h1 { font-size: 1.7em; } .rich-text h2 { font-size: 1.35em; } .rich-text h3 { font-size: 1.15em; }

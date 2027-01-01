@@ -152,7 +152,7 @@ function aprsFiTracker() {
   let updated = 0;
   tracked.forEach((t) => {
     const p = pos[t.identifier];
-    if (!p) return;
+    if (!p || (t.rec.getFloat("latitude") === p.lat && t.rec.getFloat("longitude") === p.lng)) return;          // it did not move
     t.rec.set("latitude", p.lat);
     t.rec.set("longitude", p.lng);
     $app.save(t.rec);
@@ -231,9 +231,11 @@ function sendICSEmail(e) {
 /** One ICS form of an event (its plain record), as a page. bulletins: only these, instead of all. */
 function icsDocument(id, event, note, bulletins) {
   const forms = require(`${__hooks}/lib/icsForms.js`), tz = event.timezone || "America/Phoenix", d = { event: escapeDeep(event) };
-  ["aide_stations", "assignments", "operators", "frequencies", "resource_requests", "participants"].forEach((c) => { d[c] = escapeDeep(byEvent(c, event.id)); });
-  d.messages = escapeDeep(byEvent("event_logs", event.id).filter((m) => m.type === "communication"));
-  d.bulletins = (bulletins || byEvent("bulletins", event.id)).map((b) => Object.assign(escapeDeep(b), { message: String(b.message || "") }));      // written with the rich text editor
+  // each list is only read when the form asks for it
+  const give = (name, read) => { let list = null; Object.defineProperty(d, name, { get: () => (list = list || read()) }); };
+  ["aide_stations", "assignments", "operators", "frequencies", "resource_requests", "participants"].forEach((c) => give(c, () => escapeDeep(byEvent(c, event.id))));
+  give("messages", () => escapeDeep(fetchAll("event_logs", "event_id = {:e} && type = 'communication'", "", 0, { e: event.id })));
+  give("bulletins", () => (bulletins || byEvent("bulletins", event.id)).map((b) => Object.assign(escapeDeep(b), { message: String(b.message || "") })));      // written with the rich text editor
   const f = { at: (x) => tzlib.fmtShort(x, tz), full: (x) => tzlib.fmtYear(x, tz), zone: tzlib.zoneName(new Date(), tz) };
   return forms.paperDocument(`${forms.ICS.find((x) => x.id === id).name}: ${d.event.name}`, forms.icsForm(id, d, f, note).join(""));
 }

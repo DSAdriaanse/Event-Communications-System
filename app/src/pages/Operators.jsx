@@ -40,13 +40,14 @@ export default function Operators() {
   const load = async () => {
     setLoading(true);
     let got;
+    const E = activeEventId ? { event_id: activeEventId } : {};
     try { got = await Promise.all([
-      db.operators.list(),
-      db.assignments.list(),
+      db.operators.filter(E),
+      db.assignments.filter(E),
     ]); } catch { setLoading(false); return; }       // no connection: keep what is there
     const [ops, asgn] = got;
-    setOperators(activeEventId ? ops.filter(o => o.event_id === activeEventId) : ops);
-    setAssignments(activeEventId ? asgn.filter(a => a.event_id === activeEventId) : asgn);
+    setOperators(ops);
+    setAssignments(asgn);
     setLoading(false);
   };
 

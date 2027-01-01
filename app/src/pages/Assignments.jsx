@@ -43,15 +43,16 @@ export default function Assignments() {
   const load = async () => {
     setLoading(true);
     let got;
+    const E = activeEventId ? { event_id: activeEventId } : {};
     try { got = await Promise.all([
-      db.assignments.list(),
-      db.operators.list(),
-      db.aideStations.list(),
+      db.assignments.filter(E),
+      db.operators.filter(E),
+      db.aideStations.filter(E),
     ]); } catch { setLoading(false); return; }       // no connection: keep what is there
     const [a, o, s] = got;
-    setAssignments(activeEventId ? a.filter(x => x.event_id === activeEventId) : a);
-    setOperators(activeEventId ? o.filter(x => x.event_id === activeEventId) : o);
-    setStations(activeEventId ? s.filter(x => x.event_id === activeEventId) : s);
+    setAssignments(a);
+    setOperators(o);
+    setStations(s);
     setLoading(false);
   };
   useEffect(() => { load(); return onResync(load); }, [activeEventId]);

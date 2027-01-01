@@ -66,13 +66,12 @@ export default function EventSchedule() {
     setLoading(true);
     let got;
     try { got = await Promise.all([
-      db.events.list(),
+      db.events.filter({ id: activeEventId }),
       db.aideStations.filter({ event_id: activeEventId }),
       db.assignments.filter({ event_id: activeEventId }),
     ]); } catch { setLoading(false); return; }       // no connection: keep what is there
-    const [allEvents, st, as] = got;
-    const ev = allEvents.find(e => e.id === activeEventId) || null;
-    setEvent(ev);
+    const [[ev], st, as] = got;
+    setEvent(ev || null);
     st.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     setStations(st);
     setAssignments(as);
