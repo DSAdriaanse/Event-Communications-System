@@ -22,6 +22,7 @@ import { enterOther, tracksInOut, typeLabel, usualType, useSightings, withWaitin
 import { isCopy, isModuleEnabled } from "@/lib/modules";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Radio, MapPin, Hash, Loader2, Plus, List, Search, Lock, LogOut, Eye, EyeOff, ChevronDown } from "lucide-react";
+import { ManualButton } from "@/components/ManualWindow";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 const TABS = [
@@ -531,6 +532,7 @@ function MobileApp({ session, onLogout }) {
           <OfflineReady eventId={session.eventId} />
         </div>
         <EventClock tz={event?.timezone} className="ml-auto mr-3 text-base text-white" />
+        <ManualButton page="VolunteerMobile" small className="mr-1 w-9 h-9 text-gray-400" />
         {session.ecs ? <Link to="/Dashboard" data-back-to-ecs className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 text-gray-300 text-xs hover:text-white transition-colors"><ArrowLeft className="w-3.5 h-3.5" /> Full ECS</Link>
         : <button onClick={leave} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 text-gray-400 text-xs hover:text-red-400 transition-colors">
           <LogOut className="w-3.5 h-3.5" /> Leave
@@ -715,6 +717,7 @@ function MobileLogin({ onSession, notice }) {
             </div>
           )}
         </div>
+        <ManualButton page="VolunteerMobile" className="justify-center mt-2 py-1.5 text-xs text-gray-500">How to use this page</ManualButton>
       </div>
     </div>
   );

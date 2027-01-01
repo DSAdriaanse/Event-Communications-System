@@ -15,6 +15,7 @@ import { copyInfo, openedFromCopy, setOpenedFromCopy, takeCopy } from "@/api/cop
 import OfflineStart, { who } from "@/components/OfflineStart";
 import { reachable } from "@/lib/outbox";
 import { keepPhoneData, loadPhone, phoneData, resumeToken, savePhone } from "@/lib/phone";
+import { ManualButton } from "@/components/ManualWindow";
 
 function isMobileOrTablet() {
   return /Mobi|Android|iPad|Tablet|Touch/i.test(navigator.userAgent) ||
@@ -265,6 +266,7 @@ function LoginScreen({ events, onAuth, notice }) {
         <p className="text-center text-xs text-gray-700 mt-4">
           {[brand.short, brand.org].filter(Boolean).join(" · ")}
         </p>
+        <ManualButton className="justify-center mt-2 py-1.5 text-xs text-gray-500">How to use ECS</ManualButton>
       </div>
     </div>
   );

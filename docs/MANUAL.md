@@ -92,7 +92,7 @@ There are four, from best to last resort. They can be mixed at any time, and the
 
 ```mermaid
 flowchart TB
-  e(["A runner comes in,<br/>or something is needed"]) --> q1{"Internet at<br/>the station?"}
+  e("A runner comes in,<br/>or something is needed") --> q1{"Internet at<br/>the station?"}
   q1 -- yes --> a["1. Online<br/>sent within seconds"]
   q1 -- no --> b["Stored on the device"]
   b --> c["2. Sent later,<br/>when the device is back in range"]
@@ -139,12 +139,12 @@ flowchart TB
   t -- "Volunteer<br/>with a phone" --> m["Volunteer Mobile page"]
   m --> m2["Event, Event PIN,<br/>Continue"]
   m2 --> m3["My Station, My Callsign,<br/>Enter Volunteer View"]
-  m3 --> me(["Mobile Entry"])
+  m3 --> me("Mobile Entry")
   t -- "Operator or<br/>net control" --> e["Event Access tab"]
   e --> e2["Event, Event PIN,<br/>Validate"]
   e2 --> e3["My Station, My Callsign,<br/>Proceed to ECS"]
-  e3 --> fe(["Full ECS"])
-  t -- Admin --> a["Admin tab,<br/>admin PIN"] --> fa(["Full ECS, every event"])
+  e3 --> fe("Full ECS")
+  t -- Admin --> a["Admin tab,<br/>admin PIN"] --> fa("Full ECS, every event")
 ```
 
 - The address of the page for volunteers ends in `/VolunteerMobile`. Send volunteers that link.
@@ -165,6 +165,7 @@ The sidebar has the pages on the left. On a phone it is behind the menu button.
 | Red dot on a page | Something new there that nobody has acknowledged |
 | **Opens offline** | This device can open ECS without a connection. Look for it before you leave coverage |
 | **Work offline** | A switch for a connection that comes and goes. See [Work offline](#work-offline) |
+| **Manual** | This manual, in a window beside ECS, at the page you are on |
 | **High Contrast** | For bright sunlight |
 | **Edit Sidebar** | Your own order of the pages, on this device |
 | **Sign Out** | Also removes the copy of the event from this device. Signing in again needs a connection |
@@ -971,6 +972,7 @@ The server makes a backup each hour in `/var/backups/ecs`, and keeps them for 14
 | No e-mail goes out | The mail server is not set up, or the operators have no address |
 | Text by radio is refused | It names the damaged lines. Have only those sent again |
 | ECS does not open offline | It needs `https`, and has to be opened online first until it says **Opens offline** |
+| The manual does not open | The browser blocks the window. Allow pop-ups for ECS, or open the address ending in `/Manual` |
 
 ## Words used in ECS
 

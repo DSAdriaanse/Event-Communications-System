@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Navigate, Route, Routes, useParams } from 'rea
 import PageNotFound from './lib/PageNotFound';
 import Layout from './Layout.jsx';
 import LiveStatus from '@/components/LiveStatus';
+import { ManualLayer } from '@/components/ManualWindow';
 import { later } from '@/lib/later';
 
 // Pages
@@ -37,6 +38,7 @@ import APIInterface from './pages/APIInterface';
 import IssueBulletin from './pages/IssueBulletin';
 import Bulletins from './pages/Bulletins';
 
+const Manual = later(() => import('./pages/Manual'), 'The manual');
 const IncidentMap = later(() => import('./pages/IncidentMap'), 'The map');
 
 const LayoutWrapper = ({ children, currentPageName }) => (
@@ -90,12 +92,15 @@ const AppRoutes = () => {
 };
 
 function App() {
+  // a window of its own beside ECS, open to everybody, also before signing in
+  if (/^\/manual\/?$/i.test(window.location.pathname)) return <Manual />;
   return (
     <>
       <Router>
         <AppRoutes />
       </Router>
       <LiveStatus />
+      <ManualLayer />
       <div className="ios-top" aria-hidden="true" />
     </>
   )
