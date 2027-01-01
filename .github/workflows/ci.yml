@@ -103,6 +103,7 @@ jobs:
           node pocketbase/test/visits.test.mjs
           node pocketbase/test/watch.test.mjs
           node pocketbase/test/timing.test.mjs
+          node pocketbase/test/event-time.test.mjs
           node pocketbase/test/nco.test.mjs
           node pocketbase/test/bulk.test.mjs
           node pocketbase/test/relay.test.mjs

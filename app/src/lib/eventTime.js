@@ -128,3 +128,18 @@ export function formatEventDate(isoStr, tz = "America/Phoenix") {
     year: "numeric",
   });
 }
+
+/** "Sat Apr 3, 18:30" on the event's clock. */
+export function formatEventDay(isoStr, tz = "America/Phoenix") {
+  const date = isoStr ? parseAsUTC(isoStr) : null;
+  if (!date || isNaN(date.getTime())) return "";
+  const part = (o) => new Intl.DateTimeFormat("en-US", { timeZone: tz, ...o }).format(date);
+  return `${part({ weekday: "short" })} ${part({ month: "short", day: "numeric" })}, ${toEventLocalInput(isoStr, tz).slice(11)}`;
+}
+/** "Sat Apr 3, 18:30 → Sun Apr 4, 02:00". An end on the same day is only a time. */
+export function formatEventSpan(start, end, tz = "America/Phoenix") {
+  const from = formatEventDay(start, tz), to = formatEventDay(end, tz), day = (x) => x.split(",")[0], sameDay = from && to && toEventLocalInput(start, tz).slice(0, 10) === toEventLocalInput(end, tz).slice(0, 10);
+  if (!from && !to) return "";
+  if (!from) return `until ${to}`;
+  return to ? `${from} → ${sameDay ? to.slice(day(to).length + 2) : to}` : `from ${from}`;
+}
