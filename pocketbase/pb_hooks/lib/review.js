@@ -73,17 +73,26 @@ function hold(tx, eventId, { kind, reason, line, recordId, mine, theirs, sheet, 
 /**
  * The phone has sent everything that was on this sheet. A bib on the form that is not on the phone was probably heard wrong: 43 for
  * 42. The 42 is saved, and somebody has to look at the 43.
+ *
+ * Also the lines of forms that came without the code, or with a wrong one, when other lines of them were joined with this sheet. Those are
+ * only asked about when the phone has something that looks like it and was not on the form: a paper list can have entries of two phones.
  */
 function leftOver(tx, eventId, sheet) {
   if (!sheet || !tx.findRecordsByFilter("arrivals", "event_id = {:e} && sheet = {:s} && via = 'phone' && last = true", "", 1, 0, { e: eventId, s: sheet }).length) return 0;
   const rest = (via) => tx.findRecordsByFilter("arrivals", "event_id = {:e} && sheet = {:s} && via = {:v} && kind = 'bib' && joined = ''", "at", 0, 0, { e: eventId, s: sheet, v: via });
-  const phone = rest("phone");
+  const phone = rest("phone"), forms = arrayOf(new DynamicModel({ form: "" }));
+  if (phone.length) tx.db().newQuery("SELECT DISTINCT r.form AS form FROM arrivals p JOIN arrivals r ON r.event_id = p.event_id AND r.client_id = p.joined AND r.via = 'radio' WHERE p.event_id = {:e} AND p.sheet = {:s} AND p.via = 'phone' AND p.joined != '' AND r.sheet != {:s} AND r.form != ''").bind({ e: eventId, s: sheet }).all(forms);
+  const strays = [];
+  forms.forEach((f) => { lines(tx, eventId, "kind = 'bib' && via = 'radio' && form = {:f} && sheet != {:s}", { f: f.form, s: sheet }, 0).forEach((l) => strays.push(l)); });
   let n = 0;
-  rest("radio").forEach((line) => {
+  rest("radio").map((line) => [line, false]).concat(strays.map((line) => [line, true])).forEach(([line, stray]) => {
     const was = json(line, "data"), u = find(tx, "participant_status_updates", line.getString("record_id"));
     if (!u || was.anyway || bibEdited(bibNow(tx, u), was)) return;               // net control has looked at it already
-    const near = phone.map((p) => ({ p, d: json(p, "data") })).filter((x) => x.d.type === was.type && Math.abs(ms(x.d.at) - ms(was.at)) <= 3 * MIN)
-      .sort((a, b) => Math.abs(ms(a.d.at) - ms(was.at)) - Math.abs(ms(b.d.at) - ms(was.at)))[0];
+    // what it was, most likely: the same bib with another time or entry, or another bib at that moment
+    const apart = (x) => Math.abs(ms(x.d.at) - ms(was.at)), bib = (x) => String(x.d.bib).trim().toUpperCase() === String(was.bib).trim().toUpperCase();
+    const rank = (x) => (bib(x) && x.d.type === was.type && apart(x) <= 120 * MIN ? 0 : bib(x) && apart(x) <= 3 * MIN ? 1 : x.d.type === was.type && apart(x) <= 3 * MIN ? 2 : 9);
+    const near = phone.map((p) => ({ p, d: json(p, "data") })).filter((x) => x.d.station === was.station && rank(x) < 9).sort((a, b) => rank(a) - rank(b) || apart(a) - apart(b))[0];
+    if (stray && !near) return;
     if (near) phone.splice(phone.indexOf(near.p), 1);
     hold(tx, eventId, { kind: "bib", reason: "unheard", line, recordId: u.id, mine: bibNow(tx, u), theirs: near ? { ...near.d, record: near.p.getString("record_id") } : { station_name: was.station_name }, sheet, form: line.getString("form"), arrivalId: line.id });
     join(tx, line, "review");

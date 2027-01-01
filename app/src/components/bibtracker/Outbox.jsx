@@ -30,6 +30,7 @@ function words(e) {
   if (e.kind === "request") return [`${d.type}: ${d.item}`, [d.station_name, d.priority !== "Routine" && d.priority]];
   if (e.kind === "check") return [`Check of bib ${d.bib}: ${d.status}`, [d.comment]];
   if (e.kind === "task") return [`Task done: ${d.label}`, [d.note]];
+  if (e.kind === "ack") return [`Bulletin ${d.label || ""}: ${d.how === "voice" ? "read to them on the radio" : "ACK"}`, [d.station_name]];
   return [`${d.type === "note" ? "Note" : "Message"}: ${d.content}`, [d.from_callsign || d.from_station, d.priority && d.priority !== "Routine" && d.priority]];
 }
 
@@ -59,7 +60,7 @@ export default function Outbox({ tz, event, stations, stationId, sheet = false, 
   const refused = entries.filter((e) => e.refused), waiting = entries.length - refused.length;
   const urgent = entries.filter((e) => isEmergency(e) && !e.relayed && (e.refused || t - e.queued > 3000 || problem)), asks = entries.filter((e) => !e.refused && e.askedAt && mustAsk(e, t));
   const time = (e) => formatEventTime(e.at, zone, false);
-  const drop = (e) => { if (confirm(`Delete ${e.kind ? `"${words(e)[0]}"` : `bib ${words(e)[0]}`}, ${time(e)}? It is not sent${e.tried && !["check", "task"].includes(e.kind) ? ", and taken back if it reached net control after all" : ""}.`)) takeBack(e); };
+  const drop = (e) => { if (confirm(`Delete ${e.kind ? `"${words(e)[0]}"` : `bib ${words(e)[0]}`}, ${time(e)}? It is not sent${e.tried && !["check", "task", "ack"].includes(e.kind) ? ", and taken back if it reached net control after all" : ""}.`)) takeBack(e); };
   const red = refused.length || level === 2;
   return (
     <div className={`space-y-2 ${className}`}>

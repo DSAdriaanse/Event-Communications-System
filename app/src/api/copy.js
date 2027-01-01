@@ -58,7 +58,7 @@ export async function countCopy(col, query) {
   return rows && query?.event_id === d.eventId ? localQuery(rows, query).length : undefined;
 }
 
-const ALL = ["aide_stations", "frequencies", "operators", "assignments", "resource_requests", "participants", "races", "race_stops", "nco_tasks", "bulletins"];
+const ALL = ["aide_stations", "frequencies", "operators", "assignments", "resource_requests", "participants", "races", "race_stops", "nco_tasks", "bulletins", "bulletin_acks"];
 
 /** Take a new copy of this event. fetch(collection, filter, sort, limit) asks the server only. Resolves to its tables, or null when it could not be kept. */
 export async function takeCopy(eventId, fetch) {

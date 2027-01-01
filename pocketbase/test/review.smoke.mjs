@@ -186,6 +186,19 @@ console.log("--- what the second simulated race brought out");
   await phone("320", 9, { sheet: "CB-A35", last: true }); await form("CB-A35", bib("321", 8)); const asks = (await open()).some((x) => x.mine.bib === "321");
   const j = await phone("321", 8, { sheet: "CB-C35", last: true }), s = await seen("321");
   check(asks && j.joined && s.length === 1 && !(await open()).some((x) => x.mine.bib === "321"), "the right phone's copy answers the question by itself", [asks, j, s]); }
+{ // a form without the sheet code: other lines say which sheet it was
+  await form("", bib("330", 9), bib("341", 8), bib("332", 7), bib("350", 6.5)); const reasons = async () => (await open()).filter((x) => ["341", "332", "350"].includes(x.mine.bib));
+  for (const [b, m] of [["330", 9], ["314", 8]]) await phone(b, m, { sheet: "CB-A60" });
+  check(!(await reasons()).length, "nothing is asked before the phone has sent its sheet");
+  await phone("332", 67, { sheet: "CB-A60", last: true }); const rv = await reasons(), of = (b) => rv.find((x) => x.mine.bib === b);
+  check(of("341")?.theirs.bib === "314" && of("332")?.theirs.bib === "332" && near(of("332").theirs.at, 67), "a bib and a time that were heard wrong, without a code", rv.map((x) => [x.mine.bib, x.theirs.bib, x.theirs.at]));
+  check(!of("350"), "a line that looks like nothing on the phone is left alone: it may be from another phone");
+  for (const b of ["341", "332"]) await answer(of(b), "theirs");
+  check((await seen("332")).length === 1 && near((await seen("332"))[0].timestamp, 67) && !(await seen("341")).length, "decided: one of each, as the phone has it"); }
+{ // the other way round: the phone first
+  for (const [b, m, l] of [["360", 9], ["316", 8, true]]) await phone(b, m, { sheet: "CB-A61", ...(l ? { last: true } : {}) });
+  await form("", bib("360", 9), bib("361", 8)); const x = (await open()).find((r) => r.mine.bib === "361");
+  check(x?.theirs.bib === "316", "the same when the phone was first", x); }
 { // messages
   const say = (sheet, content, m = 15) => form(sheet, { kind: "message", content, priority: "Routine", m }), logs = async (x) => (await all("event_logs", ` && content~"${x}"`)).filter((l) => l.type === "communication");
   const send = (content, m, sheet) => call("POST", "/api/ecs/entry", t, { kind: "log", clientId: id(), eventId: A.id, at: ago(m), sheet, device: "d1", data: { type: "communication", content, from_callsign: "T", from_station: "Casa Blanca", to_station: "Net Control", priority: "Routine" } });

@@ -21,6 +21,7 @@
 //   MSG messages for this station, for an operator who is assigned there, or for everybody, GOT sheets of this station that net control has, with the confirmation code: only ever added
 import { bibIn, bibOut, checkCode, clock, day, eventCode, flat, plain, sameCode, when, WORD, wrap } from "./exchange.js";
 import { stationCode } from "./relay.js";
+import { endOf, stillCounts } from "./bulletins.js";
 import { DEFAULTS } from "./watch.js";
 
 const LISTS = ["REQ", "CUT", "ASG", "FRQ"], ADDED = ["BUL", "MSG", "GOT"], BIBS = 7, MIN = 60000;
@@ -34,6 +35,14 @@ const ENTITY = { nbsp: " ", lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" };
 export function textOf(html) {
   return String(html || "").replace(/<img[^>]*>/gi, " (picture, not sent) ").replace(/<\/t[dh]>(?=\s*<t[dh])/gi, " - ").replace(/<li[^>]*>/gi, "- ").replace(/<br[^>]*>|<\/(p|h\d|li|tr|div|blockquote)>/gi, "\n").replace(/<[^>]*>/g, "")
     .replace(/&#(x[0-9a-f]+|\d+);/gi, (_, n) => String.fromCodePoint(Math.min(0x10ffff, /^x/i.test(n) ? parseInt(n.slice(1), 16) : Number(n)))).replace(/&(nbsp|lt|gt|quot|apos|amp);/g, (_, n) => ENTITY[n]).split("\n").map((x) => x.trim()).filter((x) => x && x !== "-").join(" / ");
+}
+
+export const OFF = "WITHDRAWN: ";
+/** A bulletin that does not count anymore is a line of its own, because lines are only ever added: a station that had it gets that one too. */
+function bulletinLine(b, all, time) {
+  const end = endOf(b, all), head = (at) => `${time(at)} ${(b.priority || "Routine").toUpperCase()}`;
+  return (end ? [head(b.withdrawn_at || b.created_date), b.withdrawn_by || b.from_name || "Net Control", b.message_number, b.to, `${OFF}${b.subject}`, [end, b.withdrawn_why].filter(Boolean).join(". ")]
+    : [head(b.created_date), b.from_name || "Net Control", b.message_number, b.to, b.subject, textOf(b.message)]).map((x) => plain(x) || "-").join(" | ");
 }
 
 /** [what, when] of a request, as in an update. */
@@ -74,7 +83,9 @@ export function stateFor({ station, stations, rows, participants, races, stops, 
   const forUs = (m) => m.to_station === "ALL NET" || m.to_station === station.name || people.has(String(m.to_station || "").toUpperCase()), from = Math.min(since, t - MESSAGE_HOURS * 60 * MIN);
   return {
     due, pos,
-    BUL: [...bulletins].sort((a, b) => old(a.created_date, b.created_date)).map((b) => [`${time(b.created_date)} ${(b.priority || "Routine").toUpperCase()}`, b.from_name || "Net Control", b.message_number, b.to, b.subject, textOf(b.message)].map((x) => plain(x) || "-").join(" | ")),
+    // for the server: a station that says it has this update has these (entries.js, toldByText)
+    bulletins: bulletins.filter(stillCounts).map((b) => b.id),
+    BUL: [...bulletins].sort((a, b) => old(a.created_date, b.created_date)).map((b) => bulletinLine(b, bulletins, time)),
     MSG: logs.filter((m) => m.type === "communication" && forUs(m) && m.from_station !== station.name && Date.parse(m.created_date) > from)
       .sort((a, b) => old(a.created_date, b.created_date)).map((m) => line(`${time(m.created_date)} ${(m.priority || "Routine").toUpperCase()}`, m.from_station || m.from_callsign || "Net Control", m.content)),
     GOT: Object.values(newest).filter((f) => !f.missing).slice(-100).map((f) => `${plain(f.sheet)} ${plain(f.code)}`),
