@@ -10,7 +10,7 @@ const words = (k) => k.replace(/_id$/, "").replace(/_/g, " ");
 const n = (x, one, many) => x > 0 && `${x.toLocaleString("en-US")} ${x === 1 ? one : many}`;
 
 /** Bring the work of net control back to the main server: first what would happen, then, when it was changed on both sides, which one counts, then all of it at once. */
-export default function GoBack({ event, up, send, close }) {
+export default function GoBack({ event, steady, send, close }) {
   const { loadEvents } = useEvent(), { callsign } = useWho(), tz = event.timezone;
   const [look, setLook] = useState(null), [answers, setAnswers] = useState({}), [busy, setBusy] = useState("look"), [error, setError] = useState(""), [done, setDone] = useState(null);
   const ask = async (go) => {
@@ -23,7 +23,7 @@ export default function GoBack({ event, up, send, close }) {
   };
   useEffect(() => { ask(false); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const show = (k, v) => (v === "" || v === null ? "(empty)" : /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d/.test(v) ? formatEventDateTime(v, tz, false) : /_id$/.test(k) ? "another one" : String(v).replace(/<[^>]*>/g, " ").slice(0, 300));
-  const asks = look?.asks || [], open = asks.filter((a) => !answers[a.key]).length, fresh = up && Date.now() - Date.parse(up) < 2 * 60000;
+  const asks = look?.asks || [], open = asks.filter((a) => !answers[a.key]).length;
   const Side = ({ a, side, children }) => <label className={`flex-1 min-w-0 flex items-start gap-2 p-2.5 rounded-lg border cursor-pointer ${answers[a.key] === side ? "border-cyan-500 bg-cyan-500/10" : "border-gray-700"}`}>
     <input type="radio" name={a.key} checked={answers[a.key] === side} onChange={() => setAnswers({ ...answers, [a.key]: side })} className="accent-cyan-500 mt-0.5" /><span className="min-w-0 break-words"><b className="block text-xs text-gray-400">{side === "mine" ? "Net control" : "Main server"}</b>{children}</span>
   </label>;
@@ -38,7 +38,7 @@ export default function GoBack({ event, up, send, close }) {
         <div className="flex justify-end"><button type="button" autoFocus onClick={close} className="px-4 py-2 rounded-lg font-semibold bg-cyan-500 hover:bg-cyan-400 text-gray-950">Done</button></div>
       </> : <>
         <p>What net control did here goes into the event on the main server, with what stations sent there meanwhile. All of it, or nothing. Nobody can change anything here while it is sent.</p>
-        {fresh && <p className="flex items-start gap-2 text-amber-300"><TriangleAlert className="w-4 h-4 mt-0.5 flex-shrink-0" /> The main server only just came back. Wait a few minutes to see whether it stays.</p>}
+        {!steady && <p className="flex items-start gap-2 text-amber-300"><TriangleAlert className="w-4 h-4 mt-0.5 flex-shrink-0" /> The main server only just came back. Wait a few minutes to see whether it stays.</p>}
         {busy === "look" && <p role="status" className="text-gray-500">Comparing...</p>}
         {look && <p data-look><b className="text-white">From here:</b> {[n(look.added, "record added", "records added"), n(look.changed, "changed", "changed"), n(look.deleted, "deleted", "deleted")].filter(Boolean).join(", ") || "nothing"}.{look.joined > 0 && ` ${look.joined} ${look.joined === 1 ? "is" : "are"} there already from the stations, and will be in it once.`}{look.review > 0 && ` ${look.review} will wait on Review.`}</p>}
         {asks.length > 0 && <div className="space-y-3"><p className="text-amber-300">{asks.length === 1 ? "One was" : `${asks.length} were`} changed on both sides. Which one counts?</p>

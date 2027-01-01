@@ -4,11 +4,13 @@ import { useCopyShown } from "@/api/copy";
 import { useLive } from "@/api/live";
 import { setWorkOffline, useWorkOffline } from "@/api/workOffline";
 import { formatEventDate, formatEventDateTime, formatEventTime } from "@/lib/eventTime";
+import { useLinkLost, useSecond } from "@/lib/linkLost";
 import { useOutbox } from "@/lib/outbox";
 
 /** A red bar over every page while the server cannot be reached: what is on screen may be out of date. Not for blips under 2 s. */
 export default function LiveStatus() {
   const live = useLive(), waiting = useOutbox().entries.length, copy = useCopyShown();
+  const nco = useLinkLost(), gone = Math.max(0, Math.floor((useSecond(!!nco) - nco) / 1000));
   const today = copy && formatEventDate(copy.at, copy.tz) === formatEventDate(new Date().toISOString(), copy.tz);
   const mode = useWorkOffline();
   const [refused, setRefused] = useState(0), [readOnly, setReadOnly] = useState(false);
@@ -42,7 +44,7 @@ export default function LiveStatus() {
   if (!show) return notSaved || null;
   if (lost) return (<>{notSaved}
     <div role="alert" data-live-status="lost" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }} className="fixed top-0 inset-x-0 z-[10001] h-[var(--bar)] flex items-center justify-center gap-2 px-3 bg-red-600 text-white text-sm sm:text-base font-bold whitespace-nowrap print:hidden">
-      <WifiOff className="w-5 h-5 flex-shrink-0" /> <span>{copy ? <><span className="hidden sm:inline">Network Problem: </span>You are Offline! {asOf}</> : "Network Problem: You are Offline!"}</span>{waiting > 0 && <span className="hidden sm:inline font-normal">{waiting} waiting to be sent</span>}
+      <WifiOff className="w-5 h-5 flex-shrink-0" /> <span>{nco ? <span data-link-lost>Net Control link offline <span className="tabular-nums">{Math.floor(gone / 60)}:{String(gone % 60).padStart(2, "0")}</span> {asOf}</span> : copy ? <><span className="hidden sm:inline">Network Problem: </span>You are Offline! {asOf}</> : "Network Problem: You are Offline!"}</span>{waiting > 0 && <span className="hidden sm:inline font-normal">{waiting} waiting to be sent</span>}
     </div>
   </>);
   return (

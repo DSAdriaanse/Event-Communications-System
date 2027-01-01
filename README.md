@@ -241,6 +241,7 @@ Optional. A second ECS, such as a Raspberry Pi at net control, keeps a copy of e
 
 - The backup server asks, the main server only answers. So the backup server needs no public address, no open port and no certificate: plain `http` on your own network is enough. The main server needs `https`, unless it is on your own network.
 - There can be more than one, each with its own name and key. The main server shows for each what it has and when it was last heard from, and warns when two use the same key. A key that is taken back stops that one only. All of them get every event that is switched on.
+- In between it asks every minute whether the main server is there. That is one small request.
 - Every round it asks whether anything changed, and if so takes the **whole** event: from one moment, with a checksum, and saved all at once or not at all. It is checked again after saving. When something goes wrong, the copy from before stays, with its time and a warning, and it is tried again every minute.
 - A copy can only be read. Every page says how old it is. The event's PIN works there too. Other events on the backup server can be used as always, to practice for example. **Duplicate** makes an event of its own out of a copy.
 - The last 3 copies are kept, and one of each hour for 12 hours. An admin can save those as an event file: a way back after a mistake on the main server.
@@ -256,8 +257,11 @@ For when the main server or the internet is gone for longer. Nothing of this hap
 2. Net control says on the radio that all stations work offline and relay by radio, and repeat what they entered after the time of the copy. ECS shows the text.
 3. Stations press **Work offline**, or use paper. What they enter stays on their device too.
 
+- **ECS asks, and never does it by itself.** In the Net Control mode, the main server's pages say *Net Control link offline* with a clock when the connection is gone. After 3 minutes they ask whether to switch, with a button that opens the backup server on the local network. That page asks the same when the main server does not answer. While net control works locally it says when the main server is back, and asks to go back after 5 minutes without a gap. Both times can be changed on the backup server.
+- The button knows the address because the backup server tells the main server at every round. When that address is wrong, enter it on the backup server (**Change**). Reserve it in the router, so that it does not change during an outage. Sign in there before the event, and leave that tab open.
+- **Station Connectivity** shows the backup servers too, or on the backup server the main one.
 - Anybody on the event in the Net Control mode can press it. It is in the log.
-- On the main server, stations see that net control works on its own server, as soon as that server can reach the main one. With a server chosen for net control, they also see it when nothing was heard from it for three rounds.
+- On the main server, stations see that net control works on its own server, as soon as that server can reach the main one. With a server chosen for net control, they also see it when nothing was heard from it for 4 minutes.
 - An admin can drop the work (**ECS Configuration**), which makes the event a copy again. It is then kept as an event file.
 - **Paper Forms** has a page for every station with what to do: *When the connection is gone*.
 

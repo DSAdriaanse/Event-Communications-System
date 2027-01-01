@@ -98,8 +98,16 @@ await B.run(); check((await net()).state === "", "stations are not told anymore"
 check((await local(B, tB)).s === 200 && (await B.ask("POST", "/api/ecs/backup/drop", B.admin, { eventId: ev.id })).s === 200, "and it can be done again");
 
 // ---- net control's server is quiet
-const s = (await A.ask("GET", rows("backup_settings") + `?filter=(key='seen:${keyB}')`, A.su)).j.items[0];
-await A.ask("PATCH", rows("backup_settings", s.id), A.su, { value: JSON.stringify({ ...JSON.parse(s.value), at: new Date(Date.now() - 17 * 60000).toISOString() }) });
+// (the time since is set back in the database: nobody waits for that in a test)
+const ago = async (min) => { for (const k of ["seen", "heard"]) { const s = (await A.ask("GET", rows("backup_settings") + `?filter=(key='${k}:${keyB}')`, A.su)).j.items[0], t = new Date(Date.now() - min * 60000).toISOString(); await A.ask("PATCH", rows("backup_settings", s.id), A.su, { value: JSON.stringify(k === "heard" ? t : { ...JSON.parse(s.value), at: t }) }); } };
+const servers = async (S, t) => (await S.ask("GET", `/api/ecs/backup/servers?eventId=${ev.id}`, t)).j;
+let sv = await servers(A, evToken); check(sv.servers.length === 2 && sv.servers[0].primary && !sv.servers[0].quiet && sv.servers[0].copy && !JSON.stringify(sv).includes("http://"), "Station Connectivity: both backup servers, without addresses", sv);
+sv = await servers(B, tB); check(sv.main.answers && sv.self.copy && sv.servers[0].name === "Spare" && !sv.servers[0].primary, "and on the backup server: the main one, itself, and the spare", sv);
+check((await A.ask("GET", `/api/ecs/backup/servers?eventId=${ev.id}`)).s === 401 && (await B.ask("GET", `/api/ecs/backup/servers?eventId=${ev.id}`, tO)).s === 403, "only for who is on the event");
+await B.ask("POST", "/api/ecs/backup/source", B.admin, { on: true, url: toMain.url, key: "", every: 5, address: "http://192.168.1.20:8091/", ask: 2, stable: 7 });
+check((await net()).address[0] === "http://192.168.1.20:8091" && (await net()).ask === 2, "the main server knows where net control finds its server", await net());
+check((await B.ask("POST", "/api/ecs/backup/source", B.admin, { on: true, url: toMain.url, key: "", every: 5, address: "javascript:alert(1)" })).s === 400, "only an address of a server");
+await ago(3); check((await net()).state === "", "3 minutes: nothing yet"); await ago(5); check((await servers(A, evToken)).servers[0].quiet, "5 minutes: Station Connectivity shows it as gone");
 check((await net()).state === "quiet", "the main server notices when net control's server is not heard from", await net());
 await call("PATCH", rows("events", ev.id), admin, { status: "Completed" }); check((await net()).state === "", "but not when the event is over");
 
