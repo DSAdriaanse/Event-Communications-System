@@ -22,6 +22,7 @@ import { enterOther, tracksInOut, typeLabel, usualType, useSightings, withWaitin
 import { isCopy, isModuleEnabled } from "@/lib/modules";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Radio, MapPin, Hash, Loader2, Plus, List, Search, Lock, LogOut, Eye, EyeOff, ChevronDown } from "lucide-react";
+import BulletinBar from "@/components/BulletinBar";
 import { ManualButton } from "@/components/ManualWindow";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
@@ -533,7 +534,7 @@ function MobileApp({ session, onLogout }) {
         </div>
         <EventClock tz={event?.timezone} className="ml-auto mr-3 text-base text-white" />
         <ManualButton page="VolunteerMobile" small className="mr-1 w-9 h-9 text-gray-400" />
-        {session.ecs ? <Link to="/Dashboard" data-back-to-ecs className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 text-gray-300 text-xs hover:text-white transition-colors"><ArrowLeft className="w-3.5 h-3.5" /> Full ECS</Link>
+        {session.ecs ? <Link to="/Landing" data-back-to-ecs className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 text-gray-300 text-xs hover:text-white transition-colors"><ArrowLeft className="w-3.5 h-3.5" /> Back to ECS</Link>
         : <button onClick={leave} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 text-gray-400 text-xs hover:text-red-400 transition-colors">
           <LogOut className="w-3.5 h-3.5" /> Leave
         </button>}
@@ -549,6 +550,7 @@ function MobileApp({ session, onLogout }) {
       </div>
       <div className="flex-1 overflow-y-auto px-4 py-4 pb-10">
         <Outbox tz={event?.timezone} event={event} stations={stations} stationId={session.stationId} sheet className="mb-3" />
+        {session.stationId && <BulletinBar eventId={session.eventId} stationId={session.stationId} callsign={session.callsign} className="mb-3" />}
         {(mobileOff || visibleTabs.length === 0) && (
           <p className="text-center text-sm text-gray-500 py-10">{isCopy(event) ? "This is the backup server, with a copy of the event. Nothing can be entered here." : mobileOff ? "Mobile entry is not enabled for this event." : "No mobile entry features are enabled for this event."}</p>
         )}

@@ -35,6 +35,7 @@ import NetControl from './pages/NetControl';
 import BibMobile from './pages/BibMobile';
 import VolunteerMobile from './pages/VolunteerMobile';
 import APIInterface from './pages/APIInterface';
+import DataEditor from './pages/DataEditor';
 import IssueBulletin from './pages/IssueBulletin';
 import Bulletins from './pages/Bulletins';
 
@@ -82,6 +83,7 @@ const AppRoutes = () => {
       <Route path="/NetControl" element={<LayoutWrapper currentPageName="NetControl"><NetControl /></LayoutWrapper>} />
       <Route path="/BibMobile" element={<LayoutWrapper currentPageName="BibMobile"><BibMobile /></LayoutWrapper>} />
       <Route path="/VolunteerMobile" element={<VolunteerMobile />} />
+      <Route path="/DataEditor" element={<LayoutWrapper currentPageName="DataEditor"><DataEditor /></LayoutWrapper>} />
       <Route path="/APIInterface" element={<LayoutWrapper currentPageName="APIInterface"><APIInterface /></LayoutWrapper>} />
       <Route path="/Bulletins" element={<LayoutWrapper currentPageName="Bulletins"><Bulletins /></LayoutWrapper>} />
       <Route path="/IssueBulletin" element={<LayoutWrapper currentPageName="Bulletins"><IssueBulletin /></LayoutWrapper>} />

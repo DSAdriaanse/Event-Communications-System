@@ -69,6 +69,7 @@ routerAdd("POST", "/api/ecs/backup/putfile", (e) => require(`${__hooks}/lib/back
 routerAdd("POST", "/api/ecs/backup/work", (e) => require(`${__hooks}/lib/backup.js`).work(e), $apis.bodyLimit(100 * 1024 * 1024));
 routerAdd("POST", "/api/ecs/backup/took", (e) => require(`${__hooks}/lib/backup.js`).took(e));
 routerAdd("POST", "/api/ecs/backup/back", (e) => require(`${__hooks}/lib/backup.js`).back(e), REQUIRE_AUTH);
+routerAdd("GET", "/api/ecs/backup/step", (e) => require(`${__hooks}/lib/backup.js`).step(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/backup/status", (e) => require(`${__hooks}/lib/backup.js`).status(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/backup/net", (e) => require(`${__hooks}/lib/backup.js`).net(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/backup/servers", (e) => require(`${__hooks}/lib/backup.js`).servers(e), REQUIRE_AUTH);
@@ -207,7 +208,7 @@ routerAdd("POST", "/api/ecs/course", (e) => require(`${__hooks}/lib/races.js`).s
 onRecordCreateRequest((e) => { require(`${__hooks}/lib/races.js`).checkParticipant(e.record); e.next(); }, "participants");
 onRecordUpdateRequest((e) => { require(`${__hooks}/lib/races.js`).checkParticipant(e.record); e.next(); }, "participants");
 
-// ------------------------------------------------------------- runner tracking (lib/tracking.js)
+// ------------------------------------------------------------- participant tracking (lib/tracking.js)
 // People enter sightings; the server works out visit, location and status from them.
 routerAdd("POST", "/api/ecs/sighting", (e) => require(`${__hooks}/lib/tracking.js`).sighting(e), REQUIRE_AUTH);
 // what may have waited on a device that was offline (lib/entries.js)
@@ -221,6 +222,10 @@ routerAdd("POST", "/api/ecs/station-update", (e) => require(`${__hooks}/lib/upda
 routerAdd("POST", "/api/ecs/relay-prefix", (e) => require(`${__hooks}/lib/entries.js`).relayPrefix(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/station-here", (e) => require(`${__hooks}/lib/links.js`).here(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/station-links", (e) => require(`${__hooks}/lib/links.js`).list(e), REQUIRE_AUTH);
+// assignments refer to people and positions by name
+onRecordUpdateRequest((e) => require(`${__hooks}/lib/datatable.js`).renamed(e), "operators", "aide_stations");
+routerAdd("POST", "/api/ecs/data-table", (e) => require(`${__hooks}/lib/datatable.js`).save(e), REQUIRE_AUTH);
+routerAdd("GET", "/api/ecs/event-stats", (e) => require(`${__hooks}/lib/stats.js`).eventStats(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/station-reports", (e) => require(`${__hooks}/lib/entries.js`).stationReports(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/check", (e) => require(`${__hooks}/lib/tracking.js`).check(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/accept-sighting", (e) => require(`${__hooks}/lib/tracking.js`).acceptSighting(e), REQUIRE_AUTH);

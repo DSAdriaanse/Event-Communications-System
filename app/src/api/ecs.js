@@ -283,6 +283,11 @@ export async function stationReports(eventId) {
   return res.json();
 }
 
+/** A table of the Event Data Editor: all of it or nothing (server: lib/datatable.js). */
+export const saveDataTable = async (body) => { mayEdit(true); return post('/api/ecs/data-table', body, 'Could not save the table'); };
+/** Numbers about the whole event, for the Dashboard (server: lib/stats.js). */
+export const eventStats = (eventId) => ask(`/api/ecs/event-stats?eventId=${encodeURIComponent(eventId)}`);
+
 /** A questioned entry is right after all. Resolves to the entry with its visit. */
 export const acceptSighting = async (eventId, id) => { mayEdit(true); return post('/api/ecs/accept-sighting', { eventId, id }, 'Could not accept the entry'); };
 
@@ -368,5 +373,7 @@ export const goLocal = (body) => ask('/api/ecs/backup/local', body);
 export const netState = (eventId) => ask(`/api/ecs/backup/net?eventId=${eventId}`);
 /** Bring net control's work back to the main server: { eventId, by, go, answers }. Without go only what would happen. -> { done, added, changed, deleted, joined, review, asks } */
 export const goBack = (body) => ask('/api/ecs/backup/back', body);
+/** What it is doing now: { step: "" | "prepare" | "files" | "send" | "confirm" | "copy", n, of } */
+export const goBackStep = (eventId) => ask(`/api/ecs/backup/step?eventId=${eventId}`);
 /** For Station Connectivity: { now, main, self, servers } (server: lib/backup.js servers) */
 export const backupServers = (eventId) => ask(`/api/ecs/backup/servers?eventId=${eventId}`);

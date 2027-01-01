@@ -135,6 +135,7 @@ jobs:
           node pocketbase/test/sidebar.test.mjs
           node pocketbase/test/modes.test.mjs
           node pocketbase/test/ics-forms.test.mjs
+          node pocketbase/test/data-table.test.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/tracking.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/nco.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/changes.smoke.mjs
@@ -146,6 +147,8 @@ jobs:
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/links.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/modes.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/skipped.smoke.mjs
+          PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/stats.smoke.mjs
+          PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/data-table.smoke.mjs
           PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/ics.smoke.mjs
       - if: failure()
         run: cat serve.log

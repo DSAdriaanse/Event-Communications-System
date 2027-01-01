@@ -117,7 +117,7 @@ function insert(tx, col, r) {
 /**
  * POST /api/ecs/import/finish { importId, parts, event, counts: { collection: n }, replace: event id or "", edited } -> { eventId, counts }
  * All of it or nothing. replace: everything in that event makes way for what is in the file. It keeps its id, PIN and links.
- * edited: somebody changed the file, so where each runner is has to be worked out again from their entries.
+ * edited: somebody changed the file, so where each participant is has to be worked out again from their entries.
  */
 function finish(e) {
   adminOnly(e);

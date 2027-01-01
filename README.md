@@ -86,8 +86,8 @@ without their dates.
 **Bib tracking** in the event's settings chooses between one tap per station (**Seen**) and separate **In** and **Out** times. Entries are made on
 the Bib Entry, the bib keypad or the volunteer page. Bib Entry also takes a time, for entries that arrive later by radio or on paper.
 
-The server works out where a runner is from all of their entries in time order (`POST /api/ecs/sighting`, `pb_hooks/lib/tracking.js`), so a late
-entry never moves anybody back, and correcting or deleting one puts the runner right again:
+The server works out where a participant is from all of their entries in time order (`POST /api/ecs/sighting`, `pb_hooks/lib/tracking.js`), so a late
+entry never moves anybody back, and correcting or deleting one puts the participant right again:
 - With a course, each entry is matched to a visit ("visit 2 of 3, mile 61"). A second entry at the same station is the same visit unless there was
   time to go round at the race's **too fast** pace. Without one that is 2.5 times the speed of the expected pace, or 5:00 per mile. Set it for bike races.
 - Entries that cannot be right are saved with a warning: a station that is not on the course, one already passed, or one reached impossibly fast.
@@ -112,10 +112,10 @@ expected pace for everybody.
 - Every bib shows its next station, the next closing gate and the finish: when they get there at that pace, when it closes, and the pace it takes to be in time.
   For a bib in a station the times count from now.
 - **Late** (45 minutes past due) is often just a nap. **Overdue** (60 minutes) goes on the list to check. Both are set per race on the Races page,
-  with an optional percentage of the leg for races with long legs. No clock runs while a runner is logged In.
+  with an optional percentage of the leg for races with long legs. No clock runs while a participant is logged In.
 - **Too long in a station** (4 hours, set per race; only with in and out times): somebody who is logged In for that long goes on the list too, because an OUT that nobody logged would
   hide them for good. *Has left* in the check logs the missing OUT with its time. *Resting* takes them off the list until a set time. When nothing came in from that station lately, a note says so.
-- A station that will have closed before a runner can get there is skipped, and they are expected at the next one.
+- A station that will have closed before a participant can get there is skipped, and they are expected at the next one.
 - **Behind** the closing gates (cutoffs on the course): the pace needed to the next gate or to the finish is faster than the race's **fastest reasonable pace**
   for it. The finish has a limit of its own because it includes rest. It is worked out all the time, also for somebody in a station ("leave by 14:35").
   Out on the course they are assumed to move at their own pace, but never past the next station without being logged there. A gate that closed without them
@@ -123,11 +123,11 @@ expected pace for everybody.
 - **Check these entries**: a bib's last entry does not fit, for example because it is faster than the race's **too fast** pace since the entry before. The clock keeps
   running from the last entry that fits, until somebody says **Entry is right** or deletes it. Three or more right after the start points at a wrong start time.
 - A bib that is seen further on, while **two or more stations in between logged others around that time but not this one**, is on that list too: it is probably somebody else's bib. Until
-  somebody decides, the runner stands as if the entry was not there, so a typo, also a mistyped FINISH, can not take an overdue runner off the list. Whoever enters it is told at once. It
+  somebody decides, the participant stands as if the entry was not there, so a typo, also a mistyped FINISH, can not take an overdue participant off the list. Whoever enters it is told at once. It
   goes away by itself when one of those stations sends its entry after all. A station that logged nobody around that time does not count.
 - **Check** records what net control found out: checking, seems OK, resting, no contact, needs help, search started, dropped. *Seems OK* and *Resting* take the
-  runner off the list until a set time. *Needs help* and *Search started* stay on top until somebody closes them. The next sighting clears the rest.
-  "Seen near mile" restarts the clock from there. Every check goes in the event log and the runner's history.
+  participant off the list until a set time. *Needs help* and *Search started* stay on top until somebody closes them. The next sighting clears the rest.
+  "Seen near mile" restarts the clock from there. Every check goes in the event log and the participant's history.
 - Three or more overdue at one station: a note says that the station may have stopped reporting.
 
 It only knows what has been logged. It is a reminder to check on people, not proof that somebody is safe or missing.
@@ -139,7 +139,7 @@ numbers rest on. It follows new entries by itself, and **Print** makes a landsca
 
 ### Acknowledging
 
-New messages and new resource requests have a red dot, also in the sidebar, until somebody presses **ACK** (changing the status of a request counts too).
+Timing has a red dot in the sidebar at net control while somebody is late or overdue and was not checked on. On a phone the menu button has a dot when one of the pages in it has. New messages and new resource requests have a red dot, also in the sidebar, until somebody presses **ACK** (changing the status of a request counts too).
 Messages sent by net control are acknowledged at once: from the event's net control callsign, an operator with the role Net Control Operator, or a position of
 the type Net Control. The event's settings can ask for an ACK on those as well.
 
@@ -168,12 +168,12 @@ END 02-A7
 - Every line ends with a check code. A damaged or missing line is not taken but named; the station sends "only lines 3" again. There is no confirmation code to read back before the message is complete.
 - A message for another event is refused. Loading the same one twice saves nothing twice, and the originals that go out over the internet later join it.
 - An entry that was logged without a station gets the station of its message, so that both copies are known to be the same. Messages are joined like bibs and requests: one line in the log, whichever copy comes first.
-- Runners are bib numbers only. The page warns when a comment or message has a runner's name in it. The text is not encrypted.
+- Participants are bib numbers only. The page warns when a comment or message has a participant's name in it. The text is not encrypted.
 - Emergencies: call them in by voice.
 
 ### Station Data Update: the way back
 
-**Station Data Update** (at net control) makes a text for one station: runners due there with the times from Timing, also those who will get there after it closes; runners who are late at the station before and may have been missed there ("maybe on the way"); every bulletin that was issued, as text without pictures; radio messages to ALL NET, to that station or to an operator who is assigned there, from the last 12 hours and always everything since the update it starts from; the state of its requests; closing times, assignments and frequencies; and the confirmation codes of its messages that arrived completely. The last known position of every runner is an option. The station loads it on **Data Exchange > From net control**.
+**Station Data Update** (at net control) makes a text for one station: participants due there with the times from Timing, also those who will get there after it closes; participants who are late at the station before and may have been missed there ("maybe on the way"); every bulletin that was issued, as text without pictures; radio messages to ALL NET, to that station or to an operator who is assigned there, from the last 12 hours and always everything since the update it starts from; the state of its requests; closing times, assignments and frequencies; and the confirmation codes of its messages that arrived completely. The last known position of every participant is an option. The station loads it on **Data Exchange > From net control**.
 
 ```
 ECSU1 02-U5 K7QXP FROM 4 31DEC 2330 4 LINES FOR CASA BLANCA BY N0CALL *7AM
@@ -205,7 +205,7 @@ The Communications Log, Resource Requests and Bib Entry show an entry in their l
 
 ### Mobile Entry from full ECS
 
-Somebody who is signed in to full ECS goes on in Mobile Entry as the operator and station in the sidebar, also offline, with **Full ECS** to go back. On a phone that signed in to Mobile Entry itself, **Leave** signs out, and asks first when there is no connection to sign in again.
+Somebody who is signed in to full ECS goes on in Mobile Entry as the operator and station in the sidebar, also offline, with **Back to ECS** to go back, which opens the About page because every mode has it. On a phone that signed in to Mobile Entry itself, **Leave** signs out, and asks first when there is no connection to sign in again.
 
 ### The manual inside ECS
 
@@ -215,11 +215,13 @@ The file is the only source; it is put in when ECS is built. After changing a di
 
 ### ICS forms
 
-**Bulletins** has every bulletin that was issued, apart from the log: to search, read and print, as a list or on ICS 213 (one, all, or what was searched for). It works without a connection from the copy on the device, with what came by radio. Bulletins are issued there too, in a mode that can modify the page; the number is suggested. One that was interrupted can be issued again without being there twice. The Communications Log keeps one line for each, which opens it. Each bulletin says which open stations have it: a station presses **ACK** (also without a connection), net control presses a station after reading it on the air, and a station that says it has a Station Data Update has the bulletins that were in it. A red dot in the sidebar means that your station still has to ACK one. Net control can **Withdraw** a bulletin, or **Replace** it with a new one; it stays in the list, crossed out, and stations without internet get a line that says so in the next update.
+**Bulletins** has every bulletin that was issued, apart from the log: to search, read and print, as a list or on ICS 213 (one, all, or what was searched for). It works without a connection from the copy on the device, with what came by radio. Bulletins are issued there too, in a mode that can modify the page; the number is suggested. One that was interrupted can be issued again without being there twice. The Communications Log keeps one line for each, which opens it. Each bulletin says which open stations have it: a station presses **ACK** (also without a connection), net control presses a station after reading it on the air, and a station that says it has a Station Data Update has the bulletins that were in it. A red dot in the sidebar means that your station still has to ACK one; Mobile Entry, which has no sidebar, shows the bulletin itself with an ACK button. Net control can **Withdraw** a bulletin, or **Replace** it with a new one; it stays in the list, crossed out, and stations without internet get a line that says so in the next update.
 
 **Paper Forms** also prints the ICS forms, filled in from the event as it is at that moment: **201** Incident Briefing, **204** Assignment List, **205A** Communications List, **213** General Message for every bulletin that was issued, **213RR** open Resource Requests and **309** Communications Log. They look like the blank forms, can be printed together with them, and work without a connection from the copy on the device. In a mode that can modify Paper Forms, 201, 204 and 205A can be e-mailed to all operators of the event who have an address. The report links under **API Interface** give the same forms. A bulletin is printed and mailed as ICS 213 too. The forms are in `icsForms.js`, once for the app and once for the server; a test compares the two.
 
 ### The report with everything
+
+**Dashboard** shows **The event so far** under its cards: participants, times logged, miles, the median pace, messages, requests, stations, the busiest station and who is out front (`GET /api/ecs/event-stats`, `pb_hooks/lib/stats.js`). It is worked out when asked for, and holds bib numbers, no names.
 
 **Data Export > Report with everything** opens all of an event that a person can read as one page, to read or to print: plans, people, courses, requests, bulletins, the log, every bib with its entries, what came by radio, reviews, changes and updates. No ids, keys or PIN. It needs a sign-in to the event. What is left out, and why, is listed in `pocketbase/pb_hooks/lib/everything.js`; `everything.smoke.mjs` fails when a field of the database is neither printed nor on that list.
 
@@ -227,7 +229,7 @@ The file is the only source; it is put in when ECS is built. After changing a di
 
 **API Interface > AI connector** makes an address with which an AI assistant (Claude, ChatGPT and others that support the Model Context Protocol) reads one event. It is off until an admin turns it on for that event.
 
-- It only reads. There are three tools: an overview of the event, one list (with search, and in pages), and one runner. They give what the report with everything has, so no ids, keys or PIN. It does include names, phone numbers, e-mail addresses and the log, and those go to the AI service that you connect.
+- It only reads. There are three tools: an overview of the event, one list (with search, and in pages), and one participant. They give what the report with everything has, so no ids, keys or PIN. It does include names, phone numbers, e-mail addresses and the log, and those go to the AI service that you connect.
 - The address holds the key and needs no sign-in: whoever has it can read the event. **New address** and **Turn off** stop the old one at once, and so does a changed event PIN. Like any address it can end up in the access log of the web server.
 - An AI service on the internet can only reach a public `https` address. A server on your own network works only for a program on that network.
 - In Claude: Customize, Connectors, +, Add custom connector, and paste the address.
@@ -243,7 +245,7 @@ An admin can import such a file, here or on another server:
 - **As a new event**: a copy, with its own records. On a server that does not have the event it keeps its ids.
 - **In place of the active event**: for a file that was edited. The event keeps its PIN and its id, so phones with entries that are not sent yet do not double them. What was entered after the export is lost.
 
-All of it is imported or nothing; a mistake in an edited file is named. In an edited file, records can be changed, removed or added (without `id` and `event_id`). Where each runner is, is worked out again from the bib entries. Names from the lists that this server does not have are added to its lists. While a large event is saved (about 10 seconds for 450 bibs with 13,000 entries), nobody else can save.
+All of it is imported or nothing; a mistake in an edited file is named. In an edited file, records can be changed, removed or added (without `id` and `event_id`). Where each participant is, is worked out again from the bib entries. Names from the lists that this server does not have are added to its lists. While a large event is saved (about 10 seconds for 450 bibs with 13,000 entries), nobody else can save.
 
 ### Backup server
 
@@ -301,6 +303,7 @@ The server side is `pocketbase/pb_hooks/lib/backup.js`, and `lib/merge.js` for b
 Under **Operator** and **Station** in the sidebar is the **Mode**: **Net Control**, **Station Operator** or **Station Crew** (a volunteer without a radio). It decides which pages are in the sidebar and which of them can be changed. Anybody can switch at any time, also without a connection and without a PIN, so nobody is locked out when a station has to take over the net. A page that is only to read has a button to switch.
 
 - **Pages by mode** in Events > Edit (admins) has every page with **Off**, **Read** or **Modify** for each mode, per event. It is in the order and the sections of the sidebar, which are set in ECS Configuration. **Reset to standard** brings back the table that a new event starts with. Pages that are only for entering (Mobile Entry, Data Exchange, Station Data Entry, Station Data Update) have no Read. An event from before there were modes keeps its switched-off modules off for everybody.
+- **Event Data Editor** (Net Control and admins) has Personnel, Assignments, Frequencies and Positions as tables: type, paste from a spreadsheet, or load a CSV file. A table is saved as a whole or not at all (`POST /api/ecs/data-table`, `pb_hooks/lib/datatable.js`; rules in `app/src/lib/dataTable.js`), never twice after a lost answer, and never over a cell that somebody else changed meanwhile.
 - **Mode at sign-in** on the Personnel page is what somebody starts with who chooses that callsign, at sign-in or in the sidebar. Without one it is Station Operator.
 - **Net Control** also turns on the alerts of the NCO Task Assistant.
 - An admin has every page, and can choose a mode to see what it looks like. Pages that are off for everybody are dimmed.

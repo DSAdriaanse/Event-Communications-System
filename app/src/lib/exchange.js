@@ -10,7 +10,7 @@
 // The other way, from net control to a station: lib/update.js.
 // 02-A7 is the sheet code (lib/relay.js), K7QXP the event. Times are on the event's clock. Every line ends with a check code over the sheet
 // code, its own number and its text, so a line that was garbled, or belongs to another message, is not taken. Capitals, spaces and where the
-// text is broken off do not matter, because mail programs change those. Runners are only ever a bib number.
+// text is broken off do not matter, because mail programs change those. Participants are only ever a bib number.
 import { fromEventLocalInput, toEventLocalInput } from "./eventTime.js";
 import { priorityOf, relayList } from "./relay.js";
 
@@ -139,7 +139,7 @@ export function stationOfMessage(msg, stations, codeOf) {
   return coded.length === 1 ? coded[0] : null;
 }
 
-/** Runners' names that somebody typed in a free text. They do not go over the air. */
+/** Participants' names that somebody typed in a free text. They do not go over the air. */
 export function namesIn(entries, participants) {
   const text = ` ${entries.map((e) => [e.comment, e.data?.item, e.data?.notes, e.data?.content].filter(Boolean).join(" ")).join(" ")} `.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ");
   if (!text.trim()) return [];

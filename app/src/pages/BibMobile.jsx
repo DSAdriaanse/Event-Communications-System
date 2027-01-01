@@ -6,6 +6,8 @@ import { useEvent } from "@/components/EventContext";
 import { MapPin, Hash, Loader2, ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import SightingResult from "@/components/bibtracker/SightingResult";
+import BulletinBar from "@/components/BulletinBar";
+import { stationIn, useWho } from "@/lib/who";
 import Outbox from "@/components/bibtracker/Outbox";
 import { useOutbox } from "@/lib/outbox";
 import { tracksInOut, usualType, useSightings, withWaiting } from "@/lib/sightings";
@@ -29,7 +31,7 @@ export default function BibMobile() {
   const [stations, setStations] = useState([]);
   const [participants, setParticipants] = useState([]);
   const entry = useSightings(activeEventId);
-  const outbox = useOutbox();
+  const outbox = useOutbox(), me = useWho();
   const submitting = entry.busy;
   const reload = () => db.participants.filter({ event_id: activeEventId }).then(setParticipants).catch(() => {});
 
@@ -113,6 +115,7 @@ export default function BibMobile() {
       </div>
 
       <div className="mx-4 mb-3 empty:hidden"><Outbox event={activeEvent} stations={stations} sheet /></div>
+      <div className="mx-4 mb-3 empty:hidden"><BulletinBar eventId={activeEvent.id} stationId={stationIn(stations, me)?.id} callsign={me.callsign} /></div>
       <div className="mx-4 mb-3 empty:hidden"><SightingResult entry={entry} tz={activeEvent?.timezone} onUndone={reload} /></div>
       {inOut && !stationId && <p className="mx-4 mb-3 text-center text-sm text-amber-400">Choose a station to log in and out times.</p>}
 

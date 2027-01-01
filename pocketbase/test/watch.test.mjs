@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Who is late and who is overdue (app/src/lib/watch.js). No server needed.
-import { doubtfulStarts, duration, quietStations, silentStations, watchAll, watchRunner } from "../../app/src/lib/watch.js";
+import { doubtfulStarts, duration, lateOnes, quietStations, silentStations, watchAll, watchRunner } from "../../app/src/lib/watch.js";
 import { formatPace, parsePace } from "../../app/src/lib/pace.js";
 let failed = 0;
 const is = (what, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log((ok ? "PASS " : "FAIL ") + what + (ok ? "" : `: got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`)); if (!ok) failed++; };
@@ -33,6 +33,7 @@ is("race set to its expected pace", [w(own, 5, c).pace, w(own, 5, c).estimated],
 is("set to it, but it has none: own pace", [w(own, 5, { ...c, baseline_mph: 0 }).pace, w(own, 5, { ...c, baseline_mph: 0 }).estimated], [2, false]); }
 is("no pace to go by", w({}, 2, { ...race, baseline_mph: 0 }).level, "unknown");
 is("dropped", w({ ...out, status: "DNF" }, 9), null);
+is("the dot at Timing: late and overdue, not those who are all right for now", lateOnes(["overdue", "late", "checked", "long", "pinned", "in", "ok"].map((level) => ({ w: { level } }))).map((x) => x.w.level), ["overdue", "late"]);
 is("no race", watchRunner(out, undefined, [], t(9)), null);
 is("past the last stop", w({ ...out, current_stop_id: "s3", clock_mile: 27 }, 40).level, "end");
 const closed = course.map((s, i) => (i === 2 ? { ...s, cutoff: at(5) } : s));

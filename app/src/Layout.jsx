@@ -26,6 +26,7 @@ import { EventProvider, useEvent } from "@/components/EventContext";
 import { PinGateProvider, useAuth } from "@/components/PinGate";
 import { accessOf, isCopy, isModuleEnabled, modeFor, modeName, MODULES, NAMES, VIEW_ONLY } from "@/lib/modules";
 import { notRead } from "@/lib/bulletins";
+import { useLateDot } from "@/lib/useLateDot";
 import { PageContext, setMode, useMode } from "@/lib/mode";
 import { onWho, stationIn, who } from "@/lib/who";
 import { ManualButton } from "@/components/ManualWindow";
@@ -159,7 +160,7 @@ function LayoutInner({ children, currentPageName }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [dots, setDots] = useState({});        // page -> how many messages or requests nobody has acknowledged yet
+  const [counted, setDots] = useState({});        // page -> how many messages or requests nobody has acknowledged yet
   const { branding, sidebar } = useSite();
   const [sections, setSections] = useState(() => loadNavGroups(sidebar));
   useEffect(() => setSections(loadNavGroups(sidebar)), [sidebar]);
@@ -183,6 +184,8 @@ function LayoutInner({ children, currentPageName }) {
   if (wasOffline.current.page !== currentPageName) wasOffline.current = { page: currentPageName, offline };
   const closed = offline && ONLINE_PAGES.includes(currentPageName) && (currentPageName === TIMING_PAGE || wasOffline.current.offline);
   if (!offline) wasOffline.current.offline = false;
+  const late = useLateDot(activeEventId, races, accessOf(activeEvent, "BibWatch", mode) === "modify"), dots = { ...counted, BibWatch: late };
+  const waiting = visibleGroups.some((g) => g.items.some((i) => dots[i.page] > 0));          // for the menu button of a phone
   const pageDisabled = !!activeEvent && (isCopy(activeEvent) ? access === "off" : !!mode && off.has(currentPageName));
 
   const handleDragEnd = (result) => {
@@ -379,8 +382,9 @@ function LayoutInner({ children, currentPageName }) {
           <span className="text-sm font-bold text-white truncate">{`${branding.short} ${branding.app_short}`.trim()}</span>
         </div>
         <EventClock tz={activeEvent?.timezone} className="ml-auto mr-1 text-sm text-white" />
-        <button onClick={() => setMobileOpen(!mobileOpen)} aria-label={mobileOpen ? "Close menu" : "Open menu"} className="w-12 h-12 flex items-center justify-center text-gray-400 hover:text-white touch-manipulation">
+        <button onClick={() => setMobileOpen(!mobileOpen)} aria-label={mobileOpen ? "Close menu" : waiting ? "Open menu, something new" : "Open menu"} className="relative w-12 h-12 flex items-center justify-center text-gray-400 hover:text-white touch-manipulation">
           {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          {waiting && !mobileOpen && <span data-menu-dot className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-red-500 new-dot" />}
         </button>
       </div>
 

@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { Check, TriangleAlert } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Loader2, TriangleAlert } from "lucide-react";
+import { goBackStep } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { formatEventDateTime } from "@/lib/eventTime";
 import { useWho } from "@/lib/who";
@@ -9,15 +10,44 @@ const WHAT = { "deleted here": "Net control deleted it, and it was changed on th
 const words = (k) => k.replace(/_id$/, "").replace(/_/g, " ");
 const n = (x, one, many) => x > 0 && `${x.toLocaleString("en-US")} ${x === 1 ? one : many}`;
 
+const STEPS = [["prepare", "Preparing the work on this server"], ["files", "Sending documents"], ["send", "The main server checks it and saves it"], ["confirm", "No answer. Asking the main server whether it has it"], ["copy", "Making this server a copy again"]];
+const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+/** What is going on. It goes over as one package, so there are steps and a clock, and no percentage. usual: seconds that comparing took, which is the same work for the main server. */
+function Progress({ eventId, usual }) {
+  const [now, setNow] = useState({ step: "prepare" }), [seen, setSeen] = useState(["prepare"]), [s, setS] = useState(0), start = useRef(Date.now());
+  useEffect(() => {
+    let gone = false, busy = false;
+    const look = async () => {
+      setS(Math.round((Date.now() - start.current) / 1000));
+      if (busy) return;
+      busy = true;
+      try { const x = await goBackStep(eventId); if (!gone && x.step) { setNow(x); setSeen((l) => (l.includes(x.step) ? l : [...l, x.step])); } } catch { /* the answer to Go back itself says how it went */ }
+      busy = false;
+    };
+    const i = setInterval(look, 700); look();
+    return () => { gone = true; clearInterval(i); };
+  }, [eventId]);
+  const at = STEPS.findIndex(([k]) => k === now.step), list = STEPS.filter(([k], i) => (["files", "confirm"].includes(k) ? seen.includes(k) : true) || i === at);
+  return (
+    <div data-progress role="status" className="rounded-lg border border-cyan-500/30 bg-cyan-500/5 p-4 space-y-3">
+      <div className="flex items-baseline justify-between gap-3"><b className="text-white">Going back</b><span className="font-mono tabular-nums text-cyan-300">{clock(s)}</span></div>
+      <ol className="space-y-2">{list.map(([k, text]) => { const i = STEPS.findIndex(([x]) => x === k), done = i < at, on = i === at;
+        return <li key={k} data-step={k} data-state={done ? "done" : on ? "now" : "next"} className={`flex items-center gap-2 ${done ? "text-emerald-400" : on ? "text-white" : "text-gray-500"}`}>{done ? <Check className="w-4 h-4 flex-shrink-0" /> : on ? <Loader2 className="w-4 h-4 flex-shrink-0 animate-spin text-cyan-400" /> : <span className="w-4 h-4 flex-shrink-0 rounded-full border border-gray-600" />}<span>{text}{k === "files" && on && now.of > 0 ? `, ${now.n} of ${now.of}` : ""}</span></li>; })}</ol>
+      <p className="text-xs text-gray-400">{usual > 1 ? `Comparing took ${usual} seconds, and this takes a little longer. ` : ""}Leave this page open. If it breaks off, nothing is lost and nothing gets in twice.</p>
+    </div>);
+}
+
 /** Bring the work of net control back to the main server: first what would happen, then, when it was changed on both sides, which one counts, then all of it at once. */
 export default function GoBack({ event, steady, send, close }) {
   const { loadEvents } = useEvent(), { callsign } = useWho(), tz = event.timezone;
-  const [look, setLook] = useState(null), [answers, setAnswers] = useState({}), [busy, setBusy] = useState("look"), [error, setError] = useState(""), [done, setDone] = useState(null);
+  const [look, setLook] = useState(null), [answers, setAnswers] = useState({}), [busy, setBusy] = useState("look"), [error, setError] = useState(""), [done, setDone] = useState(null), usual = useRef(0);
   const ask = async (go) => {
     setBusy(go ? "go" : "look"); setError("");
+    const began = Date.now();
     try {
       const r = await send({ eventId: event.id, by: callsign, go, answers });
-      if (r.done) setDone(r); else setLook(r);
+      if (r.done) setDone(r); else { setLook(r); if (!go) usual.current = Math.round((Date.now() - began) / 1000); }
     } catch (e) { setError(e.message); }
     setBusy(""); loadEvents();
   };
@@ -48,6 +78,7 @@ export default function GoBack({ event, steady, send, close }) {
               {a.what === "changed" ? ["mine", "main"].map((side) => <Side key={side} a={a} side={side}>{a.fields.map((f) => <span key={f.name} className="block"><span className="text-gray-500">{words(f.name)}:</span> {show(f.name, f[side])}</span>)}</Side>)
                 : <><Side a={a} side="mine">{a.what === "deleted there" ? "Keep it, as changed" : "Delete it"}</Side><Side a={a} side="main">{a.what === "deleted there" ? "Leave it deleted" : "Keep it"}</Side></>}
             </div></fieldset>)}</div>}
+        {busy === "go" && <Progress eventId={event.id} usual={usual.current} />}
         {error && <p role="alert" className="text-red-400">{error}</p>}
         <div className="flex flex-wrap justify-end gap-3"><button type="button" onClick={close} disabled={busy === "go"} className="px-4 py-2 rounded-lg font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200 disabled:opacity-40">Stay here</button>
           {!look && !busy ? <button type="button" onClick={() => ask(false)} className="px-4 py-2 rounded-lg font-semibold bg-cyan-500 hover:bg-cyan-400 text-gray-950">Try again</button>

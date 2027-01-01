@@ -4,7 +4,7 @@ import { accessOf, MODULE_LABELS } from "@/lib/modules";
 import { DEFAULT_SECTIONS } from "@/lib/nav";
 import { arrange } from "@/lib/sidebar";
 import { useSite } from "@/lib/site";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useEffect } from "react";
 import { createPageUrl } from "@/utils";
 import { Radio, Users, MapPin, MessageSquare, Zap, ClipboardList, FileText, Shield } from "lucide-react";
@@ -20,13 +20,14 @@ const features = [
 
 export default function Landing() {
   const brand = useSite().branding;
-  const navigate = useNavigate();
+  const navigate = useNavigate(), { pathname } = useLocation();
   const { activeEvent } = useEvent(), mode = useMode(), { sidebar } = useSite();
   const can = (page) => accessOf(activeEvent, page, mode) !== "off";
   const start = can("Dashboard") ? "Dashboard" : arrange(DEFAULT_SECTIONS, sidebar).flatMap((g) => g.items).find((x) => MODULE_LABELS[x] && can(x)) || "Dashboard";
 
   useEffect(() => {
-    // When running as an installed PWA (standalone), redirect to the mobile volunteer entry
+    // Opened from the Home Screen: straight to Mobile Entry. Not when somebody comes here from a page (/Landing)
+    if (pathname !== "/") return;
     if (window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches) {
       navigate("/VolunteerMobile", { replace: true });
     }

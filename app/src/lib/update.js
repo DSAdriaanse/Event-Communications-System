@@ -54,7 +54,7 @@ export function requestParts(r, tz) {
 /**
  * All that a station should know now: { due: { bib: ms, 0 without a time, or -ms for MAYBE }, pos: { bib: "code WORD ms" } or null, MSG, GOT, REQ, CUT, ASG, FRQ: [text] }.
  * BUL, like MSG: [text]. since: when the update that this one starts from was made (ms), so that nothing after it is left out, however long ago.
- * rows: from watchAll (lib/watch.js). everyone: with the last known position of every runner.
+ * rows: from watchAll (lib/watch.js). everyone: with the last known position of every participant.
  */
 export function stateFor({ station, stations, rows, participants, races, stops, requests, logs, assignments, frequencies, forms, bulletins = [], everyone, since = Infinity, tz, t }) {
   const time = (iso) => (isNaN(Date.parse(iso)) ? "" : `${day(iso, tz)} ${clock(iso, tz)}`), line = (...parts) => parts.map(plain).filter(Boolean).join(" | "), old = (a, b) => (a < b ? -1 : 1);
