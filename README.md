@@ -246,7 +246,7 @@ Optional. A second ECS, such as a Raspberry Pi at net control, keeps a copy of e
 - The last 3 copies are kept, and one of each hour for 12 hours. An admin can save those as an event file: a way back after a mistake on the main server.
 - A copy waits for an admin when the event suddenly has less than half of its records, or when the backup server has that event already and not as a copy.
 - Both servers need the same version of ECS. If not, the last copy stays and it says so.
-- A copy has names, phone numbers and the event's PIN. Delete it after the event. If the backup server is lost: **Take the key back**, and change the PINs. The key only reads, and only events that are switched on.
+- A copy has names, phone numbers and the event's PIN. Delete it after the event. If the backup server is lost: **Take the key back**, and change the PINs. The key only opens events that are switched on: to copy them, and to bring net control's work back.
 
 #### Working on the backup server
 

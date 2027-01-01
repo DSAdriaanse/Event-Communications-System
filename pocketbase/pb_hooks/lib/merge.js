@@ -151,8 +151,11 @@ function merge(tx, eventId, w, answers) {
       if (c === "participants" && put.indexOf("bib_number") >= 0) { set(c, id, "bib_key", ""); settle.push(id); }
       if (put.length) tally("changed", c);
     });
+    // thousands of them after a long outage: looked up and saved together
+    const words = (k) => { const l = arrayOf(new DynamicModel({ v: "" })), o = {}; if (r.added.length) { tx.db().newQuery(`SELECT \`${k}\` AS v FROM \`${c}\` WHERE ${key(c)} = {:e}`).bind({ e: eventId }).all(l); l.forEach((x) => { if (x.v) o[x.v] = true; }); } return o; };
+    const there = words("id"), sent = c === "arrivals" || c === "participant_status_updates" ? words("client_id") : {}, rows = [];
     r.added.forEach((mine) => {
-      const id = val(c, mine, "id"), is = now(c, id);
+      const id = val(c, mine, "id"), is = there[id] ? now(c, id) : null;
       note(c, mine);
       if (is) {
         // it came before: from the other backup server, or the answer was lost then
@@ -161,8 +164,8 @@ function merge(tx, eventId, w, answers) {
         return;
       }
       const taken = {
-        arrivals: () => val(c, mine, "client_id") && has(c, "client_id = {:v}", { v: val(c, mine, "client_id") }),
-        participant_status_updates: () => val(c, mine, "client_id") && has(c, "client_id = {:v}", { v: val(c, mine, "client_id") }),
+        arrivals: () => sent[val(c, mine, "client_id")],
+        participant_status_updates: () => sent[val(c, mine, "client_id")],
         relay_phones: () => has(c, "(prefix = {:v} || (station_id = {:s} && device = {:d}))", { v: val(c, mine, "prefix"), s: val(c, mine, "station_id"), d: val(c, mine, "device") }),
       }[c];
       if (taken && taken()) return;
@@ -170,9 +173,11 @@ function merge(tx, eventId, w, answers) {
       if (c === "relay_forms") while (has(c, "code = {:v}", { v: row[at(c, "code")] })) row[at(c, "code")] += "P";
       // net control's numbers are the ones that stations got
       if (c === "station_updates") { const o = has(c, "station_id = {:s} && number = {:n}", { s: val(c, mine, "station_id"), n: val(c, mine, "number") }); if (o) remove(c, o.id); }
-      insert(c, row); tally("added", c);
+      if (["relay_phones", "relay_forms", "station_updates"].indexOf(c) >= 0) insert(c, row); else rows.push(row);          // those are compared with each other
+      tally("added", c);
       if (c === "participants") settle.push(id);
     });
+    if (rows.length) run(`INSERT INTO \`${c}\` (${list(c)}) SELECT ${col(c).map((_, i) => `json_extract(value, '$[${i}]')`).join(", ")} FROM json_each({:r})`, { r: JSON.stringify(rows) });
   });
 
   // ---- 3. one record per bib

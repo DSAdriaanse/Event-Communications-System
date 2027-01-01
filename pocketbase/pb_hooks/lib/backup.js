@@ -130,8 +130,9 @@ function call(src, path, body, seconds) {
   try { r = $http.send({ url: src.url + path, method: body ? "POST" : "GET", timeout: seconds || 30, headers: { Authorization: `Bearer ${src.key}`, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }); }
   catch (err) { console.log("[ecs] backup:", String(err)); throw new Error(`${host(src.url)} does not answer.`); }
   if (r.statusCode === 401) { const err = new Error("The main server does not accept this key."); err.refused = true; throw err; }
+  if (r.statusCode === 413) { const err = new Error(`${host(src.url)} does not take something this large. A document can be about 14 MB there: make larger ones smaller, or delete them here and add them there.`); err.refused = true; throw err; }
   if (r.statusCode === 404 && path.indexOf("/file") < 0) throw new Error("The main server has an older version of ECS. Update it first.");
-  if (r.statusCode !== 200) { const err = new Error((r.json && r.json.message) || `${host(src.url)} answered ${r.statusCode}.`); err.refused = r.statusCode >= 400 && r.statusCode < 500 && !!r.json; throw err; }
+  if (r.statusCode !== 200) { const err = new Error((r.json && r.json.message) || `${host(src.url)} answered ${r.statusCode}.`); err.refused = r.statusCode >= 400 && r.statusCode < 500 && !!r.json; err.busy = r.statusCode === 504; throw err; }
   return r;
 }
 function ask(src, path, body, seconds) {
@@ -516,9 +517,10 @@ function back(e) {
       if (!b.go) throw new BadRequestError(String(err.message || err));
       if (err.refused) { again(); throw new BadRequestError(String(err.message || err)); }
       // no answer: it may have arrived all the same
-      for (let i = 0; i < 3 && !out; i++) {
+      // No connection: three tries. It answers, but is still busy with it: as long as that may take.
+      for (let gone = 0, until = Date.now() + 5 * MINUTE; gone < 3 && Date.now() < until && !out;) {
         sleep(1500);
-        try { const was = settleLast(src, id); out = was ? { done: true, ...was } : { missed: true }; } catch (_) { /* still no connection */ }
+        try { const was = settleLast(src, id); out = was ? { done: true, ...was } : { missed: true }; } catch (err2) { if (err2.busy) gone = 0; else gone++; }
       }
       if (out && out.done) { copyAgain(id); return e.json(200, out); }
       if (!out) $app.runInTransaction((tx) => { const row = rowOf(tx, id); row.set("state", "local"); tx.save(row); });          // the package is remembered, and asked for next time
