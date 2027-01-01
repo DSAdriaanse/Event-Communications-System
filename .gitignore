@@ -1,4 +1,4 @@
-# Base44 export contains personal data (names, phones, e-mails) - never commit it
+# Exports contain personal data (names, phones, e-mails): never commit them. migration/ was the import from the app before this one
 migration/base44-export/
 migration/*.csv
 

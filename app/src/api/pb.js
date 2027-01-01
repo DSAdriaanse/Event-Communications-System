@@ -52,7 +52,4 @@ export async function fetchPublicEvents() {
   return res.json();
 }
 
-export const isSignedIn = () => pb.authStore.isValid;
-export const signOut = () => pb.authStore.clear();
-
 export default pb;

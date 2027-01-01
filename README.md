@@ -45,11 +45,6 @@ addresses. The supplied proxy config sets that header to the connecting address 
 
 To remove instances later: `bash deploy/uninstall-instances.sh` lists every instance on the server and removes the ones you pick.
 
-## Importing data from the legacy Base44 deployment (optional, one time)
-
-See [`migration/README.md`](migration/README.md). Place the exported CSVs in `migration/base44-export/` (git-ignored) and run
-the importer from any computer with Node 18 or later. Ids and timestamps are preserved.
-
 ## How it works
 
 ### Authentication (PIN model, now enforced by the server)

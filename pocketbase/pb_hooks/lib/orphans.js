@@ -1,8 +1,7 @@
 // Links between ECS records, and what to do when the record they point at is gone.
 //
 // Only `event_id` is a real PocketBase relation (deleting an event deletes everything under it).
-// The links below are plain text ids, which the database does not enforce. Base44 never enforced
-// them either, so deleted records left dead links behind. This module keeps them clean:
+// The links below are plain text ids, which the database does not enforce. This module keeps them clean:
 //
 //   onDelete(app, record)   runs when a record is deleted, inside the same transaction:
 //                           links that point at it are cleared, and rows that make no sense
