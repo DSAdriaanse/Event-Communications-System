@@ -29,6 +29,7 @@ const COLLECTIONS = {
   relayForms: 'relay_forms',
   reviews: 'reviews',
   stationUpdates: 'station_updates',
+  backupCopies: 'backup_copies',
 };
 
 // the order from the Positions and Frequencies pages, wherever a page does not ask for another one
@@ -73,12 +74,12 @@ function buildFilter(query) {
 
 // The page that is open is only to read in this mode (Layout.jsx). Its buttons are hidden, and this is for the one that was forgotten.
 // What people enter (lib/outbox.js) never comes through here: it is always taken.
-let reading = false;
+let reading = false;         // false | true | 'copy': an event on the backup server
 export const setReading = (on) => { reading = on; };
 function mayEdit(quiet) {
   if (!reading) return;
-  if (!quiet) window.dispatchEvent(new CustomEvent('ecs-not-saved', { detail: 'read' }));
-  throw Object.assign(new Error('This page is read only in your mode. Switch the mode in the sidebar to change it.'), { status: 0 });
+  if (!quiet) window.dispatchEvent(new CustomEvent('ecs-not-saved', { detail: reading === 'copy' ? 'copy' : 'read' }));
+  throw Object.assign(new Error(reading === 'copy' ? 'This event is a copy from the main server. It can only be read here.' : 'This page is read only in your mode. Switch the mode in the sidebar to change it.'), { status: 0 });
 }
 
 /**
@@ -349,3 +350,11 @@ export async function everythingReport(eventId) {
 
 /** The key of the event's AI connector (admins), "" when it is off. on: true makes a new one, false turns it off. */
 export const aiKey = async (eventId, on) => (await (on === undefined ? ask(`/api/ecs/ai-key?eventId=${eventId}`) : ask('/api/ecs/ai-key', { eventId, on }))).key;
+
+// ---------------------------------------------------------------- the backup server (server: lib/backup.js). Admins only
+/** { now, main, source, round, copies } */
+export const backupStatus = () => ask('/api/ecs/backup/status');
+/** "key" { on } -> { key }. "source" { on, url, key, every } and "run" { allow } -> the status */
+export const changeBackup = (what, body) => ask(`/api/ecs/backup/${what}`, body);
+/** One of the copies that are kept, as an event file. */
+export const backupCopyFile = async (id) => { const { head, records } = await ask(`/api/ecs/backup/older?id=${id}`); return toFile(head, records); };

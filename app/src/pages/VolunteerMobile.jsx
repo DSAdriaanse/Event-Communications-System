@@ -548,7 +548,7 @@ function MobileApp({ session, onLogout }) {
       <div className="flex-1 overflow-y-auto px-4 py-4 pb-10">
         <Outbox tz={event?.timezone} event={event} stations={stations} stationId={session.stationId} sheet className="mb-3" />
         {(mobileOff || visibleTabs.length === 0) && (
-          <p className="text-center text-sm text-gray-500 py-10">{mobileOff ? "Mobile entry is not enabled for this event." : "No mobile entry features are enabled for this event."}</p>
+          <p className="text-center text-sm text-gray-500 py-10">{event?.copy ? "This is the backup server, with a copy of the event. Nothing can be entered here." : mobileOff ? "Mobile entry is not enabled for this event." : "No mobile entry features are enabled for this event."}</p>
         )}
         {tabOk("bib") && tab === "bib" && <BibEntryTab event={event} races={races} stations={stations} participants={participants} activeEventId={session.eventId} setParticipants={setParticipants} lockedStationId={session.stationId || null} lockedCallsign={session.callsign || null} />}
         {tabOk("request") && tab === "request" && <ResourceRequestTab stations={stations} operators={operators} activeEventId={session.eventId} lockedStationId={session.stationId || null} lockedCallsign={session.callsign || null} />}

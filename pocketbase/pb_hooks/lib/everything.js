@@ -4,7 +4,7 @@
 const SAVED = "when and by whom the record was saved, not what it says", ID = "an id; the name is printed", SELF = "ECS keeps it for itself", MAP = "a color or shape on the map";
 const COMMON = { id: ID, event_id: ID, created_date: SAVED, updated_date: SAVED, created_by: SAVED };
 const NOT_PRINTED = {
-  events: { id: ID, created_date: SAVED, updated_date: SAVED, created_by: SAVED, pin: "a secret", report_key: "a secret", ai_key: "a secret", date: "from before there was a start and an end; printed when these are empty", disabled_modules: "how the screens are arranged", module_access: "how the screens are arranged" },
+  events: { id: ID, created_date: SAVED, updated_date: SAVED, created_by: SAVED, pin: "a secret", report_key: "a secret", ai_key: "a secret", date: "from before there was a start and an end; printed when these are empty", disabled_modules: "how the screens are arranged", module_access: "how the screens are arranged", backup: "a setting of this server" },
   aide_stations: { ...COMMON, primary_frequency_id: ID, backup_frequency_id: ID, sort_order: "the order of the list" },
   frequencies: { ...COMMON, sort_order: "the order of the list" },
   operators: COMMON,

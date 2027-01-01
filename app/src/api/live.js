@@ -35,7 +35,8 @@ function update() {
   watchers.forEach((f) => f(v));
 }
 
-function resync() {
+/** Every page fetches again. */
+export function resync() {
   resyncers.forEach((f) => { try { f(); } catch (err) { console.error(err); } });
 }
 

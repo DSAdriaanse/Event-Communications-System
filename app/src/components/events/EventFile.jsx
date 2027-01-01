@@ -4,7 +4,7 @@ import { exportEvent, importEvent } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { useAuth } from "@/components/PinGate";
 import { formatEventDateTime } from "@/lib/eventTime";
-import { countsOf, isEdited, readFile } from "@/lib/transfer";
+import { countsOf, downloadEventFile, isEdited, readFile } from "@/lib/transfer";
 
 const card = "bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-3";
 const main = "flex items-center gap-2 px-4 py-2 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-gray-950 font-semibold rounded-lg text-sm";
@@ -21,10 +21,8 @@ export default function EventFile() {
   const run = async (fn) => { setError(""); setDone(""); setBusy("Starting"); try { await fn(); } catch (e) { setError(e.message); } setBusy(""); };
 
   const save = () => run(async () => {
-    const f = await exportEvent(activeEvent.id, setBusy), a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(f, null, 1)], { type: "application/json" }));
-    a.download = `ECS ${activeEvent.name.replace(/[^\p{L}\p{N} ._-]/gu, "")} ${f.exported_at.slice(0, 10)}.json`;
-    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    const f = await exportEvent(activeEvent.id, setBusy);
+    downloadEventFile(f, f.exported_at.slice(0, 10));
     setDone(`Saved: the event and ${total(countsOf(f))} records.`);
   });
   const choose = async (x) => {

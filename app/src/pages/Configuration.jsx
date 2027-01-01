@@ -1,4 +1,5 @@
 import AdminPin from "@/components/configuration/AdminPin";
+import BackupServer from "@/components/configuration/BackupServer";
 import BrandingSettings from "@/components/configuration/BrandingSettings";
 import ListSettings from "@/components/configuration/ListSettings";
 import SidebarSettings from "@/components/configuration/SidebarSettings";
@@ -18,6 +19,7 @@ export default function Configuration() {
         <SidebarSettings />
         <ListSettings />
         <IntegrationSettings />
+        <BackupServer />
         <AdminPin />
         <OrphanCheck />
       </div>

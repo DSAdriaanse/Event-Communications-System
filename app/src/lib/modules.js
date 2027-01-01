@@ -35,6 +35,8 @@ export function accessTable(event) {
 }
 /** What this mode does with a page: "off" | "read" | "modify". mode "": an admin, who has everything. */
 export function accessOf(event, page, mode) {
+  if (event?.copy && page === "BibMobile") return "off";
+  if (event?.copy && STANDARD_ACCESS[page]) return ENTRY_ONLY.includes(page) || (mode && accessTable(event)[page][mode] === "off") ? "off" : "read";     // on the backup server
   if (!mode) return "modify";
   if (!STANDARD_ACCESS[page]) return mode === "crew" && ["Events", "APIInterface"].includes(page) ? "off" : "modify";
   return accessTable(event)[page][mode];

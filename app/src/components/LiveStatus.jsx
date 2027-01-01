@@ -12,7 +12,7 @@ export default function LiveStatus() {
   const today = copy && formatEventDate(copy.at, copy.tz) === formatEventDate(new Date().toISOString(), copy.tz);
   const mode = useWorkOffline();
   const [refused, setRefused] = useState(0), [readOnly, setReadOnly] = useState(false);
-  useEffect(() => { let t; const f = (e) => { setReadOnly(e.detail === "read"); setRefused(Date.now()); clearTimeout(t); t = setTimeout(() => setRefused(0), 10000); }; window.addEventListener("ecs-not-saved", f); return () => { clearTimeout(t); window.removeEventListener("ecs-not-saved", f); }; }, []);
+  useEffect(() => { let t; const f = (e) => { setReadOnly(e.detail || false); setRefused(Date.now()); clearTimeout(t); t = setTimeout(() => setRefused(0), 10000); }; window.addEventListener("ecs-not-saved", f); return () => { clearTimeout(t); window.removeEventListener("ecs-not-saved", f); }; }, []);
   const [show, setShow] = useState(null);      // null | "lost" | "back"
   const warned = useRef(false);
   useEffect(() => {
@@ -30,7 +30,7 @@ export default function LiveStatus() {
   // the page moves down by the height of the bar (see index.css), so it covers nothing
   useEffect(() => { document.documentElement.classList.toggle("offline", lost); return () => document.documentElement.classList.remove("offline"); }, [lost]);
   const notSaved = refused > 0 && (
-    <div role="alert" data-not-saved className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[10002] w-[92vw] max-w-md px-4 py-3 rounded-xl text-sm shadow-xl print:hidden bg-red-600 text-white">{readOnly ? <><b>Not saved: this page is read only in your mode.</b> Switch the mode in the sidebar to change it.</> : <><b>Not saved: {mode === "on" ? "you are working offline" : "no connection"}.</b> Changes to what others also use do not wait on this device. Try again when you are back online.</>}</div>
+    <div role="alert" data-not-saved className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[10002] w-[92vw] max-w-md px-4 py-3 rounded-xl text-sm shadow-xl print:hidden bg-red-600 text-white">{readOnly === "copy" ? <><b>Not saved.</b> This event is a copy from the main server, and can only be read here.</> : readOnly ? <><b>Not saved: this page is read only in your mode.</b> Switch the mode in the sidebar to change it.</> : <><b>Not saved: {mode === "on" ? "you are working offline" : "no connection"}.</b> Changes to what others also use do not wait on this device. Try again when you are back online.</>}</div>
   );
   const asOf = copy && <span data-as-of className="font-normal">As of {(today ? formatEventTime : formatEventDateTime)(copy.at, copy.tz, false)}</span>;
   if (mode) return (<>{notSaved}

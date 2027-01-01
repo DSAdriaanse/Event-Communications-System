@@ -32,7 +32,7 @@ const ours = cols.filter((c) => c.fields.some((f) => f.name === "event_id" && f.
 check(ours.map((c) => c.name).sort().join() === Object.keys(file.records).sort().join(), "every collection of an event is in the file", [ours.map((c) => c.name), Object.keys(file.records)]);
 check(ours.every((c) => file.records[c.name].length), "the test event has something in each of them: add to full-event.mjs what is new", ours.filter((c) => !file.records[c.name].length).map((c) => c.name));
 for (const c of [...ours, cols.find((x) => x.name === "events")]) {
-  const own = c.name === "events" ? [file.event] : file.records[c.name], left = c.fields.map((f) => f.name).filter((f) => !(f in own[0]) && !["report_key", "ai_key"].includes(f));
+  const own = c.name === "events" ? [file.event] : file.records[c.name], left = c.fields.map((f) => f.name).filter((f) => !(f in own[0]) && !["report_key", "ai_key", "backup"].includes(f));
   if (left.length) check(false, `${c.name}: every field`, left);
 }
 check(!JSON.stringify(file).includes((await call("GET", `/api/ecs/report-key?eventId=${ev.id}`, admin)).j.key), "not the key of the report links");
