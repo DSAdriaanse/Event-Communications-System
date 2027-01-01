@@ -1,9 +1,9 @@
-// Backend "functions" for ECS (export/import, e-mail, APRS.fi, printable reports).
+// E-mail, APRS.fi and the printable reports.
 //
-//   sendICSEmail            -> POST /api/functions/sendICSEmail      (SMTP instead of Brevo)
+//   sendICSEmail            -> POST /api/functions/sendICSEmail
 //   aprsFiTracker           -> POST /api/functions/aprsFiTracker  + cron every 5 minutes
 //   generatePrintableReport -> GET  /api/functions/generatePrintableReport?eventId=&reportType=
-//   nightlyCleanup          -> obsolete: events->children are now FK cascade deletes
+//   everything              -> GET  /api/ecs/everything?eventId=
 //
 // Every handler is plain synchronous goja code (no async/await, no fetch -> $http.send).
 
@@ -76,7 +76,7 @@ function err(e, status, message) {
 
 const APRS_COOLDOWN_MS = 5 * 60 * 1000;
 
-/** The aprs.fi key: set by an admin in the app (Events > Integrations), else the env file's APRS_FI_API_KEY. */
+/** The aprs.fi key: set by an admin in the app (ECS Configuration), else the env file's APRS_FI_API_KEY. */
 function aprsKey() {
   try {
     const v = $app.findFirstRecordByData("app_config", "key", "aprs_api_key").getString("value").trim();
@@ -87,7 +87,7 @@ function aprsKey() {
 
 function aprsFiTracker() {
   const key = aprsKey();
-  if (!key) return { status: 200, body: { skipped: true, reason: "No aprs.fi API key set (an admin can add it under Events > Integrations)" } };
+  if (!key) return { status: 200, body: { skipped: true, reason: "No aprs.fi API key set (an admin can add it under ECS Configuration)" } };
 
   // 1. cooldown — only one real APRS.fi call per 5 minutes, no matter how many browsers ask
   let lastRun = null;
@@ -253,16 +253,7 @@ function reportKey(e) {
 }
 
 function generatePrintableReport(e) {
-  let eventId; let reportType; let key;
-  if (e.request.method === "GET") {
-    const q = e.request.url.query();
-    eventId = q.get("eventId") || q.get("eventid");
-    reportType = q.get("reportType") || q.get("reportid");
-    key = q.get("key");
-  } else {
-    const b = body(e);
-    eventId = b.eventId; reportType = b.reportType; key = b.key;
-  }
+  const q = e.request.url.query(), eventId = q.get("eventId") || q.get("eventid"), reportType = q.get("reportType") || q.get("reportid"), key = q.get("key");
   if (!eventId || !reportType) return err(e, 400, "Missing required fields: eventId and reportType");
 
   // Same answer for an unknown event and a wrong key, so the link cannot be used to probe for events.

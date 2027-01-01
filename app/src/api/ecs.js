@@ -132,7 +132,6 @@ function entity(name) {
     create: async (data) => norm(await online((o) => c().create(cleanBody(data, true, col), o), false, '', col)),
     update: async (id, data, { quiet } = {}) => norm(await online((o) => c().update(id, cleanBody(data, false, col), o), quiet, id, col)),
     delete: async (id) => { await online((o) => c().delete(id, o), false, id, col); return { success: true }; },
-    bulkCreate: async (rows) => Promise.all((rows || []).map((r) => c().create(cleanBody(r, true, col)).then(norm))),
     /**
      * Realtime: returns an unsubscribe function synchronously. callback({type, id, data}).
      * type is create | update | delete, or "resync" (no id, no data) when changes may have been missed: fetch again.

@@ -452,7 +452,7 @@ cmd_setup() {
   echo "Site:            http$([ "$TLS" = yes ] && echo s)://$DOMAIN   (app listens on $LISTEN:$PORT)"
   echo "Admin UI:        http$([ "$TLS" = yes ] && echo s)://$DOMAIN/_/"
   [ -n "$SUPERUSER_PW" ] && echo "Superuser login: $SUPERUSER_EMAIL / $SUPERUSER_PW   (shown once; change it in the admin UI)"
-  [ -n "$NEW_PIN" ] && echo "Admin PIN:       $NEW_PIN   (first login to the app, shown once; change it under Events > Admin PIN)"
+  [ -n "$NEW_PIN" ] && echo "Admin PIN:       $NEW_PIN   (first login to the app, shown once; change it under ECS Configuration)"
   if [ "$MODE" = proxy ]; then
     local conf; conf="$(dirname "$ENV_FILE")/nginx-proxy.conf"
     sed -e "s|__DOMAIN__|$DOMAIN|g" -e "s|__BACKEND__|$(backend_address)|g" "$STAGE/deploy/nginx.conf" > "$conf"
@@ -474,13 +474,12 @@ PROXY
 
 Next:
   1. Optional: edit $ENV_FILE (mail sender), then:  systemctl restart $NAME
-     (the aprs.fi key and the map tile server are set in the app by an admin, on the Events page)
+     (the aprs.fi key and the map tile server are set in the app by an admin, under ECS Configuration)
   2. Mail (bulletins, ICS forms) needs an SMTP server: set it in https://$DOMAIN/_/ under Settings > Mail settings, unless you passed --smtp-host.
-  3. To bring over data from the old app, from your laptop:  node migration/import-base44.mjs --json <export.json> --url https://$DOMAIN --email <superuser> --password '...' --dry-run
-  4. Harden SSH once your key login works: PasswordAuthentication no, PermitRootLogin no in /etc/ssh/sshd_config.d/
-  5. Copy $BACKUP_DIR off this machine regularly.
+  3. Harden SSH once your key login works: PasswordAuthentication no, PermitRootLogin no in /etc/ssh/sshd_config.d/
+  4. Copy $BACKUP_DIR off this machine regularly.
 NEXT
-  [ "$MODE" = proxy ] || echo "  6. At a cloud provider (AWS, for example), also open ports 80 and 443 in the provider's own firewall."
+  [ "$MODE" = proxy ] || echo "  5. At a cloud provider (AWS, for example), also open ports 80 and 443 in the provider's own firewall."
   [ "$TLS" = yes ] || https_failed
 }
 

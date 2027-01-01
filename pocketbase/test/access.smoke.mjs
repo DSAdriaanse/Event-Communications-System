@@ -58,7 +58,6 @@ check((await call("GET", url("nosuchevent0000", keyA))).s === 403, "unknown even
 const ok = await call("GET", url(a.id, keyA));
 check(ok.s === 200 && String(ok.j).includes("555-0100"), "report with the key opens without a login");
 check((await call("GET", url(a.id), ta)).s === 200 && (await call("GET", url(a.id), tb)).s === 403, "a session works for its own event only");
-check((await call("POST", "/api/functions/generatePrintableReport", null, { eventId: a.id, reportType: 3 })).s === 403, "same by POST");
 await call("PATCH", rec("events", a.id), admin, { new_pin: "9999" });
 check((await call("GET", url(a.id, keyA))).s === 403, "changing the PIN cancels old report links");
 check((await login("event", "8264", a.id)).s === 401 && (await login("event", "9999", a.id)).s === 200, "and the new PIN is the one that works");

@@ -64,7 +64,6 @@ routerAdd("POST", "/api/ecs/import/finish", (e) => require(`${__hooks}/lib/trans
 // the event's report key (?key=...), which signed-in users get from the route below. A session works too.
 routerAdd("GET", "/api/ecs/report-key", (e) => require(`${__hooks}/lib/functions.js`).reportKey(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/functions/generatePrintableReport", (e) => require(`${__hooks}/lib/functions.js`).generatePrintableReport(e));
-routerAdd("POST", "/api/functions/generatePrintableReport", (e) => require(`${__hooks}/lib/functions.js`).generatePrintableReport(e));
 
 routerAdd("GET", "/api/ecs/everything", (e) => require(`${__hooks}/lib/functions.js`).everything(e), REQUIRE_AUTH);
 
@@ -83,7 +82,7 @@ cronAdd("ecs_aprs_fi", "*/5 * * * *", () => {
 // ---------------------------------------------------------------- orphaned links
 // Deleting a station, frequency, operator, participant or log entry clears the links that pointed at
 // it (and deletes a participant's status updates), in the same transaction as the delete.
-// See lib/orphans.js. A nightly job repairs anything older (data imported from Base44, say).
+// See lib/orphans.js. A nightly job repairs anything older.
 onRecordDeleteExecute((e) => {
   require(`${__hooks}/lib/orphans.js`).onDelete(e.app, e.record);
   e.next();
