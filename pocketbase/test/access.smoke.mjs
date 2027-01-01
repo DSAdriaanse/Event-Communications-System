@@ -22,6 +22,10 @@ const mk = async (name, pin) => (await call("POST", rec("events"), admin, { name
 const a = await mk("Access test A", "8264"), b = await mk("Access test B", "5551");
 await call("POST", rec("operators"), admin, { event_id: a.id, callsign: "TEST1", full_name: "Made Up", phone: "555-0100" });
 const ta = (await login("event", "8264", a.id)).j.token, tb = (await login("event", "5551", b.id)).j.token;
+{ // the collection that PocketBase makes by itself, which ECS does not use
+  const made = await call("POST", rec("users"), null, { email: "made.up@example.invalid", password: "made-up-123", passwordConfirm: "made-up-123" });
+  check(made.s === 404, `there is no collection "users" (${made.s})`);
+}
 check(!!admin && !!ta && !!tb, "admin and both event logins work");
 
 console.log("--- PINs");

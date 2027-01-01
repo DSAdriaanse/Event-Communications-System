@@ -174,6 +174,24 @@ install_service() {
   systemctl enable "$NAME" >/dev/null
 }
 
+# A site that was set up before compression was in nginx.conf gets those lines on an update. The rest of the file stays as it is: certbot and
+# people write in it too. When Nginx does not accept the result, the old file comes back. Never a reason for an update to fail.
+add_compression() {
+  local site="${NGINX_DIR:-/etc/nginx}/sites-available/$NAME" old new
+  [ -f "$site" ] || return 0                       # a proxy on another machine
+  ! grep -q 'gzip_types' "$site" || return 0
+  say "Turning on compression in Nginx"
+  old=$(mktemp); new=$(mktemp)
+  cp "$site" "$old"
+  awk 'NR == FNR { if (/# Compression/) on = 1; if (on) block = block $0 "\n"; if (/# end of compression/) on = 0; next }
+       /^[ \t]*client_max_body_size/ && !done { printf "%s\n", block; done = 1 } { print }' "$STAGE/deploy/nginx.conf" "$site" > "$new"
+  if ! grep -q 'gzip_types' "$new"; then warn "No place found for it in $site. Copy the lines under 'Compression' from deploy/nginx.conf into its server block."
+  elif cat "$new" > "$site" && nginx -t >/dev/null 2>&1 && systemctl reload nginx; then :
+  else cat "$old" > "$site"; warn "Nginx did not accept compression. Its settings are as they were before."; fi
+  rm -f "$old" "$new"
+  return 0
+}
+
 install_nginx() {
   say "Configuring Nginx for $DOMAIN (app on 127.0.0.1:$PORT)"
   sed -e "s|__DOMAIN__|$DOMAIN|g" -e "s|__BACKEND__|127.0.0.1:$PORT|g" "$STAGE/deploy/nginx.conf" > "/etc/nginx/sites-available/$NAME"
@@ -438,7 +456,7 @@ cmd_setup() {
   if [ "$MODE" = proxy ]; then
     local conf; conf="$(dirname "$ENV_FILE")/nginx-proxy.conf"
     sed -e "s|__DOMAIN__|$DOMAIN|g" -e "s|__BACKEND__|$(backend_address)|g" "$STAGE/deploy/nginx.conf" > "$conf"
-    printf '%s {\n    reverse_proxy %s {\n        flush_interval -1\n    }\n}\n' "$DOMAIN" "$(backend_address)" > "$(dirname "$ENV_FILE")/Caddyfile-proxy.conf"
+    printf '%s {\n    encode gzip\n    reverse_proxy %s {\n        flush_interval -1\n    }\n}\n' "$DOMAIN" "$(backend_address)" > "$(dirname "$ENV_FILE")/Caddyfile-proxy.conf"
     cat <<PROXY
 
 On the reverse proxy server:
@@ -470,7 +488,7 @@ main() {
   local cmd=${1:-}; shift || true
   case "$cmd" in
     setup)   need_root "$cmd" "$@"; cmd_setup "$@" ;;
-    release) need_root "$cmd" "$@"; do_release ;;
+    release) need_root "$cmd" "$@"; do_release; add_compression ;;
     *) die "usage: server.sh {setup|release} ..." ;;
   esac
 }

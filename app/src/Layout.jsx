@@ -219,9 +219,8 @@ function LayoutInner({ children, currentPageName }) {
       } catch { /* offline: keep the last count */ }
     };
     loadUnackedCount();
-    // Refresh every 10 seconds
-    const interval = setInterval(loadUnackedCount, 10000);
-    // Subscribe to real-time updates
+    // live updates keep it right; once a minute in case one was missed
+    const interval = setInterval(loadUnackedCount, 60000);
     const refresh = steady(loadUnackedCount);
     const offs = [db.eventLogs.subscribe(refresh), db.resourceRequests.subscribe(refresh), db.reviews.subscribe(refresh)];
     return () => {

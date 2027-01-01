@@ -96,6 +96,9 @@ At the end setup prints a ready-to-paste Nginx site and saves it as `/etc/ecs/ng
 - request bodies of at least 8 MB (`client_max_body_size 20m;` in the supplied Nginx config), because map overlay uploads (GPX/KML) can be several MB;
 - `X-Forwarded-For` set to the connecting address, never appended to. ECS trusts the leftmost entry for its PIN-login rate limit, so a client must not be able to send its own.
 
+The supplied config also compresses the app and its lists (`gzip_types`; Caddy: `encode gzip`), which matters on a weak cell link. With Nginx on the app server, an update adds
+this to a site that was set up before. On a proxy of your own, copy those lines from `deploy/nginx.conf`.
+
 The app uses a single SQLite database, so run exactly one app server behind the proxy. The proxy can be shared, but the app cannot be load balanced.
 
 ### Second instance on the same server
