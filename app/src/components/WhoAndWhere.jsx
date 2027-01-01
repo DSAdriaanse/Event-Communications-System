@@ -13,7 +13,7 @@ import { keepStations, setWho, stationIn, useWho } from "@/lib/who";
 const OTHER = "*";
 const field = "w-full bg-gray-800 border border-cyan-500/40 rounded-md px-2 py-1 text-xs text-white focus:outline-none focus:border-cyan-500";
 
-/** "Operator: TEST100 (edit)", "Station: Casa Blanca (edit)" and the mode in the sidebar. */
+/** "Operator: TEST100 (edit)", "Station: Casa Blanca (edit)" and "Mode: Net Control (edit)" in the sidebar. */
 export default function WhoAndWhere({ eventId, className = "px-3" }) {
   const me = useWho();
   const [lists, setLists] = useState({ stations: [], operators: [] });
@@ -58,14 +58,13 @@ export default function WhoAndWhere({ eventId, className = "px-3" }) {
       <option value="">No operator</option>{lists.operators.map((o) => <option key={o.id} value={o.callsign}>{o.callsign}{o.full_name ? ` - ${o.full_name}` : ""}</option>)}{stranger && <option value={me.callsign}>{me.callsign} (not on the list)</option>}<option value={OTHER}>Someone else...</option></select>;
   const place = <select aria-label="Station of this device" autoFocus value={station?.id || ""} className={field} onBlur={() => setEdit("")} onChange={(e) => change({ station: lists.stations.find((s) => s.id === e.target.value) || null })}>
     <option value="">No station</option>{lists.stations.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>;
+  const modes = <select aria-label="Mode" autoFocus value={mode} className={field} onBlur={() => setEdit("")} onChange={(e) => { setMode(e.target.value, isAdmin); setEdit(""); }}>
+    {isAdmin && <option value="">Admin</option>}{MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>;
   return (
     <div className={`${className} py-1.5 border-b border-gray-800`}>
       {row("operator", "Operator", me.callsign, call, stranger && !typing && edit !== "operator" && <p data-stranger className="pb-1 text-[11px] text-amber-400">Not on this event's <Link to="/Operators" className="underline">Personnel</Link> list</p>)}
       {row("station", "Station", station?.name, place)}
-      <label data-who="mode" className="flex items-center gap-1.5 py-1 text-xs"><span className="text-gray-500">Mode:</span>
-        <select aria-label="Mode" value={mode} onChange={(e) => setMode(e.target.value, isAdmin)} className={`${field} flex-1 min-w-0 font-semibold`}>
-          {isAdmin && <option value="">Admin</option>}{MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-        </select></label>
+      {row("mode", "Mode", MODES.find((m) => m.id === mode)?.label || "Admin", modes)}
     </div>
   );
 }
