@@ -212,6 +212,17 @@ Somebody who is signed in to full ECS goes on in Mobile Entry as the operator an
 
 **Data Export > Report with everything** opens all of an event that a person can read as one page, to read or to print: plans, people, courses, requests, bulletins, the log, every bib with its entries, what came by radio, reviews, changes and updates. No ids, keys or PIN. It needs a sign-in to the event. What is left out, and why, is listed in `pocketbase/pb_hooks/lib/everything.js`; `everything.smoke.mjs` fails when a field of the database is neither printed nor on that list.
 
+### AI connector (MCP)
+
+**API Interface > AI connector** makes an address with which an AI assistant (Claude, ChatGPT and others that support the Model Context Protocol) reads one event. It is off until an admin turns it on for that event.
+
+- It only reads. There are three tools: an overview of the event, one list (with search, and in pages), and one runner. They give what the report with everything has, so no ids, keys or PIN. It does include names, phone numbers, e-mail addresses and the log, and those go to the AI service that you connect.
+- The address holds the key and needs no sign-in: whoever has it can read the event. **New address** and **Turn off** stop the old one at once, and so does a changed event PIN. Like any address it can end up in the access log of the web server.
+- An AI service on the internet can only reach a public `https` address. A server on your own network works only for a program on that network.
+- In Claude: Customize, Connectors, +, Add custom connector, and paste the address.
+
+The server is `pocketbase/pb_hooks/lib/mcp.js`. It answers clients that start with `initialize` (protocol versions 2024-11-05 to 2025-11-25) and those of 2026-07-28, always with plain JSON, without streams.
+
 ### An event as a file
 
 **Data Export** saves the whole event as one JSON file: every record, also what no page shows, such as which phone sent an entry and what was changed later. Files of documents are in it. The event's PIN is too, and names and phone numbers, so keep the file as you would those. Not in it: the settings under ECS Configuration, the key of the report links, and the map background.
