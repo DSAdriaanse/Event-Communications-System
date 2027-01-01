@@ -25,7 +25,7 @@ export default function BackupServer() {
   }, []);
   if (!st) return null;
   const at = (iso, id) => (iso ? formatEventDateTime(iso, events.find((e) => e.id === id)?.timezone) : "none yet");
-  const { main: m, source: s, round } = st, quiet = (x) => Date.parse(st.now) - Date.parse(x.at) > (3 * x.every + 1) * 60000, shared = (x) => x.shared && Date.parse(st.now) - Date.parse(x.shared) < (3 * x.every + 1) * 60000;
+  const { main: m, source: s, round } = st, quiet = (x) => x.quiet, shared = (x) => x.shared && Date.parse(st.now) - Date.parse(x.shared) < (3 * x.every + 1) * 60000;
   const newKey = async () => {
     const r = await act("key", () => changeBackup("key", { name }));
     if (r) { setKey({ name: name.trim(), key: r.key }); setName(""); setSt(await backupStatus()); }
@@ -49,6 +49,7 @@ export default function BackupServer() {
         {m?.keys.map((k) => <div key={k.id} data-backup-key={k.name} className="border-t border-gray-800 pt-3 space-y-1 text-xs text-gray-400">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><p><b className="text-sm text-gray-200">{k.name}</b> <span className="text-gray-500">key ending in <span className="font-mono">{k.hint}</span>, made {at(k.made)}</span></p><button type="button" onClick={() => revoke(k)} disabled={!!busy} className="text-gray-500 hover:text-red-400">Take the key back</button></div>
           {!k.seen ? <p className="text-gray-500">Has not asked for anything yet.</p> : <>
+            {k.seen.address?.length > 0 && <p>On the local network: {k.seen.address.map((u, i) => <span key={u}>{i > 0 && ", "}<a href={u} target="_blank" rel="noopener" className="text-cyan-400 hover:text-cyan-300 break-all">{u}</a></span>)}</p>}
             {quiet(k.seen) && <Warn>Last heard from {at(k.seen.at)}.</Warn>}
             {shared(k.seen) && <Warn>Two servers use this key, so what it says here is of either one. Make a key for each.</Warn>}
             {m.events.map((e) => { const c = k.seen.copies[e.id]; return <div key={e.id} data-backup-event>{e.name}: last copy {at(c?.at, e.id)}{c?.state === "local" ? <Warn>Net control works there since {at(c.since, e.id)}.</Warn> : c?.state === "follow" ? ", from the other backup server" : c && c.state !== "ok" && <Warn>{c.why}</Warn>}</div>; })}
@@ -68,6 +69,7 @@ export default function BackupServer() {
         <h3 className="text-sm text-gray-200 font-semibold">{s?.on ? "This server is the backup server" : "Make this server the backup server"}</h3>
         {s?.on && !form ? <>
           <p className="text-xs text-gray-400">Copies from <b className="text-gray-200">{s.url.replace(/^https?:\/\//, "")}</b> every {s.every} min, with the key ending in <span className="font-mono">{s.hint}</span>. Last round without a problem: {at(round?.ok)}.</p>
+          <p className="text-xs text-gray-400">{s.address || s.found.length ? <>Net control finds it at <b className="text-gray-200 break-all">{s.address || s.found.join(" or ")}</b>. The main server is told at every round.</> : "Its address on the local network was not found. Enter it under Change, so that net control gets a button to it."} Net control is asked to go local after {s.ask} min without the main server, and to go back when that answers for {s.stable} min.</p>
           {s.follow && <p className="text-xs text-gray-400">Follows <b className="text-gray-200">{s.follow.url.replace(/^https?:\/\//, "")}</b> while net control works there, with the key ending in <span className="font-mono">{s.follow.hint}</span>.</p>}
           {round?.near && <Warn>{round.near} This only matters while net control works there.</Warn>}
           {round?.problem && <Warn>{round.problem} It is tried again every minute.</Warn>}
@@ -75,13 +77,16 @@ export default function BackupServer() {
           {!round?.problem && st.copies.length === 0 && <p className="text-xs text-gray-500">No event is switched on, on the main server.</p>}
           <div className="flex flex-wrap gap-3">
             <button type="button" onClick={() => act("run", () => changeBackup("run", {}))} disabled={!!busy} className={main}><RefreshCw className={`w-4 h-4 ${busy === "run" ? "animate-spin" : ""}`} /> Copy now</button>
-            <button type="button" onClick={() => setForm({ url: s.url, key: "", every: s.every, follow: { url: s.follow?.url || "", key: "" } })} disabled={!!busy} className={side}>Change</button>
+            <button type="button" onClick={() => setForm({ url: s.url, key: "", every: s.every, ask: s.ask, stable: s.stable, address: s.address, follow: { url: s.follow?.url || "", key: "" } })} disabled={!!busy} className={side}>Change</button>
             <button type="button" onClick={() => confirm("Stop copying? The copies that are here stay, and can still only be read.") && act("source", () => changeBackup("source", { on: false }))} disabled={!!busy} className={side}>Turn off</button>
           </div>
         </> : form ? <form onSubmit={(e) => { e.preventDefault(); connect(); }} className="space-y-3">
           <label className="block text-xs text-gray-400">Address of the main server<input required aria-label="Address of the main server" placeholder="https://ecs.example.org" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} className={`${field} mt-1 w-full`} /></label>
           <label className="block text-xs text-gray-400">Its key{s && <span className="text-gray-600"> (empty: the one that is here)</span>}<input type="password" autoComplete="off" aria-label="Key of the main server" value={form.key} onChange={(e) => setForm({ ...form, key: e.target.value })} className={`${field} mt-1 w-full font-mono`} /></label>
           <label className="block text-xs text-gray-400">Copy every (min)<input type="number" min="1" max="60" required aria-label="Copy every (min)" value={form.every} onChange={(e) => setForm({ ...form, every: e.target.value })} className={`${field} mt-1 block w-24`} /></label>
+          <label className="block text-xs text-gray-400">Ask net control to go local when the main server is gone for (min)<input type="number" min="1" max="60" required aria-label="Ask to go local after (min)" value={form.ask} onChange={(e) => setForm({ ...form, ask: e.target.value })} className={`${field} mt-1 block w-24`} /></label>
+          <label className="block text-xs text-gray-400">Ask to go back when it answers without a gap for (min)<input type="number" min="1" max="60" required aria-label="Ask to go back after (min)" value={form.stable} onChange={(e) => setForm({ ...form, stable: e.target.value })} className={`${field} mt-1 block w-24`} /></label>
+          <label className="block text-xs text-gray-400">Address of this server on the local network<span className="text-gray-600"> (empty: {s?.found?.join(" or ") || "it finds out"})</span><input aria-label="Address on the local network" placeholder="http://192.168.1.20:8091" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={`${field} mt-1 w-full`} /></label>
           <details open={!!form.follow.url}><summary className="cursor-pointer text-xs text-gray-500 hover:text-gray-300">This is a spare, next to another backup server</summary>
             <div className="mt-3 space-y-3"><p className="text-xs text-gray-500">When net control works on that one, this server copies the event from there every minute. Its key is made there, in this same section.</p>
               <label className="block text-xs text-gray-400">Address of the other backup server<input aria-label="Address of the other backup server" placeholder="http://192.168.1.20:8091" value={form.follow.url} onChange={(e) => setForm({ ...form, follow: { ...form.follow, url: e.target.value } })} className={`${field} mt-1 w-full`} /></label>
@@ -90,7 +95,7 @@ export default function BackupServer() {
           <div className="flex gap-3"><button disabled={!!busy} className={main}><Save className="w-4 h-4" /> {busy ? "Copying" : "Save and copy now"}</button><button type="button" onClick={() => setForm(null)} className={side}>Cancel</button></div>
         </form> : <>
           <p className="text-xs text-gray-400">It asks the main server every few minutes, and keeps a whole copy of each event that is switched on there. Copies can only be read. Other events on this server are not touched.</p>
-          <button type="button" onClick={() => setForm({ url: s?.url || "", key: "", every: s?.every || 5, follow: { url: s?.follow?.url || "", key: "" } })} className={m ? side : main}>{s ? "Turn on again" : "Set up"}</button>
+          <button type="button" onClick={() => setForm({ url: s?.url || "", key: "", every: s?.every || 5, ask: s?.ask || 3, stable: s?.stable || 5, address: s?.address || "", follow: { url: s?.follow?.url || "", key: "" } })} className={m ? side : main}>{s ? "Turn on again" : "Set up"}</button>
         </>}
         {st.copies.map((c) => <div key={c.id} data-backup-copy={c.state} className="border-t border-gray-800 pt-3 space-y-2 text-xs text-gray-400">
           <p><b className="text-gray-200">{c.name}</b>: last copy {at(c.at, c.id)}{c.records > 0 && `, ${c.records.toLocaleString("en-US")} records`}</p>

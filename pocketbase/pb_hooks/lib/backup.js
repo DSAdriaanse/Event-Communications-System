@@ -59,7 +59,12 @@ const sizeOf = (fs, path) => { try { return Number(fs.attributes(path).size); } 
 // ------------------------------------------------------------------------------ the main server answers
 
 // Every backup server has a key of its own, so that one that is lost can be shut out without the others.
-const KEYS = 20, seenOf = (id) => `seen:${id}`;
+const KEYS = 20, seenOf = (id) => `seen:${id}`, heardOf = (id) => `heard:${id}`;
+/** When this backup server was last heard from, and whether that is too long ago. It asks every minute; one with an older ECS only every round. */
+function contact(k, seen) {
+  const last = setting(heardOf(k.id)) || "", at = last > seen.at ? last : seen.at;
+  return { at, quiet: Date.now() - Date.parse(at) > (seen.address ? 4 : 3 * seen.every + 1) * MINUTE };
+}
 /** [{ id, name, hash, hint, made }] */
 function keys() {
   const list = setting("keys"), old = list ? null : setting("key");        // from before there could be more than one
@@ -80,7 +85,9 @@ function offered(id) {
 
 /** GET /api/ecs/backup/events: [{ id, name, primary: name of the backup server that is meant for net control, mine: whether that is the one that asks, local }] */
 function events(e) {
-  const me = keyed(e), all = keys(), list = $app.findRecordsByFilter("events", "backup = true", "name", 0, 0).map((r) => {
+  const me = keyed(e), all = keys();
+  keep(heardOf(me.id), iso());
+  const list = $app.findRecordsByFilter("events", "backup = true", "name", 0, 0).map((r) => {
     const first = all.find((k) => k.id === r.getString("backup_primary"));
     return { id: r.id, name: r.getString("name"), primary: first ? first.name : "", mine: first ? first.id === me.id : all.length === 1 };
   });
@@ -111,12 +118,17 @@ function file(e) {
   return withFiles((fs) => { fs.serve(e.response, e.request, pathOf($app, f), "file"); });
 }
 
+const SITE = /^https?:\/\/[a-z0-9.\-\[\]:]+$/i, ASK = 3, STABLE = 5;
+const between = (v, min, max, other) => { const n = Math.round(Number(v)); return n >= min && n <= max ? n : other; };
+
 /** POST /api/ecs/backup/done { server, every, copies: [{ id, at, state, why }] }: how it went, to show it here too */
 function done(e) {
   const k = keyed(e), b = e.requestInfo().body || {}, copies = {}, was = setting(seenOf(k.id)), server = String(b.server || "").slice(0, 40);
   (Array.isArray(b.copies) ? b.copies : []).slice(0, 200).forEach((c) => { copies[String(c.id).slice(0, 40)] = { at: String(c.at || "").slice(0, 40), since: String(c.since || "").slice(0, 40), state: String(c.state || "").slice(0, 20), why: String(c.why || "").slice(0, 300) }; });
   // two servers with one key: then this says nothing about either of them
-  keep(seenOf(k.id), { at: iso(), every: Number(b.every) || 5, server, shared: was && was.server !== server ? iso() : (was && was.shared) || "", copies });
+  keep(seenOf(k.id), { at: iso(), every: Number(b.every) || 5, server, shared: was && was.server !== server ? iso() : (was && was.shared) || "", copies,
+    // where net control finds it on the local network, and after how many minutes it is asked to go there
+    address: (Array.isArray(b.address) ? b.address : []).map(String).filter((a) => a.length < 200 && SITE.test(a)).slice(0, 3), ask: between(b.ask, 1, 60, ASK) });
   return e.json(200, { ok: true });
 }
 
@@ -263,11 +275,14 @@ function tryCopy(src, ev) {
 
 const report = (src, every, want) => {
   const rows = $app.findRecordsByFilter("backup_copies", "id != ''", "name", 0, 0).filter(want);
-  ask(src, "/api/ecs/backup/done", { server: src.id, every, copies: rows.map((r) => ({ id: r.getString("event_id"), at: r.getString("copied_at") ? r.getString("at") : "", since: r.getString("local_at"), state: works(r) ? "local" : r.getString("state"), why: r.getString("why") })) });
+  ask(src, "/api/ecs/backup/done", { server: src.id, every, address: setting("source").address ? [setting("source").address] : require(`${__hooks}/lib/address.js`).urls(), ask: setting("source").ask, copies: rows.map((r) => ({ id: r.getString("event_id"), at: r.getString("copied_at") ? r.getString("at") : "", since: r.getString("local_at"), state: works(r) ? "local" : r.getString("state"), why: r.getString("why") })) });
 };
 
-/** All events that are switched on. Never throws: what went wrong is kept, and shown. nearOnly: only look at the server that is followed */
-function round(nearOnly) {
+/** For how many minutes the main server answers, or does not. Counted, not worked out from the time: the clock of a Pi may jump when the internet is back. */
+const minutes = (was, ok, timed) => (ok ? { oks: (was.oks || 0) + (timed ? 1 : 0), fails: 0 } : { oks: 0, fails: (was.fails || 0) + (timed ? 1 : 0) });
+
+/** All events that are switched on. Never throws: what went wrong is kept, and shown. nearOnly: only look at the server that is followed. timed: one of the rounds of every minute */
+function round(nearOnly, timed) {
   const set = setting("source");
   if (!set || !set.on) return;
   const src = { ...set, main: true }, near = set.follow && set.follow.url ? { ...set.follow, id: set.id } : null;
@@ -276,7 +291,7 @@ function round(nearOnly) {
   $app.store().set(BUSY, Date.now());
   try {
     const was = setting("round") || {}, rows = () => $app.findRecordsByFilter("backup_copies", "id != ''", "name", 0, 0);
-    let list = null, problem = "", followed = {}, nearProblem = "";
+    let list = null, told = false, problem = "", followed = {}, nearProblem = "";
 
     // where net control works comes first: then that is the event, not what the main server has
     if (near) {
@@ -302,11 +317,11 @@ function round(nearOnly) {
         if (followed[r.getString("event_id")] || list.events.some((ev) => ev.id === r.getString("event_id"))) return;
         if (r.getString("copied_at")) put(r, "off", "Not switched on anymore on the main server."); else $app.delete(r);
       });
-      try { report(src, set.every, (r) => r.getString("state") !== "off"); } catch (err) { problem = problem || String(err.message || err); }
+      try { report(src, set.every, (r) => r.getString("state") !== "off"); told = true; } catch (err) { problem = problem || String(err.message || err); }
     }
     if (near && !nearProblem) try { report(near, set.every, (r) => r.getString("source") === "follow"); } catch (_) { /* shown there as quiet */ }
     // up: the main server answers since then, without a gap
-    keep("round", { at: iso(), ok: problem ? was.ok || "" : iso(), problem, near: nearProblem, clock: list ? Math.round((Date.now() - Date.parse(list.time)) / 1000) : was.clock || 0, up: list ? was.up || iso() : "" });
+    keep("round", { at: iso(), ok: problem ? was.ok || "" : iso(), problem, near: nearProblem, clock: list ? Math.round((Date.now() - Date.parse(list.time)) / 1000) : was.clock || 0, up: list ? was.up || iso() : "", ...minutes(was, told, timed) });
   } finally { $app.store().remove(BUSY); }
 }
 
@@ -318,8 +333,11 @@ function tick() {
   const last = setting("round"), past = last ? Date.now() - Date.parse(last.at) : Infinity;
   // every minute while net control works here, to know when the main server is back. A server that is followed is also asked every minute
   const local = $app.findRecordsByFilter("backup_copies", "state = 'local' || state = 'sending' || state = 'late'", "", 1, 0).length > 0;
-  if (!last || last.problem || local || past < 0 || past >= src.every * MINUTE - 30000) round();
-  else if (src.follow) round(true);
+  if (!last || last.problem || local || past < 0 || past >= src.every * MINUTE - 30000) return round(false, true);
+  // in between only whether it is there: net control should not wait for the next copy to know that it is not
+  try { ask(src, "/api/ecs/backup/events"); } catch (_) { return round(false, true); }
+  keep("round", { ...last, ...minutes(last, true, true) });
+  if (src.follow) round(true);
 }
 
 // ------------------------------------------------------------------------------ nobody changes a copy
@@ -408,20 +426,43 @@ function drop(e) {
   return status(e);
 }
 
-/** GET /api/ecs/backup/net?eventId=: on the main server, for everybody on the event: { state: "" | "local" | "quiet", since }. On the backup server: { up, clock } */
+/** GET /api/ecs/backup/net?eventId=: on the main server, for everybody on the event: { state: "" | "local" | "quiet", since }. address: where net control goes on, ask: after how many minutes. On the backup server: { up, clock, oks, fails: for how many minutes the main server answers, or not, ask, stable } */
 function net(e) {
   const id = String(e.request.url.query().get("eventId") || "");
   require(`${__hooks}/lib/tracking.js`).access(e, id);
-  if (rowOf($app, id)) { const last = setting("round") || {}; return e.json(200, { state: "", since: "", up: last.up || "", clock: last.clock || 0 }); }
+  if (rowOf($app, id)) { const last = setting("round") || {}; return e.json(200, { state: "", since: "", up: last.up || "", clock: last.clock || 0, oks: last.oks || 0, fails: last.fails || 0, ask: (setting("source") || {}).ask || ASK, stable: (setting("source") || {}).stable || STABLE }); }
   const ev = one($app, "events", "id = {:i} && backup = true && status = 'Active'", { i: id });
-  let out = { state: "", since: "" };
+  let out = { state: "", since: "", address: [] };
   if (ev) {
-    const all = keys().map((k) => ({ id: k.id, seen: setting(seenOf(k.id)) })).filter((k) => k.seen && k.seen.copies[id]), old = (s) => Date.now() - Date.parse(s.at) > (3 * s.every + 1) * MINUTE;
-    const local = all.find((k) => k.seen.copies[id].state === "local"), first = all.find((k) => k.id === ev.getString("backup_primary"));
+    const all = keys().map((k) => ({ id: k.id, seen: setting(seenOf(k.id)) })).filter((k) => k.seen && k.seen.copies[id]), last = (k) => contact(k, k.seen);
+    const local = all.find((k) => k.seen.copies[id].state === "local"), first = all.find((k) => k.id === ev.getString("backup_primary")), there = first || (all.length === 1 ? all[0] : null);
     if (local) out = { state: "local", since: local.seen.copies[id].since };
-    else if (first && old(first.seen)) out = { state: "quiet", since: first.seen.at };
+    else if (first && last(first).quiet) out = { state: "quiet", since: last(first).at };
+    if (there) { out.address = there.seen.address || []; out.ask = there.seen.ask || ASK; }
   }
   return e.json(200, out);
+}
+
+/**
+ * GET /api/ecs/backup/servers?eventId=: for Station Connectivity, for everybody on the event: { now, main, self, servers }
+ *   servers   the backup servers that have a key of this one: [{ name, primary, never, at, quiet, state, copy, since, why, shared }]
+ *   main      only on a backup server: the main one, { name, answers, oks, fails, ok, why }. self: { state, copy, since }
+ */
+function servers(e) {
+  const id = String(e.request.url.query().get("eventId") || "");
+  require(`${__hooks}/lib/tracking.js`).access(e, id);
+  const row = rowOf($app, id), ev = one($app, "events", "id = {:i}", { i: id }), src = setting("source"), last = setting("round") || {};
+  if (!row && !(ev && ev.getBool("backup"))) return e.json(200, { now: iso(), main: null, self: null, servers: [] });
+  const all = keys(), first = ev ? ev.getString("backup_primary") : "";
+  return e.json(200, {
+    now: iso(),
+    main: row && src ? { name: host(src.url), on: !!src.on, answers: !!last.up, oks: last.oks || 0, fails: last.fails || 0, ok: last.ok || "", why: last.problem || "" } : null,
+    self: row ? { state: row.getString("state"), copy: row.getString("at"), since: row.getString("local_at"), why: row.getString("why") } : null,
+    servers: all.map((k) => {
+      const s = withContact(k), c = (s && s.copies[id]) || {};
+      return { name: k.name, primary: !row && (first ? first === k.id : all.length === 1), never: !s, at: s ? s.at : "", quiet: !!s && s.quiet, state: c.state || "", copy: c.at || "", since: c.since || "", why: c.why || "", shared: !!s && !!s.shared && Date.now() - Date.parse(s.shared) < (3 * s.every + 1) * MINUTE };
+    }),
+  });
 }
 
 /** The switch on the main server, while net control works on a copy: then its work could not come back. */
@@ -615,14 +656,16 @@ const forgetOlder = (eventId) => dropCopies(older(eventId), {});
 
 const admin = (e) => { if (!e.auth || e.auth.getString("role") !== "admin") throw new ForbiddenError("Admins only."); };
 
+const withContact = (k) => { const s = setting(seenOf(k.id)); return s ? { ...s, ...contact(k, s) } : null; };
+
 /** GET /api/ecs/backup/status */
 function status(e) {
   admin(e);
   const list = keys(), src = setting("source");
   return e.json(200, {
     now: iso(),
-    main: list.length ? { keys: list.map((k) => ({ id: k.id, name: k.name, hint: k.hint, made: k.made, seen: setting(seenOf(k.id)) })), events: $app.findRecordsByFilter("events", "backup = true", "name", 0, 0).map((r) => ({ id: r.id, name: r.getString("name"), primary: r.getString("backup_primary") })), before: $app.findRecordsByFilter("backup_older", "kind = 'before'", "-at", 50, 0).map((r) => ({ id: r.id, event: r.getString("event_id"), at: r.getString("at"), records: r.getInt("records") })) } : null,
-    source: src ? { on: src.on, url: src.url, hint: src.key.slice(-4), every: src.every, follow: src.follow && src.follow.url ? { url: src.follow.url, hint: src.follow.key.slice(-4) } : null } : null,
+    main: list.length ? { keys: list.map((k) => ({ id: k.id, name: k.name, hint: k.hint, made: k.made, seen: withContact(k) })), events: $app.findRecordsByFilter("events", "backup = true", "name", 0, 0).map((r) => ({ id: r.id, name: r.getString("name"), primary: r.getString("backup_primary") })), before: $app.findRecordsByFilter("backup_older", "kind = 'before'", "-at", 50, 0).map((r) => ({ id: r.id, event: r.getString("event_id"), at: r.getString("at"), records: r.getInt("records") })) } : null,
+    source: src ? { on: src.on, url: src.url, hint: src.key.slice(-4), every: src.every, address: src.address || "", found: require(`${__hooks}/lib/address.js`).urls(), ask: src.ask || ASK, stable: src.stable || STABLE, follow: src.follow && src.follow.url ? { url: src.follow.url, hint: src.follow.key.slice(-4) } : null } : null,
     round: src ? setting("round") : null,
     copies: $app.findRecordsByFilter("backup_copies", "id != ''", "name", 0, 0).map((r) => ({ id: r.getString("event_id"), name: r.getString("name"), at: r.getString("copied_at") ? r.getString("at") : "", state: r.getString("state"), why: r.getString("why"), records: r.getInt("records"), since: r.getString("local_at"), by: r.getString("local_by"), older: older(r.getString("event_id")).filter((c) => c.kind !== "base").map((c) => ({ id: c.id, at: c.at, records: c.records, kind: c.kind })) })),
   });
@@ -634,8 +677,7 @@ function key(e) {
   const b = e.requestInfo().body || {}, list = keys();
   if (b.revoke) {
     keep("keys", list.filter((k) => k.id !== b.revoke));
-    const seen = one($app, "backup_settings", "key = {:k}", { k: seenOf(String(b.revoke)) });
-    if (seen) $app.delete(seen);
+    [seenOf, heardOf].forEach((f) => { const r = one($app, "backup_settings", "key = {:k}", { k: f(String(b.revoke)) }); if (r) $app.delete(r); });
     return status(e);
   }
   const name = String(b.name || "").trim();
@@ -668,9 +710,10 @@ function source(e) {
   }
   const main = target(b, old);
   if (every < 1 || every > 60) throw new BadRequestError("Every 1 to 60 minutes.");
-  const follow = f.url ? target(f, old.follow) : null;
+  const follow = f.url ? target(f, old.follow) : null, address = String(b.address || "").trim().replace(/\/+$/, "");
+  if (address && !SITE.test(address)) throw new BadRequestError("The address on the local network looks like http://192.168.1.20:8091.");
   if (follow && follow.url === main.url) throw new BadRequestError("The other backup server has another address than the main server.");
-  keep("source", { on: true, id: old.id || $security.randomString(20), ...main, every, follow });
+  keep("source", { on: true, id: old.id || $security.randomString(20), ...main, every, follow, address, ask: between(b.ask, 1, 60, ASK), stable: between(b.stable, 1, 60, STABLE) });
   round();
   return status(e);
 }
@@ -715,4 +758,4 @@ function olderOne(e) {
   return e.json(200, { head: { format: "ecs-event", version: transfer().VERSION, exported_at: r.getString("at"), event: read("events")[0], collections: order.filter((n) => records[n]), fields, lists: d.lists }, records });
 }
 
-module.exports = { events, event, file, done, tick, goLocal, drop, back, putFile, work, took, mergedAt, net, keepOn, copyOf, refuse, guard, forget, forgetOlder, status, key, source, run, olderOne };
+module.exports = { events, event, file, done, tick, goLocal, drop, back, putFile, work, took, mergedAt, net, servers, keepOn, copyOf, refuse, guard, forget, forgetOlder, status, key, source, run, olderOne };

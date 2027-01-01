@@ -71,6 +71,7 @@ routerAdd("POST", "/api/ecs/backup/took", (e) => require(`${__hooks}/lib/backup.
 routerAdd("POST", "/api/ecs/backup/back", (e) => require(`${__hooks}/lib/backup.js`).back(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/backup/status", (e) => require(`${__hooks}/lib/backup.js`).status(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/backup/net", (e) => require(`${__hooks}/lib/backup.js`).net(e), REQUIRE_AUTH);
+routerAdd("GET", "/api/ecs/backup/servers", (e) => require(`${__hooks}/lib/backup.js`).servers(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/backup/local", (e) => require(`${__hooks}/lib/backup.js`).goLocal(e), REQUIRE_AUTH);
 routerAdd("POST", "/api/ecs/backup/drop", (e) => require(`${__hooks}/lib/backup.js`).drop(e), REQUIRE_AUTH);
 routerAdd("GET", "/api/ecs/backup/older", (e) => require(`${__hooks}/lib/backup.js`).olderOne(e), REQUIRE_AUTH);

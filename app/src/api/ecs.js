@@ -364,3 +364,5 @@ export const goLocal = (body) => ask('/api/ecs/backup/local', body);
 export const netState = (eventId) => ask(`/api/ecs/backup/net?eventId=${eventId}`);
 /** Bring net control's work back to the main server: { eventId, by, go, answers }. Without go only what would happen. -> { done, added, changed, deleted, joined, review, asks } */
 export const goBack = (body) => ask('/api/ecs/backup/back', body);
+/** For Station Connectivity: { now, main, self, servers } (server: lib/backup.js servers) */
+export const backupServers = (eventId) => ask(`/api/ecs/backup/servers?eventId=${eventId}`);

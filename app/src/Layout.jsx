@@ -1,5 +1,6 @@
 import { steady } from "@/lib/steady";
 import CopyBar from "@/components/CopyBar";
+import LinkPrompt from "@/components/LinkPrompt";
 import NetBar from "@/components/NetBar";
 import Logo from "@/components/Logo";
 import { ADMIN_PAGES, DEFAULT_SECTIONS, ONLINE_PAGES, TIMING_PAGE, withPages } from "@/lib/nav";
@@ -408,7 +409,8 @@ function LayoutInner({ children, currentPageName }) {
       <main className={`flex-1 min-w-0 overflow-x-auto pt-0 lg:pt-0 min-h-screen transition-all duration-300 ${currentPageName === "BibMobile" ? "" : (sidebarCollapsed ? "lg:ml-14" : "lg:ml-60")}`}>
         <div style={currentPageName === "BibMobile" ? undefined : { paddingTop: "calc(3rem + var(--safe))" }} className={`${currentPageName === "BibMobile" ? "" : "lg:!pt-0"} h-full`}>
           {/* one place for all pages: its windows stay open when the page under it opens or closes */}
-          {activeEvent?.copy && !["Events", "Configuration"].includes(currentPageName) && <CopyBar event={activeEvent} />}
+          {activeEvent?.copy && <CopyBar event={activeEvent} bare={["Events", "Configuration"].includes(currentPageName)} />}
+          {activeEvent?.backup && !activeEvent.copy && activeEvent.status === "Active" && <LinkPrompt event={activeEvent} />}
           {pageDisabled ? (
             <div className="min-h-[60vh] flex items-center justify-center p-6">
               <div className="max-w-sm text-center space-y-2">
