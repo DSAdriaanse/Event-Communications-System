@@ -2,7 +2,7 @@ import { steady } from "@/lib/steady";
 import { useEffect, useMemo, useState } from "react";
 import { db, stationReports } from "@/api/ecs";
 import { now, startClock } from "@/lib/clock";
-import { watchAll } from "@/lib/watch";
+import { watchAll, withoutSkipped } from "@/lib/watch";
 
 /**
  * What Timing and the timing report show, kept up to date with new entries and the clock.
@@ -24,7 +24,7 @@ export function useWatch(eventId, races) {
       try {
         const [participants, stops, stations, operators] = await Promise.all([db.participants.filter(E), db.raceStops.filter(E, "position"), db.aideStations.filter(E), db.operators.filter(E)]);
         const reports = await stationReports(eventId);
-        if (!gone) { setData({ participants, stops, stations, operators, reports }); setStale(false); setT(now().getTime()); }
+        if (!gone) { setData({ participants: withoutSkipped(participants, reports.skipped), stops, stations, operators, reports }); setStale(false); setT(now().getTime()); }
       } catch { if (!gone) setStale(true); }
     };
     load();

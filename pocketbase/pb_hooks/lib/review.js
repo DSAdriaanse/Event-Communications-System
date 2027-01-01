@@ -73,17 +73,26 @@ function hold(tx, eventId, { kind, reason, line, recordId, mine, theirs, sheet, 
 /**
  * The phone has sent everything that was on this sheet. A bib on the form that is not on the phone was probably heard wrong: 43 for
  * 42. The 42 is saved, and somebody has to look at the 43.
+ *
+ * Also the lines of forms that came without the code, or with a wrong one, when other lines of them were joined with this sheet. Those are
+ * only asked about when the phone has something that looks like it and was not on the form: a paper list can have entries of two phones.
  */
 function leftOver(tx, eventId, sheet) {
   if (!sheet || !tx.findRecordsByFilter("arrivals", "event_id = {:e} && sheet = {:s} && via = 'phone' && last = true", "", 1, 0, { e: eventId, s: sheet }).length) return 0;
   const rest = (via) => tx.findRecordsByFilter("arrivals", "event_id = {:e} && sheet = {:s} && via = {:v} && kind = 'bib' && joined = ''", "at", 0, 0, { e: eventId, s: sheet, v: via });
-  const phone = rest("phone");
+  const phone = rest("phone"), forms = arrayOf(new DynamicModel({ form: "" }));
+  if (phone.length) tx.db().newQuery("SELECT DISTINCT r.form AS form FROM arrivals p JOIN arrivals r ON r.event_id = p.event_id AND r.client_id = p.joined AND r.via = 'radio' WHERE p.event_id = {:e} AND p.sheet = {:s} AND p.via = 'phone' AND p.joined != '' AND r.sheet != {:s} AND r.form != ''").bind({ e: eventId, s: sheet }).all(forms);
+  const strays = [];
+  forms.forEach((f) => { lines(tx, eventId, "kind = 'bib' && via = 'radio' && form = {:f} && sheet != {:s}", { f: f.form, s: sheet }, 0).forEach((l) => strays.push(l)); });
   let n = 0;
-  rest("radio").forEach((line) => {
+  rest("radio").map((line) => [line, false]).concat(strays.map((line) => [line, true])).forEach(([line, stray]) => {
     const was = json(line, "data"), u = find(tx, "participant_status_updates", line.getString("record_id"));
     if (!u || was.anyway || bibEdited(bibNow(tx, u), was)) return;               // net control has looked at it already
-    const near = phone.map((p) => ({ p, d: json(p, "data") })).filter((x) => x.d.type === was.type && Math.abs(ms(x.d.at) - ms(was.at)) <= 3 * MIN)
-      .sort((a, b) => Math.abs(ms(a.d.at) - ms(was.at)) - Math.abs(ms(b.d.at) - ms(was.at)))[0];
+    // what it was, most likely: the same bib with another time or entry, or another bib at that moment
+    const apart = (x) => Math.abs(ms(x.d.at) - ms(was.at)), bib = (x) => String(x.d.bib).trim().toUpperCase() === String(was.bib).trim().toUpperCase();
+    const rank = (x) => (bib(x) && x.d.type === was.type && apart(x) <= 120 * MIN ? 0 : bib(x) && apart(x) <= 3 * MIN ? 1 : x.d.type === was.type && apart(x) <= 3 * MIN ? 2 : 9);
+    const near = phone.map((p) => ({ p, d: json(p, "data") })).filter((x) => x.d.station === was.station && rank(x) < 9).sort((a, b) => rank(a) - rank(b) || apart(a) - apart(b))[0];
+    if (stray && !near) return;
     if (near) phone.splice(phone.indexOf(near.p), 1);
     hold(tx, eventId, { kind: "bib", reason: "unheard", line, recordId: u.id, mine: bibNow(tx, u), theirs: near ? { ...near.d, record: near.p.getString("record_id") } : { station_name: was.station_name }, sheet, form: line.getString("form"), arrivalId: line.id });
     join(tx, line, "review");
@@ -143,6 +152,7 @@ function decide(e) {
       deleted: { mine: "stays deleted", theirs: "device record restored" },
       unheard: theirs.bib ? { mine: "NCO record kept, device record deleted", theirs: "device record kept, NCO record deleted", both: "both records kept" } : { mine: "NCO record kept, although the device does not have it", theirs: "NCO record deleted, it was heard wrong" },
       changed: { mine: "NCO record kept", theirs: "device record used", both: "both records kept" },
+      station: { mine: "NCO record kept", theirs: "device record used", both: "both records kept" },
       time: { mine: "NCO record kept", theirs: "device record used", both: "both records kept" },
     }[reason][decision];
     entries.log(tx, eventId, label, { from_station: r.getString("station_name"), from_callsign: by, content: `[Review] ${reason === "unheard" ? `Bib ${mine.bib}` : about}: ${what}.` });
@@ -155,16 +165,20 @@ function list(e) {
   const q = e.request.url.query(), eventId = String(q.get("eventId") || "");
   require(`${__hooks}/lib/tracking.js`).access(e, eventId);
   const total = (sql) => { const m = new DynamicModel({ n: 0 }); $app.db().newQuery(`SELECT COUNT(*) AS n FROM ${sql}`).bind({ e: eventId }).one(m); return m.n; };
-  if (q.get("count")) return e.json(200, { count: total("reviews WHERE event_id = {:e} AND decision = ''") + total("participants WHERE event_id = {:e} AND odd_id != ''") + total("resource_requests WHERE event_id = {:e} AND duplicate_of != ''") });
+  // also those who were seen further on, but not at the stations in between
+  const far = require(`${__hooks}/lib/tracking.js`).allSkipped($app, eventId), odds = () => total("participants WHERE event_id = {:e} AND odd_id != ''") + far.filter((x) => !$app.findRecordById("participants", x.id).getString("odd_id")).length;
+  if (q.get("count")) return e.json(200, { count: total("reviews WHERE event_id = {:e} AND decision = ''") + odds() + total("resource_requests WHERE event_id = {:e} AND duplicate_of != ''") });
   const E = { e: eventId };
   const show = (r) => {
     const rec = r.getString("decision") ? null : find($app, COLLECTION[r.getString("kind")], r.getString("record_id")), out = {};
     ["id", "kind", "reason", "station_name", "sheet", "form", "at", "decision", "decided_by", "decided_at"].forEach((k) => { out[k] = r.getString(k); });
     return { ...out, mine: rec ? (out.kind === "bib" ? bibNow($app, rec) : requestNow(rec)) : json(r, "mine"), theirs: json(r, "theirs") };
   };
-  const odd = $app.findRecordsByFilter("participants", "event_id = {:e} && odd_id != ''", "bib_number", 200, 0, E).map((p) => {
-    const u = find($app, "participant_status_updates", p.getString("odd_id"));
-    return u ? { id: u.id, participant_id: p.id, name: p.getString("runner_name"), flag: p.getString("odd_flag"), ...bibNow($app, u) } : null;
+  const ids = {};
+  far.forEach((x) => { ids[x.id] = x; });
+  const odd = far.map((x) => $app.findRecordById("participants", x.id)).concat($app.findRecordsByFilter("participants", "event_id = {:e} && odd_id != ''", "bib_number", 200, 0, E).filter((p) => !ids[p.id])).map((p) => {
+    const x = ids[p.id], u = find($app, "participant_status_updates", x ? x.odd_id : p.getString("odd_id"));
+    return u ? { id: u.id, participant_id: p.id, name: p.getString("runner_name"), flag: x ? x.odd_flag : p.getString("odd_flag"), ...(x ? { missed: x.missed } : {}), ...bibNow($app, u) } : null;
   }).filter(Boolean);
   const doubles = $app.findRecordsByFilter("resource_requests", "event_id = {:e} && duplicate_of != ''", "created_date", 200, 0, E).map((r) => {
     const other = find($app, "resource_requests", r.getString("duplicate_of"));

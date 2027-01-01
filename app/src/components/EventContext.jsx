@@ -2,7 +2,7 @@ import { steady } from "@/lib/steady";
 import { createContext, useContext, useRef, useState, useEffect } from "react";
 import { openedFromCopy } from "@/api/copy";
 import { db, fetchRows } from "@/api/ecs";
-import { serverDown } from "@/api/live";
+import { resync, serverDown } from "@/api/live";
 import { pb } from "@/api/pb";
 
 const EventContext = createContext(null);
@@ -69,6 +69,25 @@ export function EventProvider({ children }) {
   };
 
   const activeEvent = events.find(e => e.id === activeEventId) || null;
+
+  // On the backup server: a new copy comes in past the live updates, so every page fetches again.
+  const isCopy = !!activeEvent?.copy, copied = useRef("");
+  copied.current = activeEvent?.copy?.copied_at || "";
+  useEffect(() => {
+    if (!isCopy) return;
+    return db.backupCopies.subscribe((e) => {
+      if (e.type === "resync" || e.data?.event_id !== activeEventId) return;
+      if (e.data.copied_at !== copied.current) resync(); else loadEvents();
+    });
+  }, [isCopy, activeEventId]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // On the main server: net control's work from the backup server came in the same way.
+  const merged = activeEvent?.merged || "", seen = useRef({ id: "", merged: "" });
+  useEffect(() => {
+    const was = seen.current;
+    seen.current = { id: activeEventId, merged };
+    if (was.id === activeEventId && merged && merged !== was.merged) resync();
+  }, [activeEventId, merged]);
 
   return (
     <EventContext.Provider value={{ events, activeEvent, activeEventId, races, selectEvent, loadEvents, loading }}>

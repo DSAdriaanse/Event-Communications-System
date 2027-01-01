@@ -32,7 +32,7 @@ const ours = cols.filter((c) => c.fields.some((f) => f.name === "event_id" && f.
 check(ours.map((c) => c.name).sort().join() === Object.keys(file.records).sort().join(), "every collection of an event is in the file", [ours.map((c) => c.name), Object.keys(file.records)]);
 check(ours.every((c) => file.records[c.name].length), "the test event has something in each of them: add to full-event.mjs what is new", ours.filter((c) => !file.records[c.name].length).map((c) => c.name));
 for (const c of [...ours, cols.find((x) => x.name === "events")]) {
-  const own = c.name === "events" ? [file.event] : file.records[c.name], left = c.fields.map((f) => f.name).filter((f) => !(f in own[0]) && !["report_key", "ai_key"].includes(f));
+  const own = c.name === "events" ? [file.event] : file.records[c.name], left = c.fields.map((f) => f.name).filter((f) => !(f in own[0]) && !["report_key", "ai_key", "backup", "backup_primary"].includes(f));
   if (left.length) check(false, `${c.name}: every field`, left);
 }
 check(!JSON.stringify(file).includes((await call("GET", `/api/ecs/report-key?eventId=${ev.id}`, admin)).j.key), "not the key of the report links");
@@ -71,7 +71,7 @@ const same = (a, b) => { try { assert.deepEqual(a, b); return true; } catch { re
 const before = body(await take(ev.id)), refused = async (what, change, re, x) => { const f = structuredClone(file); change(f); const q = await bring(f, ev.id, admin, x); check(q.s === 400 && re.test(q.j.message) && same(body(await take(ev.id)), before), `refused, nothing changed: ${what}`, q.x); };
 await refused("a bib without a number", (f) => { f.records.participants[1].bib_number = ""; }, /Nothing was imported.*participants/);
 await refused("the same record twice", (f) => { f.records.operators.push(f.records.operators[0]); }, /twice/);
-await refused("a race's stop without its station", (f) => { f.records.aide_stations.pop(); }, /race_stops/);
+await refused("a race's stop without its station", (f) => { f.records.aide_stations.pop(); f.records.bulletin_acks = []; }, /race_stops/);
 await refused("a collection that ECS does not know", (f) => { f.records.nonsense = [{ a: 1 }]; }, /does not know/);
 await refused("a part that did not arrive", () => {}, /not all of the file/, { parts: 99 });
 await new Promise((ok) => setTimeout(ok, 1500)); check((await take(ev.id)).records.event_documents[0].file.base64 === "AP8KUGVybWl0yMnK", "the file of a document is still there a while after its event was replaced");

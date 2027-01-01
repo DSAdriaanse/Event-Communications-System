@@ -19,9 +19,10 @@ import SightingResult from "@/components/bibtracker/SightingResult";
 import Outbox from "@/components/bibtracker/Outbox";
 import { reachable, useOutbox } from "@/lib/outbox";
 import { enterOther, tracksInOut, typeLabel, usualType, useSightings, withWaiting } from "@/lib/sightings";
-import { isModuleEnabled } from "@/lib/modules";
+import { isCopy, isModuleEnabled } from "@/lib/modules";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Radio, MapPin, Hash, Loader2, Plus, List, Search, Lock, LogOut, Eye, EyeOff, ChevronDown } from "lucide-react";
+import { ManualButton } from "@/components/ManualWindow";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 const TABS = [
@@ -531,6 +532,7 @@ function MobileApp({ session, onLogout }) {
           <OfflineReady eventId={session.eventId} />
         </div>
         <EventClock tz={event?.timezone} className="ml-auto mr-3 text-base text-white" />
+        <ManualButton page="VolunteerMobile" small className="mr-1 w-9 h-9 text-gray-400" />
         {session.ecs ? <Link to="/Dashboard" data-back-to-ecs className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 text-gray-300 text-xs hover:text-white transition-colors"><ArrowLeft className="w-3.5 h-3.5" /> Full ECS</Link>
         : <button onClick={leave} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 text-gray-400 text-xs hover:text-red-400 transition-colors">
           <LogOut className="w-3.5 h-3.5" /> Leave
@@ -548,7 +550,7 @@ function MobileApp({ session, onLogout }) {
       <div className="flex-1 overflow-y-auto px-4 py-4 pb-10">
         <Outbox tz={event?.timezone} event={event} stations={stations} stationId={session.stationId} sheet className="mb-3" />
         {(mobileOff || visibleTabs.length === 0) && (
-          <p className="text-center text-sm text-gray-500 py-10">{mobileOff ? "Mobile entry is not enabled for this event." : "No mobile entry features are enabled for this event."}</p>
+          <p className="text-center text-sm text-gray-500 py-10">{isCopy(event) ? "This is the backup server, with a copy of the event. Nothing can be entered here." : mobileOff ? "Mobile entry is not enabled for this event." : "No mobile entry features are enabled for this event."}</p>
         )}
         {tabOk("bib") && tab === "bib" && <BibEntryTab event={event} races={races} stations={stations} participants={participants} activeEventId={session.eventId} setParticipants={setParticipants} lockedStationId={session.stationId || null} lockedCallsign={session.callsign || null} />}
         {tabOk("request") && tab === "request" && <ResourceRequestTab stations={stations} operators={operators} activeEventId={session.eventId} lockedStationId={session.stationId || null} lockedCallsign={session.callsign || null} />}
@@ -715,6 +717,7 @@ function MobileLogin({ onSession, notice }) {
             </div>
           )}
         </div>
+        <ManualButton page="VolunteerMobile" className="justify-center mt-2 py-1.5 text-xs text-gray-500">How to use this page</ManualButton>
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig } from 'vite'
+import { manual } from './manual.plugin.js'
 
 // During `npm run dev` the UI talks to a local PocketBase (see README: pocketbase serve --http 127.0.0.1:8090).
 const PB = process.env.VITE_PB_PROXY || 'http://127.0.0.1:8090'
@@ -23,9 +24,10 @@ const offlineCopy = () => ({
 
 export default defineConfig({
   logLevel: 'error',
-  plugins: [react(), offlineCopy()],
+  plugins: [react(), manual(), offlineCopy()],
   resolve: { alias: { '@': path.resolve(__dirname, './src') } },
   server: {
+    fs: { allow: ['..'] },        // docs/ for the manual
     proxy: { '/api': { target: PB, changeOrigin: true } },
   },
   build: { outputDir: undefined, chunkSizeWarningLimit: 2500 },

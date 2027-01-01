@@ -47,6 +47,12 @@ is("messages: not twice, new ones added", r.map((x) => [x.id, x.content, x.from_
 const BUL = ["31DEC 1100 PRIORITY | TEST1 | 3 | All Operators | Storm watch | Wind | rain", "31DEC 1000 ROUTINE | Net Control | - | - | Road closed | Use the old one"], cb = { ...c, state: { ...state, MSG: [], BUL } };
 r = withNet("bulletins", [{ id: "b1", subject: "Road closed", message: "<p>Use the <b>old</b> one</p>", created_date: "2026-12-31T17:00:30Z" }], cb);
 is("bulletins: not twice, new ones added", r.map((x) => [x.id, x.subject, x.message_number, x.from_name, x.to, x.priority, x.date, x.time, x.message]), [["b1", "Road closed", null, null, null, null, null, null, "<p>Use the <b>old</b> one</p>"], ["net-u0", "Storm watch", "3", "TEST1", "All Operators", "Priority", "2026-12-31", "11:00", "<p>Wind | rain</p>"]]);
+{ // withdrawn
+  const off = (b) => ({ ...cb, state: { ...cb.state, BUL: b } }), W = ["31DEC 1105 ROUTINE | TEST1 | 3 | All Operators | WITHDRAWN: Storm watch | Withdrawn. No storm", "31DEC 1106 ROUTINE | TEST1 | - | - | WITHDRAWN: Road closed | Replaced by #4"], row = { id: "b1", subject: "Road closed", message: "<p>x</p>", created_date: "2026-12-31T17:00:30Z" }, say = (l) => l.map((x) => [x.id, x.subject, x.withdrawn_why || "", !!x.withdrawn_at]);
+  is("withdrawn: marked where it is, in the copy and from an earlier update", say(withNet("bulletins", [row], off([...BUL, ...W]))), [["b1", "Road closed", "Replaced by #4", true], ["net-u0", "Storm watch", "Withdrawn. No storm", true]]);
+  is("withdrawn, and this station never had it: one line that says so", say(withNet("bulletins", [], off(W))), [["net-u0", "Storm watch", "Withdrawn. No storm", true], ["net-u1", "Road closed", "Replaced by #4", true]]);
+  is("the next one with the same subject and another number counts", say(withNet("bulletins", [], off([...BUL, W[0], "31DEC 1110 ROUTINE | TEST1 | 5 | - | Storm watch | New"]))).map((x) => x[3]), [true, false, false]);
+}
 is("and in the log, unless the log has it", withNet("event_logs", [{ id: "l1", type: "system_event", content: '\u{1F4CB} Bulletin Issued: "Road closed" - issued by NCO', created_date: "2026-12-31T17:00:30Z" }], cb).map((x) => [x.id, x.content]), [["l1", '\u{1F4CB} Bulletin Issued: "Road closed" - issued by NCO'], ["net-v0", "Bulletin 3: Storm watch. Wind | rain"]]);
 is("an update from before there were bulletins in it", withNet("bulletins", undefined, c), []);
 is("a copy that is newer than the update stays as it is", withNet("resource_requests", mine, { ...c, copyAt: now }) === mine, true);

@@ -12,6 +12,8 @@ A **self-hosted, single-binary stack on PocketBase**:
 | UI | React/Vite app in `app/`, talking to PocketBase through `app/src/api/ecs.js` |
 | Ops | `deploy/` (Debian/Ubuntu): guided installer, `ecs-update`, backups, removal. See `docs/deployment.md` |
 
+**[The manual](docs/MANUAL.md)**: what ECS is for, every page, and how to work with it as net control, at a station, as a volunteer and as admin.
+
 ## Install on a Debian / Ubuntu server
 
 On your own computer, copy the installer to the server and run it:
@@ -93,7 +95,8 @@ entry never moves anybody back, and correcting or deleting one puts the runner r
   shows how many are waiting. The page has to be open to send, and without HTTPS it cannot be opened or reloaded out of range, so keep it open.
   Requests are not stored: they say **NOT SENT**, and for an emergency to use the radio.
   Until a phone has sent its entries, the bibs in them can look late on Timing.
-- Mistakes: **Undo** right after an entry, or open the bib and edit its history (type, station, time, visit).
+- An entry that is typed in afterwards with its time, and is here already within 10 minutes, is not saved twice.
+- Mistakes: **Undo** right after an entry (also when it was sent but no answer came: then the server is told later), or open the bib and edit its history (type, station, time, visit).
 - A bib exists once per event. Bibs that were already double can be merged on Bib Entry.
 - The clock shown on every page runs on the server's time, in the event's time zone, and entries are stamped with it, so a phone with a wrong clock
   does no harm. Keep the server's own clock right (NTP).
@@ -110,6 +113,8 @@ expected pace for everybody.
   For a bib in a station the times count from now.
 - **Late** (45 minutes past due) is often just a nap. **Overdue** (60 minutes) goes on the list to check. Both are set per race on the Races page,
   with an optional percentage of the leg for races with long legs. No clock runs while a runner is logged In.
+- **Too long in a station** (4 hours, set per race; only with in and out times): somebody who is logged In for that long goes on the list too, because an OUT that nobody logged would
+  hide them for good. *Has left* in the check logs the missing OUT with its time. *Resting* takes them off the list until a set time. When nothing came in from that station lately, a note says so.
 - A station that will have closed before a runner can get there is skipped, and they are expected at the next one.
 - **Behind** the closing gates (cutoffs on the course): the pace needed to the next gate or to the finish is faster than the race's **fastest reasonable pace**
   for it. The finish has a limit of its own because it includes rest. It is worked out all the time, also for somebody in a station ("leave by 14:35").
@@ -117,6 +122,9 @@ expected pace for everybody.
   counts too. Without these limits only closed gates are reported.
 - **Check these entries**: a bib's last entry does not fit, for example because it is faster than the race's **too fast** pace since the entry before. The clock keeps
   running from the last entry that fits, until somebody says **Entry is right** or deletes it. Three or more right after the start points at a wrong start time.
+- A bib that is seen further on, while **two or more stations in between logged others around that time but not this one**, is on that list too: it is probably somebody else's bib. Until
+  somebody decides, the runner stands as if the entry was not there, so a typo, also a mistyped FINISH, can not take an overdue runner off the list. Whoever enters it is told at once. It
+  goes away by itself when one of those stations sends its entry after all. A station that logged nobody around that time does not count.
 - **Check** records what net control found out: checking, seems OK, resting, no contact, needs help, search started, dropped. *Seems OK* and *Resting* take the
   runner off the list until a set time. *Needs help* and *Search started* stay on top until somebody closes them. The next sighting clears the rest.
   "Seen near mile" restarts the clock from there. Every check goes in the event log and the runner's history.
@@ -199,7 +207,15 @@ The Communications Log, Resource Requests and Bib Entry show an entry in their l
 
 Somebody who is signed in to full ECS goes on in Mobile Entry as the operator and station in the sidebar, also offline, with **Full ECS** to go back. On a phone that signed in to Mobile Entry itself, **Leave** signs out, and asks first when there is no connection to sign in again.
 
+### The manual inside ECS
+
+**Manual** at the bottom of the sidebar opens [docs/MANUAL.md](docs/MANUAL.md) at the part about the page you are on: in a window of its own beside ECS on a computer, over the page on a phone. It is on the sign-in pages too, has a search, prints, and works without a connection. The address is `/Manual`, without signing in.
+
+The file is the only source; it is put in when ECS is built. After changing a diagram run `node docs/diagrams/make.mjs` (needs `@mermaid-js/mermaid-cli`), or the build stops.
+
 ### ICS forms
+
+**Bulletins** has every bulletin that was issued, apart from the log: to search, read and print, as a list or on ICS 213 (one, all, or what was searched for). It works without a connection from the copy on the device, with what came by radio. Bulletins are issued there too, in a mode that can modify the page; the number is suggested. One that was interrupted can be issued again without being there twice. The Communications Log keeps one line for each, which opens it. Each bulletin says which open stations have it: a station presses **ACK** (also without a connection), net control presses a station after reading it on the air, and a station that says it has a Station Data Update has the bulletins that were in it. A red dot in the sidebar means that your station still has to ACK one. Net control can **Withdraw** a bulletin, or **Replace** it with a new one; it stays in the list, crossed out, and stations without internet get a line that says so in the next update.
 
 **Paper Forms** also prints the ICS forms, filled in from the event as it is at that moment: **201** Incident Briefing, **204** Assignment List, **205A** Communications List, **213** General Message for every bulletin that was issued, **213RR** open Resource Requests and **309** Communications Log. They look like the blank forms, can be printed together with them, and work without a connection from the copy on the device. In a mode that can modify Paper Forms, 201, 204 and 205A can be e-mailed to all operators of the event who have an address. The report links under **API Interface** give the same forms. A bulletin is printed and mailed as ICS 213 too. The forms are in `icsForms.js`, once for the app and once for the server; a test compares the two.
 
@@ -229,6 +245,57 @@ An admin can import such a file, here or on another server:
 
 All of it is imported or nothing; a mistake in an edited file is named. In an edited file, records can be changed, removed or added (without `id` and `event_id`). Where each runner is, is worked out again from the bib entries. Names from the lists that this server does not have are added to its lists. While a large event is saved (about 10 seconds for 450 bibs with 13,000 entries), nobody else can save.
 
+### Backup server
+
+Optional. A second ECS, such as a Raspberry Pi at net control, keeps a copy of events from this one, to read when the internet or this server is gone. Without it, nothing in ECS is different. Everybody goes on working on the main server.
+
+1. On the main server: **ECS Configuration > Backup server**, give the second server a name, **Make a key**. It is shown once.
+2. Still there: **Events**, edit the event, **Backup server: Keep a copy**. This is per event, and off by default.
+3. On the second server: **ECS Configuration > Backup server > Set up**, with the address and the key. It copies at once, and then every 5 minutes (1 to 60).
+
+- The backup server asks, the main server only answers. So the backup server needs no public address, no open port and no certificate: plain `http` on your own network is enough. The main server needs `https`, unless it is on your own network.
+- There can be more than one, each with its own name and key. The main server shows for each what it has and when it was last heard from, and warns when two use the same key. A key that is taken back stops that one only. All of them get every event that is switched on.
+- In between it asks every minute whether the main server is there. That is one small request.
+- Every round it asks whether anything changed, and if so takes the **whole** event: from one moment, with a checksum, and saved all at once or not at all. It is checked again after saving. When something goes wrong, the copy from before stays, with its time and a warning, and it is tried again every minute.
+- A copy can only be read. Every page says how old it is. The event's PIN works there too. Other events on the backup server can be used as always, to practice for example. **Duplicate** makes an event of its own out of a copy.
+- The last 3 copies are kept, and one of each hour for 12 hours. An admin can save those as an event file: a way back after a mistake on the main server.
+- A copy waits for an admin when the event suddenly has less than half of its records, or when the backup server has that event already and not as a copy.
+- Both servers need the same version of ECS. If not, the last copy stays and it says so.
+- A copy has names, phone numbers and the event's PIN. Delete it after the event. If the backup server is lost: **Take the key back**, and change the PINs. The key only opens events that are switched on: to copy them, and to bring net control's work back.
+
+#### Working on the backup server
+
+For when the main server or the internet is gone for longer. Nothing of this happens by itself: net control decides.
+
+1. Net control opens the backup server on the local network, signs in with the event's PIN, and presses **Go local** in the bar at the top. Copying this event stops, so nothing overwrites the work.
+2. Net control says on the radio that all stations work offline and relay by radio, and repeat what they entered after the time of the copy. ECS shows the text.
+3. Stations press **Work offline**, or use paper. What they enter stays on their device too.
+
+- **ECS asks, and never does it by itself.** In the Net Control mode, the main server's pages say *Net Control link offline* with a clock when the connection is gone. After 3 minutes they ask whether to switch, with a button that opens the backup server on the local network. That page asks the same when the main server does not answer. While net control works locally it says when the main server is back, and asks to go back after 5 minutes without a gap. Both times can be changed on the backup server.
+- The button knows the address because the backup server tells the main server at every round. When that address is wrong, enter it on the backup server (**Change**). Reserve it in the router, so that it does not change during an outage. Sign in there before the event, and leave that tab open.
+- **Station Connectivity** shows the backup servers too, or on the backup server the main one.
+- Anybody on the event in the Net Control mode can press it. It is in the log.
+- On the main server, stations see that net control works on its own server, as soon as that server can reach the main one. With a server chosen for net control, they also see it when nothing was heard from it for 4 minutes.
+- An admin can drop the work (**ECS Configuration**), which makes the event a copy again. It is then kept as an event file.
+- **Paper Forms** has a page for every station with what to do: *When the connection is gone*.
+
+#### Bringing the work back
+
+When the main server is back and stays back, net control presses **Go back** in the bar. ECS first says what would happen, then does all of it at once, or nothing. After that net control says on the radio that stations can go online, and works on the main server again.
+
+- **Stations may be online before that, after it, or some before and some after.** The result is the same. What was read over the radio and also comes from the station's device is in it once. What does not agree waits on Review.
+- Changed on one side only: that side counts. Changed on both sides: net control chooses, before anything is sent.
+- While the work is sent nobody can change it. When the connection is lost halfway, the main server has nothing of it, and net control goes on. When only the answer is lost, ECS says that it does not know, and finds out the next time. Nothing is done twice.
+- The main server keeps the event as it was before (**ECS Configuration > Backup server**), the last 10 times.
+- A PIN is only changed on the main server.
+- Meanwhile entries on the main server wait, and are saved after it. In a test with 3,600 entries from stations and 2,100 by radio that was half a minute at most, on a desktop computer.
+
+With two backup servers, choose on the main server which one is meant for net control (**Events**, edit the event). The other one then shows **Take over**, with a warning, in place of Go local. Let it follow the first one: make a key for it on the first one, and enter that on the spare, under *This is a spare*. While net control works on the first one, the spare copies the event from there every minute. When the first one dies, **Take over** on the spare goes on with that work.
+
+To practice: export an event, import it as a new one, and switch the copy on for that.
+
+The server side is `pocketbase/pb_hooks/lib/backup.js`, and `lib/merge.js` for bringing work back. An event with 29,000 records is about 10 MB, 2 MB compressed by Nginx, and took 2 seconds on a desktop computer; it has not been tried on a Pi.
+
 ### Modes
 
 Under **Operator** and **Station** in the sidebar is the **Mode**: **Net Control**, **Station Operator** or **Station Crew** (a volunteer without a radio). It decides which pages are in the sidebar and which of them can be changed. Anybody can switch at any time, also without a connection and without a PIN, so nobody is locked out when a station has to take over the net. A page that is only to read has a button to switch.
@@ -256,6 +323,7 @@ What a station reads over the radio also arrives from the phone, once that has a
 
 - net control corrected or deleted the entry before the phone's copy arrived
 - the two times are more than 5 minutes apart
+- the same bib is at two stations in the same minute: the form was probably saved for the wrong one
 - a bib is on the form but not on the device's sheet, so it was probably heard wrong. If the device has another one at about that time, both are saved, and keeping one deletes the other
 - requests that look the same, and bib entries that do not fit the course
 
@@ -294,7 +362,7 @@ after changing any of that. Choose the forms, the stations and the number of cop
 ### ECS Configuration
 For admins only, and for every event on the server: **branding** (names and logo in the app, names on reports and e-mails), the **sections of the sidebar**, the
 **lists** people pick from (roles, position types and status, license classes, operator status, request and message types, frequency use and mode), the
-aprs.fi key, the map tile server, the admin PIN and the check for records without an event. Everybody can still arrange the sidebar on their own device with
+aprs.fi key, the map tile server, the backup server, the admin PIN and the check for records without an event. Everybody can still arrange the sidebar on their own device with
 **Edit Sidebar**, until an admin changes the sections. The name and icon of a page saved to a phone's home screen are fixed in `app/index.html` and
 `app/public/manifest.json`.
 

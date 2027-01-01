@@ -110,9 +110,10 @@ function findOrNull(app, col, id) {
   try { return app.findRecordById(col, id); } catch (_) { return null; }
 }
 
-/** All entries of a bib in time order, matched to its course. */
-function matched(app, p) {
+/** All entries of a bib in time order, matched to its course. without: ids of entries to leave out. */
+function matched(app, p, without) {
   const all = app.findRecordsByFilter("participant_status_updates", "participant_id = {:p}", "", 0, 0, { p: p.id })
+    .filter((r) => !without || without.indexOf(r.id) < 0)
     .map((r) => ({ r, t: when(r), type: r.getString("update_type"), station: r.getString("aide_station_id"), name: r.getString("aide_station_name"), stopId: r.getString("stop_id"), fixed: r.getBool("stop_fixed") }))
     .sort((a, b) => a.t - b.t || (a.r.getString("created_date") < b.r.getString("created_date") ? -1 : 1));
   const race = findOrNull(app, "races", p.getString("race_id"));
@@ -130,12 +131,21 @@ function recompute(app, participantId, removedType) {
   const p = findOrNull(app, "participants", participantId);
   const event = p && findOrNull(app, "events", p.getString("event_id"));
   if (!event) return null;
-  const { all, places, stops, start, fastMph, m } = matched(app, p);
+  const x = matched(app, p), { places, stops, m } = x;
   places.forEach((s, i) => {
     const v = m.visits[i];
     if (put(s.r, { stop_id: v.stop >= 0 ? stops[v.stop].id : "", flag: v.flag })) app.save(s.r);
   });
+  const values = { ...stateOf(event, x), leap: String(leapOf(x).count) };
+  // Dropped and finished stay so until that entry is corrected. A status set by hand has no entry and is left alone.
+  if (!values.status && removedType && p.getString("status") === removedType) values.status = "Active";
+  if (!values.status) delete values.status;
+  if (put(p, values)) app.save(p);
+  return p;
+}
 
+/** Where a runner is, and their clock and pace, from the entries of matched(). status: "" when no entry says so. */
+function stateOf(event, { all, places, stops, start, fastMph, m }) {
   const g = progress(stops, places.map((s, i) => ({ stop: m.visits[i].stop, t: s.t, type: s.type })).filter((s) => s.stop >= 0), { start, fastMph, inOut: event.getString("tracking") === "InOut" });
 
   // Checks. One counts until the runner is seen again, except that help and searches stay until somebody closes them.
@@ -155,7 +165,8 @@ function recompute(app, participantId, removedType) {
   const here = located[located.length - 1];
   const odd = places.length && m.visits[places.length - 1].flag ? places[places.length - 1] : null;
   const timed = all.filter((s) => s.type !== "Comment" && s.type !== "Check");
-  const values = {
+  const ends = all.filter((s) => ENDS.indexOf(s.type) >= 0);
+  return {
     current_location_station_id: here ? here.station : "",
     current_location_name: here ? here.name : "",
     current_stop_id: m.at >= 0 ? stops[m.at].id : "",
@@ -166,13 +177,56 @@ function recompute(app, participantId, removedType) {
     check_status: check ? check.status : "", check_until: check ? check.r.getString("check_until") : "", check_at: check ? iso(check.t) : "",
     check_by: check ? check.r.getString("recorded_by") : "", check_comment: check ? check.r.getString("comment") : "",
     last_update_date: timed.length ? new Date(timed[timed.length - 1].t).toISOString() : "",
+    status: ends.length ? ends[ends.length - 1].type : "",
   };
-  // Dropped and finished stay so until that entry is corrected. A status set by hand has no entry and is left alone.
-  const ends = all.filter((s) => ENDS.indexOf(s.type) >= 0);
-  if (ends.length) values.status = ends[ends.length - 1].type;
-  else if (removedType && p.getString("status") === removedType) values.status = "Active";
-  if (put(p, values)) app.save(p);
-  return p;
+}
+
+/** The last step along the course: { count: stops without an entry in it, from, to (indexes), t0, t1 (ms), entries: those at the last stop }. */
+function leapOf({ places, stops, start, m }) {
+  const to = m.at, entries = places.filter((s, i) => m.visits[i].stop === to);
+  if (to < 1 || !entries.length || entries.some((s) => s.fixed)) return { count: 0 };
+  let from = start && stops[0].mile === 0 ? 0 : -1, t0 = start;
+  places.forEach((s, i) => { const k = m.visits[i].stop; if (k >= 0 && k < to) { from = k; t0 = s.t; } });
+  return { count: t0 === null ? 0 : to - from - 1, from, to, t0, t1: entries[0].t, entries };
+}
+
+const SKIP_STOPS = 2, AROUND_MS = 3 * HOUR, SEEN_THERE = 2;
+/**
+ * Seen further on, but not at two or more stations in between that did log others at the time: probably somebody else's bib. An entry like
+ * that must not take an overdue runner off the list. null, or how the runner stands without it: the fields of stateOf() and
+ *   odd_id, odd_flag "skipped", odd: { type, place, at }, missed: names of those stations
+ * A station that logged nobody around that time does not count, so stations without a connection do not put everybody here.
+ */
+function skipped(app, p) {
+  if (p.getInt("leap") < SKIP_STOPS) return null;
+  const event = findOrNull(app, "events", p.getString("event_id")), x = matched(app, p), leap = leapOf(x);
+  if (!event || leap.count < SKIP_STOPS) return null;
+  const a = x.stops[leap.from] || { mile: 0, station: "" }, b = x.stops[leap.to], missed = [];
+  x.stops.slice(leap.from + 1, leap.to).forEach((s) => {
+    if (!s.station || s.station === a.station || s.station === b.station || missed.indexOf(s.station) >= 0) return;
+    const pass = leap.t0 + (b.mile > a.mile ? (s.mile - a.mile) / (b.mile - a.mile) : 0) * (leap.t1 - leap.t0), n = new DynamicModel({ n: 0 });
+    app.db().newQuery("SELECT COUNT(DISTINCT participant_id) AS n FROM participant_status_updates WHERE event_id = {:e} AND aide_station_id = {:s} AND timestamp >= {:a} AND timestamp <= {:b} AND participant_id != {:p}")
+      .bind({ e: event.id, s: s.station, a: iso(pass - AROUND_MS), b: iso(pass + AROUND_MS), p: p.id }).one(n);
+    if (n.n >= SEEN_THERE) missed.push(s.station);
+  });
+  if (missed.length < SKIP_STOPS) return null;
+  const out = leap.entries.map((s) => s.r.id), first = leap.entries[0], rest = matched(app, p, out), state = stateOf(event, rest);
+  const ended = x.all.some((s) => ENDS.indexOf(s.type) >= 0);
+  return {
+    ...state, status: state.status || (ended ? "Active" : p.getString("status")), odd_id: first.r.id, odd_flag: "skipped",
+    odd: { type: first.type, place: first.name, at: iso(first.t) }, missed: missed.map((id) => { const s = findOrNull(app, "aide_stations", id); return s ? s.getString("name") : ""; }).filter(Boolean),
+  };
+}
+
+/** Everybody in the event for whom that is so: [{ id, ...skipped() }], with numbers as numbers. */
+function allSkipped(app, eventId) {
+  const NUMBERS = ["pace_mph", "pace_from", "pace_to", "clock_mile"];
+  return app.findRecordsByFilter("participants", "event_id = {:e} && leap >= {:n}", "bib_number", 300, 0, { e: eventId, n: SKIP_STOPS }).map((p) => {
+    const s = skipped(app, p);
+    if (!s) return null;
+    NUMBERS.forEach((k) => { s[k] = Number(s[k]) || 0; });
+    return { id: p.id, ...s };
+  }).filter(Boolean);
 }
 
 /** Everybody in an event: it switched between "seen" and in and out. */
@@ -254,6 +308,8 @@ function sighting(e) {
   $app.runInTransaction((tx) => {
     out = record(tx, { eventId, bib: text("bib", 100), type: text("type", 20), station, at, now, comment: text("comment", 2000), by: text("callsign", 40) || label, label, clientId: text("clientId", 64), form: "", sheet, last: !!b.last, held: Number(b.held) || 0 }, e);
     if (b.last) require(`${__hooks}/lib/review.js`).leftOver(tx, eventId, sheet);
+    const who = out.participant_id && !out.flag && findOrNull(tx, "participants", out.participant_id), odd = who ? skipped(tx, who) : null;
+    if (odd && odd.odd_id === out.id) { out.flag = "skipped"; out.missed = odd.missed; }
   });
   return e.json(200, out);
 }
@@ -291,9 +347,11 @@ function record(tx, c, e) {
     const u = findOrNull(tx, "participant_status_updates", same.getString("record_id")), who = u && findOrNull(tx, "participants", u.getString("participant_id"));
     return who ? { ...describe(tx, who, u), repeated: true } : { bib, name: "", type, timestamp: iso(at), flag: "", visit: null, repeated: true };
   }
-  const data = { bib, type, station: stationId, station_name: place, at: iso(at), comment, by: c.by, ...(c.anyway ? { anyway: true } : {}) };
+  // typed in afterwards with its time, by net control or from a paper list
+  const hand = c.hand !== undefined ? !!c.hand : !form && !waited && !c.decided && c.now - at > entries.LATE_MS;
+  const data = { bib, type, station: stationId, station_name: place, at: iso(at), comment, by: c.by, ...(c.anyway ? { anyway: true } : {}), ...(hand ? { hand: true } : {}) };
   const line = { kind: "bib", client_id: clientId, via: form ? "radio" : waited ? "phone" : "", sheet, form, key: review.bibKey(type, stationId, bib), at, data, last: !!c.last };
-  const count = (what) => { if (!form && !c.decided) entries.catchUp(tx, eventId, place, "bibs", at, label, c.held, what); };
+  const count = (what) => { if (!form && !c.decided && !c.quiet) entries.catchUp(tx, eventId, place, "bibs", at, label, c.held, what); };
   const hold = (reason, first, rec) => {
     const other = rec ? rec.id : "", mine = rec ? review.bibNow(tx, rec) : null;
     const kept = review.arrived(tx, eventId, { ...line, record_id: other, joined: first ? first.getString("client_id") : "copy" });
@@ -308,7 +366,10 @@ function record(tx, c, e) {
     .filter((r) => near(r) <= max).sort((x, y) => near(x) - near(y)));
 
   // the phone got its connection back while net control was still typing the form: it is here already
-  let early = form && !c.anyway && !c.decided ? here("form_code != {:f}", EARLY_MS)[0] : null;
+  // from the same sheet it is the same one, also when the time was heard wrong
+  let early = null;
+  if (form && sheet && !c.anyway && !c.decided) early = here("form_code = ''", HEARD_MS).filter((r) => { const own = review.lineOf(tx, r.id, "phone").line; return !!own && own.getString("sheet") === sheet; })[0] || null;
+  if (!early && form && !c.anyway && !c.decided) early = here("form_code != {:f}", EARLY_MS)[0] || null;
   if (!early && form && sheet && station && !c.decided) {
     // the same, but it was logged without a station
     const bare = review.lines(tx, eventId, "kind = 'bib' && via = 'phone' && sheet = {:s} && key = {:k}", { s: sheet, k: review.bibKey(type, "", bib) }, at)
@@ -323,10 +384,24 @@ function record(tx, c, e) {
     return { ...describe(tx, p, early), joined: true };
   }
 
+  // typed in by hand, and here already: by radio, or from a device
+  const typed = hand && !isNew ? here("id != ''", EARLY_MS)[0] : null;
+  if (typed) {
+    const old = typed.getString("comment"), own = review.lineOf(tx, typed.id, "radio").line || review.lineOf(tx, typed.id, "phone").line;
+    if (comment && old.indexOf(comment) < 0) { typed.set("comment", [old, comment].filter(Boolean).join("; ")); tx.save(typed); }
+    review.arrived(tx, eventId, { ...line, record_id: typed.id, joined: own ? own.getString("client_id") : "copy" });      // own can still get its second copy
+    return { ...describe(tx, p, typed), joined: true };
+  }
+
   // Net control heard this one on the radio before the phone could send it: one entry, with the phone's time.
   let u = null;
   if (!form && waited && !c.decided) {
-    const heard = here("via = 'radio'", HEARD_MS).map((r) => ({ r, ...review.lineOf(tx, r.id, "radio") })).filter((x) => !x.gone)[0];
+    // Another phone's sheet is another entry, unless the time says otherwise: a sheet code can be heard wrong.
+    const from = (x) => (x.line ? x.line.getString("sheet") : ""), own = (x) => !!sheet && from(x) === sheet, phoneOf = (code) => code.replace(/\d+$/, "");
+    // Review asks whether it was heard wrong, because the code said another phone's sheet. This copy is the answer.
+    const asked = (r) => (near(r) > 60 * 1000 ? null : tx.findRecordsByFilter("arrivals", "record_id = {:r} && via = 'radio' && joined = 'review'", "", 1, 0, { r: r.id })[0]);
+    const heard = here("via = 'radio'", HEARD_MS).map((r) => { const l = review.lineOf(tx, r.id, "radio"), line = l.line || asked(r); return { r, line, gone: l.gone && !line }; }).filter((x) => !x.gone && (!sheet || !from(x) || phoneOf(from(x)) === phoneOf(sheet) || near(x.r) <= 60 * 1000))
+      .sort((a, b) => own(b) - own(a) || near(a.r) - near(b.r))[0];
     if (heard) {
       u = heard.r;
       const was = heard.line ? review.json(heard.line, "data") : null, edited = !!was && review.timeEdited(review.bibNow(tx, u), was);
@@ -336,12 +411,41 @@ function record(tx, c, e) {
       if (comment && old.indexOf(comment) < 0) u.set("comment", [old, comment].filter(Boolean).join("; "));
       tx.save(u);
       if (before !== stamp) require(`${__hooks}/lib/changes.js`).write({ app: tx, auth: e.auth, requestInfo: () => e.requestInfo() }, u, "update", { timestamp: before }, { timestamp: stamp });
+      if (heard.line && heard.line.getString("joined") === "review") tx.findRecordsByFilter("reviews", "event_id = {:e} && arrival_id = {:a} && decision = ''", "", 0, 0, { e: eventId, a: heard.line.id }).forEach((x) => tx.delete(x));
       review.join(tx, heard.line, clientId);
       review.arrived(tx, eventId, { ...line, record_id: u.id, joined: heard.line ? heard.line.getString("client_id") : "copy" });
       count("here");
       return { ...describe(tx, tx.findRecordById("participants", p.id), tx.findRecordById("participant_status_updates", u.id)), isNew, joined: true };
     }
   }
+
+  // Net control typed this one in by hand, for example after it deleted a bib that was heard wrong.
+  if (!form && (waited || c.hand) && !c.decided && !isNew) {
+    const made = here("via = ''", EARLY_MS).map((r) => ({ r, line: review.lineOf(tx, r.id, "").line })).filter((x) => x.line && review.json(x.line, "data").hand)[0];
+    if (made) {
+      u = made.r;
+      const edited = review.timeEdited(review.bibNow(tx, u), review.json(made.line, "data")), old = u.getString("comment");
+      if (!edited && !c.hand) u.set("timestamp", iso(at));
+      u.set("client_id", clientId);
+      if (comment && old.indexOf(comment) < 0) u.set("comment", [old, comment].filter(Boolean).join("; "));
+      tx.save(u);
+      review.join(tx, made.line, clientId);
+      review.arrived(tx, eventId, { ...line, record_id: u.id, joined: made.line.getString("client_id") });
+      count("here");
+      return { ...describe(tx, tx.findRecordById("participants", p.id), tx.findRecordById("participant_status_updates", u.id)), isNew, joined: true };
+    }
+  }
+
+  // Nobody is at two stations in the same minute: the whole form was probably saved for the wrong station.
+  const elsewhere = () => {
+    if (!stationId || isNew || c.anyway || c.decided || c.hand) return null;
+    for (const r of tx.findRecordsByFilter("participant_status_updates", "participant_id = {:p} && update_type = {:t} && aide_station_id != '' && aide_station_id != {:s}", "", 0, 0, { p: p.id, t: type, s: stationId }).filter((x) => near(x) <= 60 * 1000)) {
+      // also when one sheet was saved twice, for two stations
+      const said = review.lineOf(tx, r.id, "radio").line, l = form ? review.lineOf(tx, r.id, "phone").line || (said && said.getString("form") !== form ? said : null) : said, d = l && review.json(l, "data");
+      if (l && !review.bibEdited(review.bibNow(tx, r), d)) return { l, d, rec: r };
+    }
+    return null;
+  };
 
   // The same line came the other way, and net control corrected or deleted it since.
   if (!c.anyway && !c.decided && (form ? sheet : waited)) {
@@ -354,6 +458,9 @@ function record(tx, c, e) {
     }
   }
 
+  const other = form || waited ? elsewhere() : null;
+  if (other && !form) return hold("station", other.l, other.rec);
+
   p = p || bibOf(tx, eventId, bib, label);
   u = new Record(tx.findCollectionByNameOrId("participant_status_updates"));
   const values = {
@@ -362,7 +469,11 @@ function record(tx, c, e) {
   };
   Object.keys(values).forEach((k) => u.set(k, values[k]));
   tx.save(u);                                                // the record hook works out the rest
-  if (!c.decided) review.arrived(tx, eventId, { ...line, record_id: u.id });
+  const kept = c.decided ? null : review.arrived(tx, eventId, { ...line, record_id: u.id });
+  if (other) {
+    review.hold(tx, eventId, { kind: "bib", reason: "unheard", line: kept, recordId: u.id, mine: review.bibNow(tx, u), theirs: { ...other.d, record: other.rec.id }, sheet, form, arrivalId: kept.id });
+    review.join(tx, kept, "review");
+  }
   count();
   return { ...describe(tx, tx.findRecordById("participants", p.id), tx.findRecordById("participant_status_updates", u.id)), isNew };
 }
@@ -383,7 +494,11 @@ function acceptSighting(e) {
     const { places, stops, m } = matched(tx, p);
     let i = places.findIndex((s) => s.r.id === u.id);
     if (i < 0) throw new BadRequestError("This entry has no place on a course.");
-    if (m.visits[i].flag) {
+    if (!m.visits[i].flag && m.visits[i].stop >= 0) {             // it fits, but stations in between did not see them
+      const r = places[i].r;
+      r.set("stop_id", stops[m.visits[i].stop].id); r.set("stop_fixed", true);
+      tx.save(r);
+    } else if (m.visits[i].flag) {
       while (i > 0 && m.visits[i - 1].flag && places[i - 1].station === places[i].station) i--;
       if (m.visits[i].guess < 0) throw new BadRequestError("This station is not on the bib's course. Change the bib's race or the entry's station.");
       const r = places[i].r;
@@ -477,4 +592,4 @@ function mergeBib(e) {
   return e.json(200, { merged });
 }
 
-module.exports = { access, bibOf, matchVisits, progress, recompute, recomputeRace, recomputeEvent, check, acceptSighting, checkBib, sightingSaved, sighting, record, mergeBib };
+module.exports = { allSkipped, access, bibOf, matchVisits, progress, recompute, recomputeRace, recomputeEvent, check, acceptSighting, checkBib, sightingSaved, sighting, record, mergeBib };

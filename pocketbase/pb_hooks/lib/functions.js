@@ -113,7 +113,7 @@ function aprsFiTracker() {
   // 3. planning/active events only
   const events = $app.findRecordsByFilter("events", "status = 'Planning' || status = 'Active'", "", 0, 0);
   if (events.length === 0) return { status: 200, body: { message: "No active or planning events found." } };
-  const ids = events.map((x) => x.id);
+  const ids = events.map((x) => x.id).filter((id) => !require(`${__hooks}/lib/backup.js`).copyOf($app, id));          // the main server does that for a copy
 
   // 4. tracked stations + operators
   const tracked = [];

@@ -27,6 +27,11 @@ export const FORMS = [
     body: () => `<p class="how">${EMERGENCY}</p>${requests(25)}${given}` },
   { id: "log", name: "Radio Log", about: "Messages sent and received, for the operator. 27 to a page.",
     body: () => `<p class="how">Emergency and priority traffic first. Write who called whom.</p>${table([["Time", "9%"], ["From", "15%"], ["To", "15%"], ["Message", "49%"], ["Priority", "12%"]], rows(27, cells(5)))}` },
+  { id: "outage", name: "When the connection is gone", about: "What a station and net control do when the internet or the server is gone. One page, to keep with the radio.",
+    body: () => `<h2>At the station</h2><ol><li>A short drop: go on. ECS keeps your entries on the device and sends them later.</li><li>Net control says it is <b>local</b>: press <b>Work offline</b>, or go on with the Station Relay Form on paper.</li><li>Read your sheet to net control by radio, from the top, with its code. Write down the confirmation code that is read back.</li><li>Repeat what you entered after the time that net control says: net control does not have that.</li><li>Keep the device on, and do not sign out. It has your own entries.</li><li>Net control says <b>go back online</b>: press <b>Go online</b>. Your entries are sent by themselves. Do not enter them again.</li></ol><p class="how">${EMERGENCY}</p>
+      <h2>At net control, with a backup server</h2><ol><li>A short drop, about 10 minutes: wait.</li><li>Open the address of the backup server on the local network, sign in with the event&apos;s PIN, and press <b>Go local</b>.</li><li>Say: &quot;All stations, net control is local. Work offline and relay by radio. Repeat what you entered after ____.&quot;</li><li>Enter what you hear on Station Data Entry, with the code of the sheet, and read the confirmation code back.</li><li>Work on one server only.</li><li>The main server is back, and stays back: press <b>Go back</b>, and answer what it asks. Then say: &quot;All stations, net control is back. Go online.&quot;</li></ol>
+      <h2>At net control, without one</h2><ol><li>Press <b>Work offline</b>, and say: &quot;All stations, work offline and relay by radio.&quot;</li><li>Write what you hear on paper: Station Relay Forms and Radio Log. Enter it when ECS is back.</li></ol>
+      <table class="top"><tr><td style="width:60%"><small>Address of the backup server</small></td><td><small>Who decides to go local</small></td></tr></table>` },
 ];
 
 const freq = (f) => (f ? [f.name, f.frequency_mhz && `${f.frequency_mhz} MHz`, f.repeater_offset && f.repeater_offset !== "0" && `offset ${f.repeater_offset}`, f.tone && `tone ${f.tone}`].filter(Boolean).join(", ") : "");
@@ -75,5 +80,14 @@ export function paperForms({ event, stations, forms, copies = 1, inOut, frequenc
   return paperDocument(`${e(event.name)} forms`, `${pages.map((p, i) => (i < pages.length - 1 ? p.replace(/<\/section>$/, () => `<div class="copy">${COPYRIGHT}</div></section>`) : p)).join("")}`);
 }
 
-/** One bulletin on its ICS 213. */
-export const bulletinPaper = (event, bulletin) => paperDocument(`ICS 213 ${e(bulletin.subject)}`, icsPages(event, { bulletins: [bulletin] }, ["ICS213"]).join(""));
+/** Bulletins on ICS 213, one to a page, the oldest first. */
+export const bulletinsPaper = (event, list) => paperDocument(`ICS 213 ${e(list.length === 1 ? list[0].subject : event.name)}`, icsPages(event, { bulletins: list }, ["ICS213"]).join(""));
+/** When it was issued: as it was filled in, which is also on the form. */
+export const bulletinTime = (b, tz) => [b.date, b.time].filter(Boolean).join(" ") || formatEventDateTime(b.created_date, tz, false);
+/** Which bulletins were issued, without their text. */
+export function bulletinList(event, list) {
+  const tz = event.timezone || "America/Phoenix", now = new Date().toISOString(), rows = [...list].sort((a, b) => (a.created_date < b.created_date ? -1 : 1));
+  return paperDocument(`${e(event.name)} bulletins`, `<section class="ics"><header><h1>Bulletins</h1><b>${e(event.name)}</b></header>
+    <p class="how">${rows.length} issued. As of ${formatEventDate(now, tz)} ${formatEventTime(now, tz)}. The text of each is on its ICS 213.</p>
+    ${table([["No.", "7%"], ["Issued", "15%"], ["Priority", "10%"], ["From", "16%"], ["To", "15%"], ["Subject", "25%"], ["Approved by", "12%"]], rows.map((b) => `<tr>${[b.message_number, bulletinTime(b, tz), b.priority || "Routine", b.from_name, b.to || "All Operators", b.subject, b.approved_by].map((x) => `<td>${e(x || "")}</td>`).join("")}</tr>`).join(""))}</section>`);
+}

@@ -111,7 +111,7 @@ function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz, b
         {!bulk && !isNetRow(req.id) && <>
         {!req.acknowledged && <button onClick={() => onAck([req])} className="edit-only text-xs font-semibold text-red-400 hover:text-white border border-red-500/50 hover:bg-red-500/20 px-2 py-1 rounded">ACK</button>}
         <select value={req.status} onChange={e => updateStatus(req, e.target.value)}
-          className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-xs text-gray-300 focus:outline-none focus:border-cyan-500/50">
+          className="edit-only bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-xs text-gray-300 focus:outline-none focus:border-cyan-500/50">
           {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
         <button onClick={() => openEdit(req)} className="edit-only text-gray-600 hover:text-cyan-400 transition-colors text-xs px-2 py-1 bg-gray-800 rounded">Edit</button>

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { db } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { Plus, Edit2, Trash2, X, Save, ChevronDown, ChevronRight, Radio, User } from "lucide-react";
-import { formatEventTime, parseAsUTC } from "@/lib/eventTime";
+import { formatEventSpan, fromEventLocalInput, toEventLocalInput } from "@/lib/eventTime";
 
 const STATUS_COLORS = {
   Scheduled: "bg-blue-500/10 text-blue-400 border-blue-500/20",
@@ -59,49 +59,9 @@ export default function Assignments() {
 
   const tz = activeEvent?.timezone || "America/Phoenix";
 
-  // Convert a UTC ISO string to a "YYYY-MM-DDTHH:MM" string in the event's timezone
-  // so that datetime-local inputs show the correct local event time.
-  const toEventLocalInput = (iso) => {
-    if (!iso) return "";
-    const d = parseAsUTC(iso);
-    if (!d || isNaN(d.getTime())) return "";
-    // Use Intl to get the date/time parts in the event timezone
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: tz,
-      year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", hour12: false,
-    }).formatToParts(d);
-    const get = (type) => parts.find(p => p.type === type)?.value || "00";
-    return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
-  };
-
-  // Convert a datetime-local value (event-local time) to a UTC ISO string for storage.
-  // val is "YYYY-MM-DDTHH:MM" representing a wall-clock time in `tz`.
-  const fromEventLocalInput = (val) => {
-    if (!val) return "";
-    // Use Intl to get the UTC offset for the event timezone at this approximate moment.
-    // We probe with a UTC date equal to the naive input, get what the tz wall clock shows,
-    // then compute the delta and correct. Two iterations handles DST edge cases.
-    const naiveMs = new Date(val + ":00Z").getTime();
-    const probe = new Date(naiveMs);
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: tz,
-      year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
-      hour12: false,
-    }).formatToParts(probe);
-    const get = (t) => parseInt(parts.find(p => p.type === t)?.value || "0");
-    // Reconstruct the tz wall-clock time as a UTC ms value so we can diff
-    const tzMs = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
-    // offsetMs = how many ms ahead of UTC the tz wall clock is
-    const offsetMs = tzMs - naiveMs;
-    // Subtract the offset from the intended local time to get real UTC
-    return new Date(naiveMs - offsetMs).toISOString();
-  };
-
   const openNew = () => { setForm({ ...empty, role: roles[0] || "" }); setEditing(null); setShowForm(true); setCopyTimes(false); };
   const openEdit = (a) => {
-    setForm({ ...a, start_time: toEventLocalInput(a.start_time), end_time: toEventLocalInput(a.end_time) });
+    setForm({ ...a, start_time: toEventLocalInput(a.start_time, tz), end_time: toEventLocalInput(a.end_time, tz) });
     setEditing(a.id);
     setShowForm(true);
     setCopyTimes(false);
@@ -112,8 +72,8 @@ export default function Assignments() {
     const data = {
       ...form,
       event_id: activeEventId,
-      start_time: form.start_time ? fromEventLocalInput(form.start_time) : "",
-      end_time: form.end_time ? fromEventLocalInput(form.end_time) : "",
+      start_time: form.start_time ? fromEventLocalInput(form.start_time, tz) : "",
+      end_time: form.end_time ? fromEventLocalInput(form.end_time, tz) : "",
     };
     if (editing) await db.assignments.update(editing, data);
     else await db.assignments.create(data);
@@ -131,7 +91,9 @@ export default function Assignments() {
     setCollapsed(prev => ({ ...prev, [stationName]: !prev[stationName] }));
   };
 
-  const filtered = assignments.filter(a => filterStatus === "All" || a.status === filterStatus);
+  // in the order of time, those without a start at the end
+  const startOf = (a) => Date.parse(a.start_time) || Infinity;
+  const filtered = assignments.filter(a => filterStatus === "All" || a.status === filterStatus).sort((a, b) => (startOf(a) === startOf(b) ? 0 : startOf(a) - startOf(b)));
 
   // ── By Station ───────────────────────────────────────────────────────────
   const stationOrder = [...stations].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
@@ -151,13 +113,6 @@ export default function Assignments() {
     if (!groupedByOperator[key]) groupedByOperator[key] = [];
     groupedByOperator[key].push(a);
   });
-  // Sort each operator's assignments chronologically by start_time
-  Object.values(groupedByOperator).forEach(arr => arr.sort((a, b) => {
-    if (!a.start_time && !b.start_time) return 0;
-    if (!a.start_time) return 1;
-    if (!b.start_time) return -1;
-    return new Date(a.start_time) - new Date(b.start_time);
-  }));
   // Sort operators alphabetically by callsign
   const operatorGroups = Object.keys(groupedByOperator).sort().map(callsign => {
     const op = operators.find(o => o.callsign === callsign);
@@ -225,20 +180,17 @@ export default function Assignments() {
                   </button>
                   {isOpen && (
                     <div className="border-t border-gray-800">
-                      <div className="hidden md:grid grid-cols-5 gap-3 px-6 py-2 text-xs text-gray-600 font-medium uppercase tracking-wider bg-gray-950/40">
+                      <div className="hidden md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_minmax(0,1.4fr)_4.5rem] gap-3 px-6 py-2 text-xs text-gray-600 font-medium uppercase tracking-wider bg-gray-950/40">
                         <span>Operator</span><span>Role</span><span>Status</span><span>Time</span><span className="edit-grip text-right">Actions</span>
                       </div>
                       {stationAssignments.map(a => (
-                        <div key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-5 gap-3 px-4 md:px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
+                        <div key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_minmax(0,1.4fr)_4.5rem] gap-3 px-4 md:px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 md:contents">
                           <span className="text-cyan-400 font-bold font-mono text-sm">{a.operator_callsign}</span><FromNet row={a} tz={tz} />
                           <span className={`text-sm font-medium ${ROLE_COLORS[a.role] || "text-gray-400"}`}>{a.role}</span>
                           <span className="basis-full h-0 md:hidden" />
                           <span><span className={`inline-block px-2 py-0.5 rounded-full text-xs border ${STATUS_COLORS[a.status]}`}>{a.status}</span></span>
-                          <span className="text-gray-500 text-xs">
-                            {a.start_time ? formatEventTime(a.start_time, tz, false) : "—"}
-                            {a.end_time ? ` → ${formatEventTime(a.end_time, tz, false)}` : ""}
-                          </span>
+                          <span data-span className="text-gray-400 text-xs">{formatEventSpan(a.start_time, a.end_time, tz) || "—"}</span>
                           </div>
                           <div className="flex items-center justify-end gap-2">
                             <button onClick={() => openEdit(a)} className="edit-only p-1.5 text-gray-500 hover:text-cyan-400"><Edit2 className="w-4 h-4" /></button>
@@ -261,17 +213,18 @@ export default function Assignments() {
                 </button>
                 {!collapsed["__unmatched__"] && (
                   <div className="border-t border-gray-800">
-                    <div className="hidden md:grid grid-cols-5 gap-3 px-6 py-2 text-xs text-gray-600 font-medium uppercase tracking-wider bg-gray-950/40">
-                      <span>Operator</span><span>Station</span><span>Role</span><span>Status</span><span className="edit-grip text-right">Actions</span>
+                    <div className="hidden md:grid md:grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)_minmax(0,1fr)_7rem_minmax(0,1.4fr)_4.5rem] gap-3 px-6 py-2 text-xs text-gray-600 font-medium uppercase tracking-wider bg-gray-950/40">
+                      <span>Operator</span><span>Station</span><span>Role</span><span>Status</span><span>Time</span><span className="edit-grip text-right">Actions</span>
                     </div>
                     {noStation.map(a => (
-                      <div key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-5 gap-3 px-4 md:px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
+                      <div key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)_minmax(0,1fr)_7rem_minmax(0,1.4fr)_4.5rem] gap-3 px-4 md:px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 md:contents">
                         <span className="text-cyan-400 font-bold font-mono text-sm">{a.operator_callsign}</span><FromNet row={a} tz={tz} />
                         <span className="text-white text-sm">{a.station_name || "—"}</span>
                         <span className={`text-sm font-medium ${ROLE_COLORS[a.role] || "text-gray-400"}`}>{a.role}</span>
                         <span className="basis-full h-0 md:hidden" />
                         <span><span className={`inline-block px-2 py-0.5 rounded-full text-xs border ${STATUS_COLORS[a.status]}`}>{a.status}</span></span>
+                        <span data-span className="text-gray-400 text-xs">{formatEventSpan(a.start_time, a.end_time, tz) || "—"}</span>
                         </div>
                         <div className="flex items-center justify-end gap-2">
                           <button onClick={() => openEdit(a)} className="edit-only p-1.5 text-gray-500 hover:text-cyan-400"><Edit2 className="w-4 h-4" /></button>
@@ -303,20 +256,17 @@ export default function Assignments() {
                   </button>
                   {isOpen && (
                     <div className="border-t border-gray-800">
-                      <div className="hidden md:grid grid-cols-5 gap-3 px-6 py-2 text-xs text-gray-600 font-medium uppercase tracking-wider bg-gray-950/40">
+                      <div className="hidden md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_minmax(0,1.4fr)_4.5rem] gap-3 px-6 py-2 text-xs text-gray-600 font-medium uppercase tracking-wider bg-gray-950/40">
                         <span>Station</span><span>Role</span><span>Status</span><span>Time</span><span className="edit-grip text-right">Actions</span>
                       </div>
                       {opAssignments.map(a => (
-                        <div key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-5 gap-3 px-4 md:px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
+                        <div key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_minmax(0,1.4fr)_4.5rem] gap-3 px-4 md:px-6 py-3 border-t border-gray-800/40 hover:bg-gray-800/30 transition-colors items-center">
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 md:contents">
                           <span className="text-white text-sm font-medium">{a.station_name || "—"}</span>
                           <span className={`text-sm font-medium ${ROLE_COLORS[a.role] || "text-gray-400"}`}>{a.role}</span>
                           <span className="basis-full h-0 md:hidden" />
                           <span><span className={`inline-block px-2 py-0.5 rounded-full text-xs border ${STATUS_COLORS[a.status]}`}>{a.status}</span></span>
-                          <span className="text-gray-500 text-xs">
-                            {a.start_time ? formatEventTime(a.start_time, tz, false) : "—"}
-                            {a.end_time ? ` → ${formatEventTime(a.end_time, tz, false)}` : ""}
-                          </span>
+                          <span data-span className="text-gray-400 text-xs">{formatEventSpan(a.start_time, a.end_time, tz) || "—"}</span>
                           </div>
                           <div className="flex items-center justify-end gap-2">
                             <button onClick={() => openEdit(a)} className="edit-only p-1.5 text-gray-500 hover:text-cyan-400"><Edit2 className="w-4 h-4" /></button>

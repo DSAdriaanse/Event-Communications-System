@@ -192,6 +192,18 @@ add_compression() {
   return 0
 }
 
+# The same for how long Nginx waits for an answer: bringing net control's work back after a long outage can take minutes.
+wait_longer() {
+  local site="${NGINX_DIR:-/etc/nginx}/sites-available/$NAME" old
+  [ -f "$site" ] && grep -q 'proxy_read_timeout 120s;' "$site" || return 0
+  say "Letting Nginx wait 5 minutes for an answer"
+  old=$(mktemp); cp "$site" "$old"
+  sed 's/proxy_read_timeout 120s;/proxy_read_timeout 300s;/' "$old" > "$site"
+  if nginx -t >/dev/null 2>&1 && systemctl reload nginx; then :; else cat "$old" > "$site"; warn "Nginx did not accept that. Its settings are as they were before."; fi
+  rm -f "$old"
+  return 0
+}
+
 install_nginx() {
   say "Configuring Nginx for $DOMAIN (app on 127.0.0.1:$PORT)"
   sed -e "s|__DOMAIN__|$DOMAIN|g" -e "s|__BACKEND__|127.0.0.1:$PORT|g" "$STAGE/deploy/nginx.conf" > "/etc/nginx/sites-available/$NAME"
@@ -487,7 +499,7 @@ main() {
   local cmd=${1:-}; shift || true
   case "$cmd" in
     setup)   need_root "$cmd" "$@"; cmd_setup "$@" ;;
-    release) need_root "$cmd" "$@"; do_release; add_compression ;;
+    release) need_root "$cmd" "$@"; do_release; add_compression; wait_longer ;;
     *) die "usage: server.sh {setup|release} ..." ;;
   esac
 }

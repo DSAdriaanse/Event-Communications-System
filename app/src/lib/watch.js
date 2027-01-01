@@ -2,14 +2,14 @@
 // this compares it with the clock, so nothing has to be entered for somebody to become late.
 
 const MIN = 60 * 1000, HOUR = 60 * MIN;
-export const DEFAULTS = { late_min: 45, overdue_min: 60, check_min: 60 };
+export const DEFAULTS = { late_min: 45, overdue_min: 60, check_min: 60, station_max_min: 240 };
 export const PINNED = ["Needs help", "Search started"];
 const SNOOZES = ["Seems OK", "Resting"];
 
 /**
  * One runner now. Returns null when there is nothing to watch: no race or course, dropped, finished.
  *   level    pinned (needs help, search) | overdue | late | checked (seems OK or resting, for now) | ok | in (at a station)
- *            | waiting (race not started) | unknown (no pace to go by, or no start time) | end (past the last stop)
+ *            | long (in a station for longer than the race's limit: still there, or was an OUT missed?) | waiting (race not started) | unknown (no pace to go by, or no start time) | end (past the last stop)
  *   next     the stop they are expected at; skipped: stops that will have closed before they can get there
  *   behind   null, or why they are not expected to make a closing gate (see gates below); leaveBy: ms, for somebody in a station
  *   plan     what lies ahead: [{ kind: "next" | "gate" | "finish", stop, arrive, close, need, max }]. arrive: ms at their own pace, for
@@ -40,7 +40,9 @@ export function watchRunner(p, race, course, t) {
   if (p.in_since) {
     gates(out, race, course, ahead, t, mile);
     plan(out, race, course, ahead, t, mile, (s) => t + ((s.mile - mile) / out.pace) * HOUR);
-    return { ...level("in"), since: Date.parse(p.in_since) };
+    const since = Date.parse(p.in_since), long = t - since >= (race.station_max_min || DEFAULTS.station_max_min) * MIN;
+    const told = SNOOZES.includes(p.check_status) && Date.parse(p.check_until) > t;
+    return { ...level(!long ? "in" : told ? "checked" : "long"), since };
   }
   if (!from) return level("unknown");
   if (!started && t < from) return level("waiting");
@@ -107,7 +109,10 @@ function plan(out, race, course, ahead, t, mile, arrive) {
   if (out.next !== last) out.plan.push(row("finish", last));
 }
 
-const ORDER = ["pinned", "overdue", "late", "checked", "in", "ok", "waiting", "unknown", "end"];
+const ORDER = ["pinned", "overdue", "long", "late", "checked", "in", "ok", "waiting", "unknown", "end"];
+
+/** The participants, with those who were seen where they can hardly be as they stand without that entry (server: skipped in lib/tracking.js). */
+export const withoutSkipped = (participants, skipped) => (skipped?.length ? participants.map((p) => { const s = skipped.find((x) => x.id === p.id); return s ? { ...p, ...s } : p; }) : participants);
 
 /** Everybody who is watched, most urgent first: [{ p, race, w }]. */
 export function watchAll(participants, races, stops, t) {
@@ -132,6 +137,14 @@ export function quietStations(rows, min = 3, reports = null, t = 0) {
   if (!reports) return list.filter(([, count]) => count >= min).map(([station_id, count]) => ({ station_id, count }));
   return list.map(([station_id, count]) => ({ station_id, count, silent: reports[station_id] ? Math.max(0, t - Date.parse(reports[station_id])) : null }))
     .filter((q) => q.count >= min || q.silent === null || q.silent >= QUIET_MS);
+}
+
+/** Stations where somebody is logged in for too long, while nothing came in from there for 45 minutes. Same rows as quietStations. */
+export function silentStations(rows, reports, t) {
+  const n = {};
+  rows.forEach(({ w }) => { if (w.level === "long" && w.at) n[w.at.station_id] = (n[w.at.station_id] || 0) + 1; });
+  return Object.entries(n).map(([station_id, count]) => ({ station_id, count, silent: reports[station_id] ? Math.max(0, t - Date.parse(reports[station_id])) : null }))
+    .filter((q) => q.silent === null || q.silent >= QUIET_MS);
 }
 
 /** Races where several bibs were logged too soon and nobody has a good entry yet: more likely the start time is wrong. [{ race, count }] */

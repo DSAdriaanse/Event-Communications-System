@@ -1,7 +1,7 @@
 // Entering bibs: shared by the Bib Entry, the bib keypad and the volunteer page.
 import { useRef, useState } from "react";
 import { acceptSighting, db } from "@/api/ecs";
-import { discard, enter, isWaiting } from "@/lib/outbox";
+import { discard, enter, takeBack } from "@/lib/outbox";
 import { now } from "@/lib/clock";
 
 export const tracksInOut = (event) => event?.tracking === "InOut";
@@ -11,6 +11,7 @@ export const typeLabel = (t) => TYPE_LABEL[t] || t;
 export const FLAG_TEXT = {
   too_soon: "Too fast to get here since the last entry. Wrong bib, wrong time, or a ride?",
   off_course: "This station is not on their course. Wrong bib or wrong race?",
+  skipped: "Stations in between logged others, but not this bib. Wrong bib?",
   backwards: "They were already past this station. Wrong bib or wrong time?",
 };
 
@@ -29,7 +30,7 @@ export function usualType(event, participant, stationId) {
 // crypto.randomUUID needs HTTPS; this does not
 export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
-/** Something else that happened: kind "request" | "log" | "check" | "task". Resolves like enter(); { failed } when this device cannot store it. */
+/** Something else that happened: kind "request" | "log" | "check" | "task" | "ack". Resolves like enter(); { failed } when this device cannot store it. */
 export async function enterOther(kind, eventId, data, callsign = "") {
   const clientId = newId();
   try { const r = await enter({ clientId, kind, eventId, callsign, at: now().toISOString(), data }); if (r.refused) discard(clientId); return r; }
@@ -65,10 +66,9 @@ export function useSightings(eventId, callsign) {
   const undo = async () => {
     const r = result;
     try {
-      if (r.waiting) {
-        if (!isWaiting(r.clientId)) { setError("It was sent in the meantime. Remove it from the bib's history."); return false; }
-        discard(r.clientId);
-      } else if (r.isNew) await db.participants.delete(r.participant_id);   // the bib was only added by this entry
+      if (r.waiting) takeBack({ clientId: r.clientId, eventId });
+      else if (r.joined) { setError("This one was here already, before you entered it. To remove it, open the bib."); return false; }
+      else if (r.isNew) await db.participants.delete(r.participant_id);   // the bib was only added by this entry
       else await db.participantStatusUpdates.delete(r.id);
       setResult({ ...r, undone: true });
       return true;

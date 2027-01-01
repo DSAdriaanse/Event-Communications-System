@@ -102,7 +102,7 @@ function OverlayLayer({ overlay }) {
       const on = g.hasLayer(it.layer);
       if (hide && on) g.removeLayer(it.layer);
       else if (!hide && !on) g.addLayer(it.layer);
-      if (!hide) it.layer.setStyle(styleFn(it.layer.feature));
+      if (!hide) it.layer.setStyle?.(styleFn(it.layer.feature));
     }
   }, [tcJson, htJson, st.track, sig]);   // eslint-disable-line react-hooks/exhaustive-deps
 

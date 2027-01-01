@@ -10,6 +10,7 @@ const REASON = {
   deleted: "Deleted by net control, then the device's copy arrived",
   changed: "Corrected by net control, then the device's copy arrived",
   time: "The two times are more than 5 minutes apart",
+  station: "Net control has it at another station, at the same time",
   unheard: "Net control has it, but it was not on the device's sheet. Heard wrong?",
 };
 const NCO = "NCO record", DEVICE = "Device record";          // the same words on the two versions and on the buttons

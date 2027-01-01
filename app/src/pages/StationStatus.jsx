@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Globe, Radio, Wifi, WifiOff, Zap } from "lucide-react";
 import { db } from "@/api/ecs";
 import { onResync } from "@/api/live";
+import BackupStatus from "@/components/BackupStatus";
 import { useEvent } from "@/components/EventContext";
 import { useLinks } from "@/components/StationLink";
 import { formatEventDateTime, formatEventTime } from "@/lib/eventTime";
@@ -43,6 +44,7 @@ function Table({ event }) {
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-5xl mx-auto space-y-5">
         <div><h1 className="text-2xl font-bold text-white">Station Connectivity</h1><p className="text-gray-500 text-sm mt-1">{event.name}</p></div>
+        {(event.backup || event.copy) && <BackupStatus event={event} />}
         {links && data && <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">{Object.entries(NET).map(([k, n]) => <div key={k} data-count={k} className="bg-gray-900 border border-gray-800 rounded-xl p-3 text-center"><div className={`text-2xl font-bold ${n.color}`}>{count(k)}</div><div className="text-xs text-gray-500 mt-0.5">{n.word}</div></div>)}</div>}
         {!links || !data ? <p className="text-sm text-gray-500">Loading...</p> : !rows.length ? <p className="text-sm text-gray-500">This event has no stations yet. Add them under <Link to="/AideStations" className="underline">Positions / Stations</Link>.</p> : (
           <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">

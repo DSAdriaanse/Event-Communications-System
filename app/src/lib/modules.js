@@ -1,6 +1,6 @@
 // The pages, by the name that people see. The keys are also the addresses, and are what is stored: names can change, keys do not.
 export const NAMES = {
-  VolunteerMobile: "Mobile Entry", BibTracker: "Bib Entry", ResourceRequests: "Resource Requests", Communications: "Communications Log", OfflineStation: "Data Exchange (radio)", PaperForms: "Paper Forms",
+  VolunteerMobile: "Mobile Entry", BibTracker: "Bib Entry", ResourceRequests: "Resource Requests", Communications: "Communications Log", Bulletins: "Bulletins", OfflineStation: "Data Exchange (radio)", PaperForms: "Paper Forms",
   Dashboard: "Dashboard", NetControl: "NCO Task Assistant", BulkEntry: "Station Data Entry (radio)", StationUpdates: "Station Data Update (radio)", StationStatus: "Station Connectivity", Review: "Data Review", BibWatch: "Timing", EventReport: "Data Export",
   IncidentMap: "Map", Discussion: "Briefing", EventSchedule: "Schedule", Documents: "External Documents", ConOps: "Radio Operations Plan", AideStations: "Positions / Stations", Frequencies: "Radio Frequencies", Operators: "Personnel", Assignments: "Personnel Assignments", Races: "Races",
   Events: "Events", Configuration: "ECS Configuration", APIInterface: "API Interface", Landing: "About",
@@ -9,9 +9,12 @@ export const NAMES = {
 export const MODES = [{ id: "nco", label: "Net Control" }, { id: "operator", label: "Station Operator" }, { id: "crew", label: "Station Crew" }];
 export const LEVELS = ["off", "read", "modify"];
 export const modeName = (id) => MODES.find((m) => m.id === id)?.label || "Admin";
+/** An event on the backup server that can only be read: net control does not work on it there (server: lib/backup.js). */
+export const isCopy = (event) => !!event?.copy && !event.copy.local;
+
 /** How an event starts: [Net Control, Station Operator, Station Crew]. An admin changes it per event. */
 const STANDARD = {
-  VolunteerMobile: "modify modify modify", BibTracker: "modify modify modify", ResourceRequests: "modify modify modify", Communications: "modify modify off", OfflineStation: "modify modify off", PaperForms: "modify read off",
+  VolunteerMobile: "modify modify modify", BibTracker: "modify modify modify", ResourceRequests: "modify modify modify", Communications: "modify modify off", Bulletins: "modify read read", OfflineStation: "modify modify off", PaperForms: "modify read off",
   Dashboard: "modify read off", NetControl: "modify off off", BulkEntry: "modify off off", StationUpdates: "modify off off", StationStatus: "modify read off", Review: "modify off off", BibWatch: "modify read off", EventReport: "modify off off",
   IncidentMap: "modify read read", Discussion: "modify read read", EventSchedule: "modify read read", Documents: "modify read read", ConOps: "modify read off", AideStations: "modify read read", Frequencies: "modify read off", Operators: "modify read off", Assignments: "modify read off", Races: "modify read off",
 };
@@ -35,6 +38,8 @@ export function accessTable(event) {
 }
 /** What this mode does with a page: "off" | "read" | "modify". mode "": an admin, who has everything. */
 export function accessOf(event, page, mode) {
+  if (isCopy(event) && page === "BibMobile") return "off";
+  if (isCopy(event) && STANDARD_ACCESS[page]) return ENTRY_ONLY.includes(page) || (mode && accessTable(event)[page][mode] === "off") ? "off" : "read";     // on the backup server
   if (!mode) return "modify";
   if (!STANDARD_ACCESS[page]) return mode === "crew" && ["Events", "APIInterface"].includes(page) ? "off" : "modify";
   return accessTable(event)[page][mode];

@@ -4,7 +4,7 @@
 // event_id, so a collection that is added later is in it without a change here.
 
 const PAGE = 1000, OLD_MS = 24 * 3600 * 1000;
-const NOT_FOR_FILES = ["report_key", "ai_key"];          // they open the event without a sign-in. A new event gets its own
+const NOT_FOR_FILES = ["report_key", "ai_key", "backup", "backup_primary"];          // two open the event without a sign-in: a new event gets its own. backup: whether this server lets it be copied
 const VERSION = 2;
 
 /** The collections of an event, in the order to put them back: what others point at comes first. */
@@ -34,14 +34,15 @@ function raw(rec, app, light) {
     if (t === "number") out[k] = rec.getFloat(k);
     else if (t === "bool") out[k] = rec.getBool(k);
     else if (t === "json") { const v = rec.getString(k); out[k] = v ? JSON.parse(v) : null; }
-    else if (t === "file") { const name = rec.getString(k); out[k] = name ? { name: name.replace(/_[a-z0-9]{10}(\.[^.]*)?$/i, "$1"), base64: light ? null : contents(app, rec, name) } : null; }
+    else if (t === "file") { const name = rec.getString(k); out[k] = name ? fileOf(app, rec.baseFilesPath(), name, light) : null; }
     else out[k] = rec.getString(k);
   });
   return out;
 }
-function contents(app, rec, name) {
+const fileOf = (app, folder, name, light) => ({ name: name.replace(/_[a-z0-9]{10}(\.[^.]*)?$/i, "$1"), base64: light ? null : contents(app, folder, name) });
+function contents(app, folder, name) {
   const fs = app.newFilesystem();
-  try { const r = fs.getReader(`${rec.baseFilesPath()}/${name}`); try { return Buffer.from(toBytes(r, 60 * 1024 * 1024)).toString("base64"); } finally { r.close(); } } catch (err) { console.log("[ecs] export: file not found:", String(err)); return null; } finally { fs.close(); }
+  try { const r = fs.getReader(`${folder}/${name}`); try { return Buffer.from(toBytes(r, 60 * 1024 * 1024)).toString("base64"); } finally { r.close(); } } catch (err) { console.log("[ecs] export: file not found:", String(err)); return null; } finally { fs.close(); }
 }
 
 /**
@@ -121,6 +122,7 @@ function insert(tx, col, r) {
 function finish(e) {
   adminOnly(e);
   const b = e.requestInfo().body || {}, id = String(b.importId || ""), ev = b.event || {}, target = String(b.replace || ""), want = b.counts || {}, got = {};
+  require(`${__hooks}/lib/backup.js`).refuse($app, target);
   $app.runInTransaction((tx) => {
     const names = collections(tx), cols = {}, events = tx.findCollectionByNameOrId("events");
     const nums = arrayOf(new DynamicModel({ n: 0 }));
@@ -137,7 +139,7 @@ function finish(e) {
       ev.id = target;
     } else {
       ev.report_key = $security.randomString(32);
-      delete ev.ai_key;
+      delete ev.ai_key; delete ev.backup; delete ev.backup_primary;
     }
     insert(tx, events, ev);
     for (let i = 0; i < nums.length; i++) {
@@ -163,4 +165,5 @@ function allow(tx, lists) {
   Object.keys(mine.LISTS).forEach((key) => { if (Array.isArray(lists[key]) && lists[key].length) mine.add(tx, key, lists[key].map(String)); });
 }
 
-module.exports = { collections, raw, read, start, part, finish };
+const bytesOf = (base64) => Buffer.from(base64, "base64");
+module.exports = { VERSION, collections, raw, fileOf, bytesOf, allow, read, start, part, finish };

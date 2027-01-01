@@ -8,7 +8,7 @@ const row = (page, event = {}) => MODES.map((m) => accessOf(event, page, m.id)).
 const nav = [...readFileSync(new URL("../../app/src/lib/nav.js", import.meta.url), "utf8").matchAll(/^ {2}section\(([^)]*)\)/gm)].map((m) => JSON.parse(`[${m[1]}]`));
 assert.equal(nav.length, 4);
 assert.deepEqual(nav.slice(0, 3).flatMap(([, , ...pages]) => pages).sort(), MODULES.map((m) => m.page).sort(), "every page of the event sections is in the table");
-assert.equal(row("VolunteerMobile"), "modify modify modify"); assert.equal(row("PaperForms"), "modify read off"); assert.equal(row("BulkEntry"), "modify off off"); assert.equal(row("Discussion"), "modify read read"); assert.equal(row("Races"), "modify read off");
+assert.equal(row("VolunteerMobile"), "modify modify modify"); assert.equal(row("PaperForms"), "modify read off"); assert.equal(row("BulkEntry"), "modify off off"); assert.equal(row("Discussion"), "modify read read"); assert.equal(row("Bulletins"), "modify read read"); assert.equal(row("Races"), "modify read off");
 assert.ok(ENTRY_ONLY.every((p) => MODES.every((m) => STANDARD_ACCESS[p][m.id] !== "read")), "pages that are only for entering are never read only");
 assert.equal(accessOf({ disabled_modules: ["Discussion"] }, "Discussion", ""), "modify", "an admin has everything");
 // an event from before there were modes

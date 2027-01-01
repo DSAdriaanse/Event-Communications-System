@@ -20,6 +20,7 @@ const COLLECTIONS = {
   participantStatusUpdates: 'participant_status_updates',
   eventDocuments: 'event_documents',
   bulletins: 'bulletins',
+  bulletinAcks: 'bulletin_acks',
   appConfig: 'app_config',
   eventOverlays: 'event_overlays',
   races: 'races',
@@ -29,6 +30,7 @@ const COLLECTIONS = {
   relayForms: 'relay_forms',
   reviews: 'reviews',
   stationUpdates: 'station_updates',
+  backupCopies: 'backup_copies',
 };
 
 // the order from the Positions and Frequencies pages, wherever a page does not ask for another one
@@ -73,12 +75,12 @@ function buildFilter(query) {
 
 // The page that is open is only to read in this mode (Layout.jsx). Its buttons are hidden, and this is for the one that was forgotten.
 // What people enter (lib/outbox.js) never comes through here: it is always taken.
-let reading = false;
+let reading = false;         // false | true | 'copy': an event on the backup server
 export const setReading = (on) => { reading = on; };
 function mayEdit(quiet) {
   if (!reading) return;
-  if (!quiet) window.dispatchEvent(new CustomEvent('ecs-not-saved', { detail: 'read' }));
-  throw Object.assign(new Error('This page is read only in your mode. Switch the mode in the sidebar to change it.'), { status: 0 });
+  if (!quiet) window.dispatchEvent(new CustomEvent('ecs-not-saved', { detail: reading === 'copy' ? 'copy' : 'read' }));
+  throw Object.assign(new Error(reading === 'copy' ? 'This event is a copy from the main server. It can only be read here.' : 'This page is read only in your mode. Switch the mode in the sidebar to change it.'), { status: 0 });
 }
 
 /**
@@ -220,9 +222,9 @@ async function post(path, body, failed) {
     });
   } catch { throw new Error('No connection to the server.'); }
   const out = await res.json().catch(() => null);
-  if (!res.ok) throw Object.assign(new Error(out?.message || `${failed} (${res.status})`), { status: res.status, row: out?.row });
-  // a login page of a hotspot answers "200 OK" too: that is no connection
+  // Not from ECS, which always answers in JSON: the sign-in page of a hotspot, whether it says 200, 403 or 404. That is no connection.
   if (!out) throw new Error('No connection to the server.');
+  if (!res.ok) throw Object.assign(new Error(out.message || `${failed} (${res.status})`), { status: res.status, row: out.row });
   return out;
 }
 
@@ -237,6 +239,9 @@ export const recordCheck = (entry) => post('/api/ecs/check', entry, 'Could not s
 
 /** A request, log message, note or finished NCO task that may have waited on this device: see lib/outbox.js and pb_hooks/lib/entries.js. */
 export const recordEntry = (entry) => post('/api/ecs/entry', entry, 'Could not save the entry');
+
+/** Somebody took back an entry of this device that may have reached the server without its answer: { eventId, clientId, kind }. */
+export const takeBackEntry = (entry) => post('/api/ecs/take-back', entry, 'Could not take it back');
 
 /** One list that was read over the radio, saved as a whole. Resolves to { code, summary } or { received }: that sheet was entered before. */
 export const saveRelayForm = async (form) => { mayEdit(true); return post('/api/ecs/relay-form', form, 'Could not save the form'); };
@@ -349,3 +354,19 @@ export async function everythingReport(eventId) {
 
 /** The key of the event's AI connector (admins), "" when it is off. on: true makes a new one, false turns it off. */
 export const aiKey = async (eventId, on) => (await (on === undefined ? ask(`/api/ecs/ai-key?eventId=${eventId}`) : ask('/api/ecs/ai-key', { eventId, on }))).key;
+
+// ---------------------------------------------------------------- the backup server (server: lib/backup.js). Admins only
+/** { now, main, source, round, copies } */
+export const backupStatus = () => ask('/api/ecs/backup/status');
+/** "key" { on } -> { key }. "source" { on, url, key, every } and "run" { allow } -> the status */
+export const changeBackup = (what, body) => ask(`/api/ecs/backup/${what}`, body);
+/** One of the copies that are kept, as an event file. */
+export const backupCopyFile = async (id) => { const { head, records } = await ask(`/api/ecs/backup/older?id=${id}`); return toFile(head, records); };
+/** Net control goes on with this event on the backup server: { eventId, by, take }. */
+export const goLocal = (body) => ask('/api/ecs/backup/local', body);
+/** For everybody on the event. On the main server: { state: "" | "local" | "quiet", since }. On the backup server: { up: since when the main server answers, clock: seconds that this server is ahead } */
+export const netState = (eventId) => ask(`/api/ecs/backup/net?eventId=${eventId}`);
+/** Bring net control's work back to the main server: { eventId, by, go, answers }. Without go only what would happen. -> { done, added, changed, deleted, joined, review, asks } */
+export const goBack = (body) => ask('/api/ecs/backup/back', body);
+/** For Station Connectivity: { now, main, self, servers } (server: lib/backup.js servers) */
+export const backupServers = (eventId) => ask(`/api/ecs/backup/servers?eventId=${eventId}`);
