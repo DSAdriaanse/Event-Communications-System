@@ -278,6 +278,7 @@ ${wpts}
                 key={tileUrl(mapCfg)}
                 attribution={mapCfg.attribution}
                 url={tileUrl(mapCfg)}
+                referrerPolicy="strict-origin-when-cross-origin"      // OpenStreetMap refuses who does not say which site it is for
               />
               <OverlayLayers overlays={overlays} hidden={hidden} focus={focus} />
               <MapResizer />
