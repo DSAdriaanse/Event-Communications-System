@@ -1,9 +1,67 @@
+import { useEffect, useState } from "react";
+import { TriangleAlert } from "lucide-react";
+import { goLocal, netState } from "@/api/ecs";
+import { useEvent } from "@/components/EventContext";
 import { formatEventDate, formatEventDateTime, formatEventTime } from "@/lib/eventTime";
+import { useMode } from "@/lib/mode";
+import { useWho } from "@/lib/who";
 
-/** On the backup server, over every page of an event that is a copy: how old it is. */
+const clock = (iso, tz) => (formatEventDate(iso, tz) === formatEventDate(new Date().toISOString(), tz) ? formatEventTime : formatEventDateTime)(iso, tz, false);
+const Warn = ({ children }) => <p className="flex items-start gap-2 text-sm text-amber-300"><TriangleAlert className="w-4 h-4 mt-0.5 flex-shrink-0" /> <span>{children}</span></p>;
+
+/** What the server knows about net control, asked every half minute while it matters: { state, since, up, clock }. */
+export function useNet(eventId, on) {
+  const [net, setNet] = useState(null);
+  useEffect(() => {
+    setNet(null);
+    if (!on || !eventId) return;
+    let gone = false;
+    const ask = () => netState(eventId).then((n) => { if (!gone) setNet(n); }, () => {});
+    ask();
+    const t = setInterval(ask, 30000);
+    return () => { gone = true; clearInterval(t); };
+  }, [eventId, on]);
+  return net;
+}
+
+/** On the backup server, over every page of an event from the main server: how old it is, and the button to work on it when the main server is gone. */
 export default function CopyBar({ event }) {
-  const { at, state, why } = event.copy, tz = event.timezone, today = formatEventDate(at, tz) === formatEventDate(new Date().toISOString(), tz);
-  return <p data-copy-bar={state} role="status" className={`px-4 sm:px-6 py-2 text-xs border-b ${state === "ok" ? "text-gray-300 bg-gray-900 border-gray-800" : "text-amber-300 bg-amber-500/10 border-amber-500/30"}`}>
-    <b>Backup server: everything here is as of {(today ? formatEventTime : formatEventDateTime)(at, tz, false)}.</b> It is a copy, and can only be read. {state !== "ok" && why}
+  const { at, state, why, local, mine, primary, follow } = event.copy, tz = event.timezone, mode = useMode(), net = useNet(event.id, true), [open, setOpen] = useState(false);
+  const mayAct = mode === "nco" || mode === "", meant = mine && !follow;
+  const bar = "px-4 sm:px-6 py-2 text-xs border-b flex flex-wrap items-center gap-x-3 gap-y-1";
+  if (local) return <p data-copy-bar="local" role="status" className={`${bar} text-cyan-200 bg-cyan-500/10 border-cyan-500/30`}>
+    <span><b>Net control works on this server since {clock(local.at, tz)}.</b> Stations&apos; entries are as of {clock(at, tz)}, and after that what came by radio.</span>
+    {net?.up && <span data-main-up>The main server answers again since {clock(net.up, tz)}.</span>}
   </p>;
+  return <>
+    <p data-copy-bar={state} role="status" className={`${bar} ${state === "ok" ? "text-gray-300 bg-gray-900 border-gray-800" : "text-amber-300 bg-amber-500/10 border-amber-500/30"}`}>
+      <span><b>Backup server: everything here is as of {clock(at, tz)}.</b> {follow ? `Net control works on the other backup server since ${clock(follow, tz)}. This is a copy of that,` : "It is a copy,"} and can only be read. {state !== "ok" && why}</span>
+      {mayAct && <button type="button" data-go-local onClick={() => setOpen(true)} className="px-3 py-1 rounded-md bg-gray-800 hover:bg-gray-700 text-gray-100 font-semibold">{meant ? "Go local" : "Take over"}</button>}
+    </p>
+    {open && <GoLocal event={event} net={net} meant={meant} primary={primary} at={clock(at, tz)} since={follow && clock(follow, tz)} close={() => setOpen(false)} />}
+  </>;
+}
+
+function GoLocal({ event, net, meant, primary, at, since, close }) {
+  const { loadEvents } = useEvent(), { callsign } = useWho(), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const off = Math.abs(net?.clock || 0);
+  useEffect(() => { const f = (e) => { if (e.key === "Escape") close(); }; window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, [close]);
+  const go = async () => {
+    setBusy(true); setError("");
+    try { await goLocal({ eventId: event.id, by: callsign, take: !meant }); await loadEvents(); close(); } catch (e) { setError(e.message); setBusy(false); }
+  };
+  return <div className="fixed inset-0 z-[10000] bg-black/70 flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-label={meant ? "Go local" : "Take over"} className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-gray-900 border border-gray-700 rounded-xl p-5 space-y-4 text-sm text-gray-300">
+      <h2 className="text-lg font-bold text-white">{meant ? "Go local" : "Take over on this server"}</h2>
+      <p>Net control then works on this server, with everything as of <b className="text-white">{at}</b>. Nothing comes in from the main server anymore, so nothing overwrites what you do here.</p>
+      {net?.up && <Warn>The main server answers. For a short drop, just wait.</Warn>}
+      {!meant && since && <Warn>Net control works on the other backup server since {since}. Only take over when that one cannot be used anymore.</Warn>}
+      {!meant && !since && <Warn>{primary ? `"${primary}" is meant for this.` : "No server was chosen for this."} Make sure that net control works on one server only.</Warn>}
+      {off > 90 && <Warn>The clock of this server was {off > 5400 ? `${Math.round(off / 3600)} h` : `${Math.round(off / 60)} min`} {net.clock > 0 ? "ahead" : "behind"}. Set it right first, or the times of your entries are wrong.</Warn>}
+      <div className="border border-gray-700 rounded-lg p-3 space-y-1"><p className="text-xs text-gray-500">Say on the radio</p><p data-radio-call className="text-white">&quot;All stations, net control is local. Work offline and relay by radio. Repeat what you entered after {at}.&quot;</p></div>
+      <Warn>Bringing this work back to the main server is not built yet. Until then, use this to practice.</Warn>
+      {error && <p role="alert" className="text-red-400">{error}</p>}
+      <div className="flex justify-end gap-3"><button type="button" onClick={close} className="px-4 py-2 rounded-lg font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200">Cancel</button><button type="button" autoFocus onClick={go} disabled={busy} className="px-4 py-2 rounded-lg font-semibold bg-cyan-500 hover:bg-cyan-400 text-gray-950 disabled:opacity-40">{meant ? "Go local" : "Take over"}</button></div>
+    </div>
+  </div>;
 }

@@ -104,6 +104,14 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8092/api/health >/dev/null && break; sleep 1; done
           PB_URL=http://127.0.0.1:8090 PB_URL2=http://127.0.0.1:8092 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234 ECS_ADMIN_PIN=246810 \
             node pocketbase/test/backup.smoke.mjs || { cat serve2.log; exit 1; }
+      - name: Net control on the backup server, with a spare
+        run: |
+          "$PB" superuser upsert ci@test.local ci-test-pass-1234 --dir ./ci-data3 --migrationsDir pocketbase/pb_migrations
+          ECS_ADMIN_PIN=246810 "$PB" serve --http 127.0.0.1:8093 --dir ./ci-data3 \
+            --migrationsDir pocketbase/pb_migrations --hooksDir pocketbase/pb_hooks --indexFallback=true > serve3.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8093/api/health >/dev/null && break; sleep 1; done
+          PB_URL=http://127.0.0.1:8090 PB_URL2=http://127.0.0.1:8092 PB_URL3=http://127.0.0.1:8093 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234 ECS_ADMIN_PIN=246810 \
+            node pocketbase/test/local.smoke.mjs || { cat serve2.log serve3.log; exit 1; }
       - name: Races and courses
         run: PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/races.smoke.mjs
       - name: Runner tracking

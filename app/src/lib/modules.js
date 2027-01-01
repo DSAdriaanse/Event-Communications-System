@@ -9,6 +9,9 @@ export const NAMES = {
 export const MODES = [{ id: "nco", label: "Net Control" }, { id: "operator", label: "Station Operator" }, { id: "crew", label: "Station Crew" }];
 export const LEVELS = ["off", "read", "modify"];
 export const modeName = (id) => MODES.find((m) => m.id === id)?.label || "Admin";
+/** An event on the backup server that can only be read: net control does not work on it there (server: lib/backup.js). */
+export const isCopy = (event) => !!event?.copy && !event.copy.local;
+
 /** How an event starts: [Net Control, Station Operator, Station Crew]. An admin changes it per event. */
 const STANDARD = {
   VolunteerMobile: "modify modify modify", BibTracker: "modify modify modify", ResourceRequests: "modify modify modify", Communications: "modify modify off", Bulletins: "modify read read", OfflineStation: "modify modify off", PaperForms: "modify read off",
@@ -35,8 +38,8 @@ export function accessTable(event) {
 }
 /** What this mode does with a page: "off" | "read" | "modify". mode "": an admin, who has everything. */
 export function accessOf(event, page, mode) {
-  if (event?.copy && page === "BibMobile") return "off";
-  if (event?.copy && STANDARD_ACCESS[page]) return ENTRY_ONLY.includes(page) || (mode && accessTable(event)[page][mode] === "off") ? "off" : "read";     // on the backup server
+  if (isCopy(event) && page === "BibMobile") return "off";
+  if (isCopy(event) && STANDARD_ACCESS[page]) return ENTRY_ONLY.includes(page) || (mode && accessTable(event)[page][mode] === "off") ? "off" : "read";     // on the backup server
   if (!mode) return "modify";
   if (!STANDARD_ACCESS[page]) return mode === "crew" && ["Events", "APIInterface"].includes(page) ? "off" : "modify";
   return accessTable(event)[page][mode];
