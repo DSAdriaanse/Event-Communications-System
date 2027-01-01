@@ -67,3 +67,11 @@ export function partsOf(file, order) {
   cut();
   return out;
 }
+
+/** Save an event file on this device. when: for its name */
+export function downloadEventFile(file, when) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: "application/json" }));
+  a.download = `ECS ${file.event.name.replace(/[^\p{L}\p{N} ._-]/gu, "")} ${when}.json`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}

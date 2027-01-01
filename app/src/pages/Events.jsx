@@ -1,6 +1,6 @@
 import AccessTable from "@/components/events/AccessTable";
 import { useEffect, useState } from "react";
-import { db, saveCourse } from "@/api/ecs";
+import { backupStatus, db, saveCourse } from "@/api/ecs";
 import { useEvent } from "@/components/EventContext";
 import { useAuth } from "@/components/PinGate";
 import { Plus, Edit2, Trash2, X, Save, Radio, CheckCircle, Copy } from "lucide-react";
@@ -32,6 +32,9 @@ export default function Events() {
   };
 
   useEffect(() => { load(); }, []);
+  // the switch for the backup server is only there when one was set up (ECS Configuration)
+  const [backup, setBackup] = useState(null);
+  useEffect(() => { if (isAdmin) backupStatus().then((s) => setBackup(s.main), () => {}); }, [isAdmin]);
 
   const openNew = () => { setForm(empty); setEditing(null); setShowForm(true); };
   // the form shows and takes times on the event's own clock
@@ -43,6 +46,7 @@ export default function Events() {
     data.end_datetime = fromEventLocalInput(data.end_datetime, data.timezone);
     // edited on their own pages, maybe by somebody else since this form was opened
     if (editing) { delete data.discussion; delete data.conops_comms; }
+    if (!backup) delete data.backup;
     if (editing) await db.events.update(editing, data);
     else {
       const created = await db.events.create(data);
@@ -168,6 +172,7 @@ export default function Events() {
                         <h3 className="text-white font-semibold">{ev.name}</h3>
                         {isActive && <span className="text-xs font-bold text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded-full">ACTIVE</span>}
                         <span className={`inline-block px-2 py-0.5 rounded-full text-xs border ${STATUS_COLORS[ev.status]}`}>{ev.status}</span>
+                        {ev.copy && <span data-copy className="inline-block px-2 py-0.5 rounded-full text-xs border border-gray-700 text-gray-400">Copy from the main server, {formatEventDateTime(ev.copy.at, ev.timezone, false)}</span>}
                       </div>
                       <div className="flex flex-wrap gap-4 mt-2 text-xs text-gray-500">
                         {ev.incident_name && <span>Incident: <span className="text-gray-300">{ev.incident_name}</span></span>}
@@ -185,7 +190,7 @@ export default function Events() {
                   </div>
                   {isAdmin && (
                     <div className="flex items-center gap-1 flex-shrink-0 ml-auto sm:ml-4" onClick={e => e.stopPropagation()}>
-                      <button onClick={() => openEdit(ev)} className="p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>
+                      {!ev.copy && <button title="Edit event" onClick={() => openEdit(ev)} className="p-1.5 text-gray-500 hover:text-cyan-400 transition-colors"><Edit2 className="w-4 h-4" /></button>}
                       <button onClick={() => duplicate(ev)} className="p-1.5 text-gray-500 hover:text-violet-400 transition-colors" title="Duplicate event"><Copy className="w-4 h-4" /></button>
                       <button onClick={() => del(ev.id)} className="p-1.5 text-gray-500 hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
                     </div>
@@ -246,6 +251,14 @@ export default function Events() {
                     <option value="1">Need an ACK, like all others</option>
                   </select>
                 </div>
+                {backup && <div className="col-span-2">
+                  <label className="text-xs text-gray-400 mb-1 block">Backup server</label>
+                  <select aria-label="Backup server" value={form.backup ? "1" : ""} onChange={e => setForm(f => ({ ...f, backup: !!e.target.value }))}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50">
+                    <option value="">No copy</option>
+                    <option value="1">Keep a copy on the backup server</option>
+                  </select>
+                </div>}
                 <div className="col-span-2">
                   <label className="text-xs text-gray-400 mb-1 block">Timezone</label>
                   <select value={form.timezone || "America/Phoenix"} onChange={e => setForm(f => ({ ...f, timezone: e.target.value }))}

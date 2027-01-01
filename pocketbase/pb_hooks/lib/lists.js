@@ -50,6 +50,7 @@ function save(e) {
     list.at.forEach(([collection, field]) => {
       const accept = (values) => { const c = tx.findCollectionByNameOrId(collection); c.fields.getByName(field).values = values.filter((v, i) => v && values.indexOf(v) === i); tx.save(c); };
       if (renamed.length) {
+        tx.db().newQuery("UPDATE backup_copies SET digest = ''").execute();          // also changed in copies (lib/backup.js): fetch those again
         accept([...tx.findCollectionByNameOrId(collection).fields.getByName(field).values, ...now]);
         // all at once, so that two names can trade places
         const bind = {};

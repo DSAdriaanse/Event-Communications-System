@@ -30,7 +30,7 @@ export default function TaskAlerts({ event }) {
   const rung = useRef(null);
 
   const mine = mode === "on" || (mode === "auto" && (isAdmin || as === "nco" || isNetControl(myCallsign(), event, assignments, t, operators)));
-  const on = !!event && event.status === "Active" && isModuleEnabled(event, "NetControl") && mine;
+  const on = !!event && !event.copy && event.status === "Active" && isModuleEnabled(event, "NetControl") && mine;
   const key = (x) => `${x.state.due}:${x.state.level}`;
   const cards = !on || !tasks ? [] : tasks.filter((x) => x.state.level !== "ok" && !(closed[x.id]?.key === key(x) && (x.state.level !== "overdue" || t - closed[x.id].at < AGAIN_MS)));
 
