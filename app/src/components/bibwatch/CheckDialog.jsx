@@ -1,7 +1,8 @@
 import { setWho, who } from "@/lib/who";
 import { useState } from "react";
 import { X } from "lucide-react";
-import { enterOther } from "@/lib/sightings";
+import { enterOther, newId } from "@/lib/sightings";
+import { discard, enter } from "@/lib/outbox";
 import { now } from "@/lib/clock";
 import { DEFAULTS, PINNED } from "@/lib/watch";
 import { fromEventLocalInput, getTzAbbr } from "@/lib/eventTime";
@@ -14,6 +15,7 @@ const STATUSES = [
   { id: "Needs help", hint: "Pinned to the top until you close it." },
   { id: "Search started", hint: "Pinned to the top until you close it." },
 ];
+const LEFT = { id: "Has left", hint: "Logs the OUT that was missed." };
 const NOTIFIED = { id: "Race notified", hint: "They know this bib is behind." };
 const TIMES = [30, 60, 90, 120, 180, 240];
 const input = "w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50";
@@ -35,15 +37,26 @@ export default function CheckDialog({ row, eventId, tz, operators, onClose, onSa
   const list = [
     ...(pinned ? [{ id: "Resolved", hint: `Closes \u201c${p.check_status}\u201d.` }] : []),
     ...(w.behind ? [NOTIFIED] : []),
+    ...(w.since && p.current_location_station_id ? [LEFT] : []),
     ...STATUSES,
     ...(!p.status || p.status === "Active" ? [w.seen ? { id: "Dropped", hint: "DNF. No longer watched." } : { id: "Did not start", hint: "DNS. No longer watched." }] : []),
   ];
   const timed = STATUSES.find((s) => s.id === status)?.timed;
-  const ends = status === "Dropped" || status === "Did not start";
+  const ends = status === "Dropped" || status === "Did not start", left = status === LEFT.id;
+  const leftAt = left && seenAt ? Date.parse(fromEventLocalInput(seenAt, tz)) : null;
 
   const save = async () => {
     setBusy(true); setError("");
     setWho({ callsign });
+    if (left) {
+      if (!leftAt || leftAt < w.since || leftAt > now().getTime()) { setError("That is before they came in, or in the future."); setBusy(false); return; }
+      const clientId = newId();
+      try {
+        const r = await enter({ clientId, eventId, callsign: callsign.trim(), bib: p.bib_number, type: "Out", stationId: p.current_location_station_id, stationName: p.current_location_name, comment: comment.trim(), at: new Date(leftAt).toISOString() });
+        if (r.refused) { discard(clientId); setError(r.refused); setBusy(false); } else onSaved(status);
+      } catch { setError("This device cannot store it. Write it down."); setBusy(false); }
+      return;
+    }
     const r = await enterOther("check", eventId, {
         participantId: p.id, bib: p.bib_number, status, comment,
         until: timed ? new Date(now().getTime() + minutes * 60000).toISOString() : undefined,
@@ -80,7 +93,9 @@ export default function CheckDialog({ row, eventId, tz, operators, onClose, onSa
           )}
           <div><label htmlFor="check-comment" className="text-xs text-gray-400 mb-1 block">Comment</label>
             <textarea id="check-comment" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Bib 58 saw them napping under a tree" className={`${input} resize-none`} /></div>
-          {!ends && (
+          {left && <div><label htmlFor="left-time" className="text-xs text-gray-400 mb-1 block">Left {p.current_location_name} at ({getTzAbbr(tz)}), as well as the station knows *</label>
+            <input id="left-time" type="datetime-local" value={seenAt} onChange={(e) => setSeenAt(e.target.value)} className={input} /></div>}
+          {!ends && !left && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label htmlFor="check-mile" className="text-xs text-gray-400 mb-1 block">Seen near mile <span className="text-gray-600">(optional)</span></label>
                 <input id="check-mile" type="number" min="0" step="0.1" value={mile} onChange={(e) => setMile(e.target.value)} className={input} /></div>
@@ -96,7 +111,7 @@ export default function CheckDialog({ row, eventId, tz, operators, onClose, onSa
         </div>
         <div className="flex justify-end gap-3 px-5 py-4 border-t border-gray-800">
           <button onClick={onClose} className="px-4 py-2 text-sm text-gray-400 hover:text-white">Cancel</button>
-          <button onClick={save} disabled={!status || busy} className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-gray-950 font-semibold rounded-lg text-sm">Save check</button>
+          <button onClick={save} disabled={!status || busy || (left && !leftAt)} className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-gray-950 font-semibold rounded-lg text-sm">{left ? "Log the OUT" : "Save check"}</button>
         </div>
       </div>
     </div>

@@ -29,7 +29,7 @@ is("last leg and average", [bib("10").pace, bib("10").average], ["20:00", "26:40
 is("finish time and average over the whole course", [bib("3").notes[0], bib("3").average], ["Time 7 h 30 min", "16:40"]);
 is("next and due", [bib("10").next, bib("10").due, bib("9").due], ["Station 2, mi\u00a018", "7", ""]);
 const a = (race, inOut) => Object.fromEntries(assumptions(race, inOut, (ms) => String((ms - T0) / 3600e3)));
-is("assumptions as set", Object.values(a({ ...races[0], fast_mph: 6, late_min: 30, overdue_min: 90, margin_pct: 20, pace_source: "Course" }, true)), ["0", "20:00 /mi", "expected pace for everybody", "10:00 /mi", "15:00 /mi", "20:00 /mi", "30 min or 20% of the leg", "90 min or 20% of the leg", "in and out"]);
+is("assumptions as set", Object.values(a({ ...races[0], fast_mph: 6, late_min: 30, overdue_min: 90, margin_pct: 20, pace_source: "Course" }, true)), ["0", "20:00 /mi", "expected pace for everybody", "10:00 /mi", "15:00 /mi", "20:00 /mi", "30 min or 20% of the leg", "90 min or 20% of the leg", "4 h 00 min", "in and out"]);
 is("assumptions by default", Object.values(a({}, false)), ["not set", "not set", "expected pace on the first leg, then each bib's last leg", "5:00 /mi (automatic)", "not set", "not set", "45 min", "60 min", "seen only, time at stations counts in the pace"]);
 is("an unknown name is left out", bib("9").name, "");
 console.log(failed ? `${failed} FAILED` : "ALL PASSED");

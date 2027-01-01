@@ -390,6 +390,7 @@ flowchart TB
 ```
 
 - **Overdue**: should have been at the next station a while ago.
+- **Too long in a station**: logged IN more than 4 hours ago, and no OUT. Ask the station. If they left, press **Check**, **Has left**, and give the time. If they sleep there, press **Resting**.
 - **Behind**: not expected to make a closing gate. It also shows by when a runner in a station has to leave.
 - **On the way** and **In a station**: everybody else.
 - **Check these entries**: a last entry that can not be right. Press **Entry is right**, or delete it.
@@ -648,6 +649,13 @@ Red dots show where something is waiting. Keep the **Communications Log** or **T
 5. When several are overdue at one station, suspect the log first, not the runners.
 6. Follow your event's plan for a search. *Search started* keeps the bib on top.
 
+### A runner is in a station for too long
+
+1. Call the station: is the runner there?
+2. Yes: **Check**, **Resting**, for as long as they expect to stay.
+3. No: ask when they left. **Check**, **Has left**, with that time. The clock to the next station starts from there, so they may be overdue at once.
+4. Nobody knows: treat them as overdue.
+
 ### A station is quiet
 
 1. Station Connectivity: is it *Dead*, and when was it last heard?
@@ -711,7 +719,7 @@ You are the link between your station and net control. Your mode is **Station Op
 | **You missed a runner** | Bib Entry with the time you saw them, as well as you know it |
 | **Net control asks about a bib** | **Lookup** or Bib Entry, then ask the crew. Answer by voice |
 
-**OUT matters as much as IN.** Timing starts the clock when a runner leaves. Without it, net control does not know that somebody is between stations.
+**OUT matters as much as IN.** Timing starts the clock when a runner leaves. Without it, net control does not know that somebody is between stations, and only asks after 4 hours.
 
 ### Without a connection
 
