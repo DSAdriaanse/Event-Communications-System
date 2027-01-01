@@ -12,6 +12,8 @@ A **self-hosted, single-binary stack on PocketBase**:
 | UI | React/Vite app in `app/`, talking to PocketBase through `app/src/api/ecs.js` |
 | Ops | `deploy/` (Debian/Ubuntu): guided installer, `ecs-update`, backups, removal. See `docs/deployment.md` |
 
+**[The manual](docs/MANUAL.md)**: what ECS is for, every page, and how to work with it as net control, at a station, as a volunteer and as admin.
+
 ## Install on a Debian / Ubuntu server
 
 On your own computer, copy the installer to the server and run it:
