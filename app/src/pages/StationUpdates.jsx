@@ -76,7 +76,7 @@ function Updates({ event, races }) {
   const has = (k) => lines.some((l) => l.text.startsWith(`${k} `)), all = next ? Object.values(next.due) : [], maybe = all.filter((x) => x < 0).length, due = all.length - maybe;
   const parts = lines && [
     ...WHAT.flatMap(([k, one, many]) => { const n = ["BUL", "MSG", "GOT"].includes(k) ? lines.filter((l) => l.text.startsWith(`${k} `)).length : has(k) ? next[k].length : 0; return n ? [`${n} ${n === 1 ? one : many}`] : has(k) ? [`no ${many} anymore`] : []; }),
-    ...(has("DUE") || has("MAYBE") || has("NEXT") || has("GONE") ? [`${base ? "changes to the " : ""}${due} ${due === 1 ? "runner" : "runners"} due there${maybe ? ` and ${maybe} not reported at the station before` : ""}`] : []), ...(has("POS") || has("NOPOS") ? ["last known positions"] : []),
+    ...(has("DUE") || has("MAYBE") || has("NEXT") || has("GONE") ? [`${base ? "changes to the " : ""}${due} ${due === 1 ? "participant" : "participants"} due there${maybe ? ` and ${maybe} not reported at the station before` : ""}`] : []), ...(has("POS") || has("NOPOS") ? ["last known positions"] : []),
   ];
   const make = async () => {
     setBusy(true); setError("");
@@ -101,13 +101,13 @@ function Updates({ event, races }) {
             {station && <label className="flex items-center gap-2 min-w-0 max-w-full">Send <select aria-label="Starts from" value={base} onChange={(e) => setChosen({ ...chosen, base: Number(e.target.value) })} className={`${field} min-w-0 w-full max-w-[20rem]`}><option value={0}>everything</option>{list.map((u) => <option key={u.id} value={u.number}>only what changed since update {u.number}{u.number === said ? " (it has this one)" : ""}</option>)}</select></label>}
           </div>
           {station && <>
-            <label className="flex items-start gap-2 text-sm text-gray-300"><input type="checkbox" checked={everyone} onChange={(e) => setChosen({ ...chosen, everyone: e.target.checked })} className="mt-1 accent-cyan-500" /><span>Also the last known position of every runner<span className="block text-xs text-gray-500">Without this, only the runners who are due at this station. It makes the text much longer.</span></span></label>
+            <label className="flex items-start gap-2 text-sm text-gray-300"><input type="checkbox" checked={everyone} onChange={(e) => setChosen({ ...chosen, everyone: e.target.checked })} className="mt-1 accent-cyan-500" /><span>Also the last known position of every participant<span className="block text-xs text-gray-500">Without this, only the participants who are due at this station. It makes the text much longer.</span></span></label>
             {base > 0 && base !== said && <p data-unsure className="text-sm text-amber-400">Only if the station has update {base}. When you are not sure, send everything.</p>}
             {races.length === 0 && <p className="text-xs text-gray-500">This event has no race with a course, so there are no due times.</p>}
             {!lines ? <p className="text-sm text-gray-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading</p>
               : lines.length === 0 ? <p data-same className="flex items-center gap-2 text-sm text-emerald-400"><Check className="w-4 h-4" /> {base ? `Nothing changed since update ${base}.` : "There is nothing to tell this station yet."}</p>
               : <p data-contents className="text-sm text-gray-300">In it: {parts.join(", ")}. {lines.length} {lines.length === 1 ? "line" : "lines"}.</p>}
-            {names?.length > 0 && <p data-names role="alert" className="flex items-start gap-2 text-sm text-amber-400"><AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" /><span>A bulletin, message or request in it has a runner&apos;s name: {names.slice(0, 5).map((p) => `${p.name} (bib ${p.bib})`).join(", ")}. On the air, a runner is only a bib number. Correct it there first.</span></p>}
+            {names?.length > 0 && <p data-names role="alert" className="flex items-start gap-2 text-sm text-amber-400"><AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" /><span>A bulletin, message or request in it has a participant&apos;s name: {names.slice(0, 5).map((p) => `${p.name} (bib ${p.bib})`).join(", ")}. On the air, a participant is only a bib number. Correct it there first.</span></p>}
             <button type="button" onClick={make} disabled={busy || !lines?.length} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-gray-950">{busy && <Loader2 className="w-4 h-4 animate-spin" />} Make update</button>
           </>}
         </section>

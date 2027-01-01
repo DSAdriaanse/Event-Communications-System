@@ -13,7 +13,7 @@ export const PAGES = Object.fromEntries(Object.entries(NAMES).map(([page, name])
 export const ADMIN_PAGES = ["Configuration"];
 /** Nothing to do here without a connection. One that is open already stays as it is, so that nothing typed is lost. */
 export const ONLINE_PAGES = ["BibWatch", "BulkEntry", "Review", "StationUpdates", "StationStatus", "EventReport", "Events", "Configuration", "APIInterface"];
-/** This one goes even when it is open: with old times it would call runners late who checked in elsewhere long ago. */
+/** This one goes even when it is open: with old times it would call participants late who checked in elsewhere long ago. */
 export const TIMING_PAGE = "BibWatch";
 
 const section = (key, label, ...items) => ({ key, label, items });

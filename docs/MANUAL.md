@@ -40,7 +40,7 @@ ECS keeps those answers in one place. It is built on a few principles:
 - **Losing the connection is normal.** Entries are stored on the device the moment they are made, with the right time, and sent later.
 - **Nothing is counted twice.** The same entry may arrive by radio, as a text message and over the internet. ECS joins the copies. Where they do not agree, a person decides.
 - **Nothing is dropped silently.** An entry that looks wrong is saved with a warning. An entry that was not sent says so.
-- **People decide.** ECS reminds, compares and asks. It does not close a request, call a runner missing or switch servers on its own.
+- **People decide.** ECS reminds, compares and asks. It does not close a request, call a participant missing or switch servers on its own.
 - **One PIN for an event.** Everybody on the team is trusted. Pages are arranged by role to keep things simple, not to keep people out.
 
 ECS is not a dispatch system for emergency services, a race timing system for official results, or a tracker that knows where somebody is. It knows only what was logged.
@@ -92,7 +92,7 @@ There are four, from best to last resort. They can be mixed at any time, and the
 
 ```mermaid
 flowchart TB
-  e("A runner comes in,<br/>or something is needed") --> q1{"Internet at<br/>the station?"}
+  e("A participant comes in,<br/>or something is needed") --> q1{"Internet at<br/>the station?"}
   q1 -- yes --> a["1. Online<br/>sent within seconds"]
   q1 -- no --> b["Stored on the device"]
   b --> c["2. Sent later,<br/>when the device is back in range"]
@@ -124,8 +124,8 @@ There are two kinds of PIN: one for each event, and the **admin PIN** for everyt
 
 - Whoever has the event PIN can see the event and change what is in it. Give it only to the team.
 - **Operator**, **Station** and **Mode** are labels that people choose. They make the record useful, but are not proof of who did something.
-- ECS holds names, phone numbers, e-mail addresses and notes about runners. Files, reports and copies hold them too.
-- Text that is sent over the air is not encrypted. ECS uses bib numbers in it, and warns when a comment has a runner's name.
+- ECS holds names, phone numbers, e-mail addresses and notes about participants. Files, reports and copies hold them too.
+- Text that is sent over the air is not encrypted. ECS uses bib numbers in it, and warns when a comment has a participant's name.
 
 ---
 
@@ -162,7 +162,8 @@ The sidebar has the pages on the left. On a phone it is behind the menu button.
 | Clock | The time of the event |
 | **Operator** and **Station** | Who and where you are. Press the pencil to change them, for example at a shift change |
 | **Mode** | Which pages you see. See below |
-| Red dot on a page | Something new there that nobody has acknowledged |
+| Red dot on a page | Something new there that nobody has acknowledged. At **Timing** (net control): somebody is late or overdue |
+| Red dot on the menu button of a phone | One of the pages in the menu has a red dot |
 | **Opens offline** | This device can open ECS without a connection. Look for it before you leave coverage |
 | **Work offline** | A switch for a connection that comes and goes. See [Work offline](#work-offline) |
 | **Manual** | This manual, in a window beside ECS, at the page you are on |
@@ -233,22 +234,22 @@ The page for a phone: big buttons, one hand. It has four tabs.
 | **View Reqs** | The requests and how far they are: Open, All or Fulfilled |
 | **Lookup** | Find a bib by number or name, and see where it was last |
 
-After each entry a line shows what was saved, with **Undo**. Someone who came from full ECS returns with **Full ECS**. On a phone that signed in here, **Leave** signs out.
+After each entry a line shows what was saved, with **Undo**. A bulletin that your station still has to acknowledge is at the top: press it to read it, then **ACK**. Someone who came from full ECS returns with **Back to ECS**, which opens the About page. On a phone that signed in here, **Leave** signs out.
 
 #### Bib Entry
 
-The list of all runners, with the same entries as the phone and more.
+The list of all participants, with the same entries as the phone and more.
 
 - **Quick update**: bib, station, comment and time. Leave the time empty for now, or fill it in for something that comes in late. Enter means **In**.
 - **Filters**: All, Active, In station, DNS, DNF, Completed, and a search by bib or name.
-- **Open a bib** for its history. Correct or delete an entry there. ECS works out again where the runner is.
-- **Add Participant** and **Import CSV** put runners in. See [Admin](#3-races-and-runners).
+- **Open a bib** for its history. Correct or delete an entry there. ECS works out again where the participant is.
+- **Add Participant** and **Import CSV** put participants in. See [Admin](#3-races-and-participants).
 
-ECS puts entries in order of their time, not of their arrival. A late entry never moves a runner back. An entry that does not fit, such as a station that is not on the course, is saved with a warning.
+ECS puts entries in order of their time, not of their arrival. A late entry never moves a participant back. An entry that does not fit, such as a station that is not on the course, is saved with a warning.
 
 #### Resource Requests
 
-Everything that stations ask for, from water to a ride for a runner who stopped (SAG).
+Everything that stations ask for, from water to a ride for a participant who stopped (SAG).
 
 ```mermaid
 stateDiagram-v2
@@ -277,7 +278,7 @@ Priorities are Routine, Urgent and Emergency. Write an emergency down here after
 
 The record of the net.
 
-- **Radio Messages** has radio traffic, and the notes of net control in yellow. **System Messages** has what ECS wrote itself: requests, bib checks, finished tasks, bulletins. **All** has both.
+- **Radio Messages**, which is what you see first, has radio traffic, what came in on Station Data Entry, and the notes of net control in yellow. **System Messages** has what ECS wrote itself: requests, bib checks, finished tasks, bulletins. **All** has both.
 - **Radio Traffic**: from, to, priority, kind of message and text. Enter sends it.
 - **NCO Note**: something for the record that was not said on the air.
 - **ACK** says that somebody has seen a message. Messages by net control need none, unless the event is set that way.
@@ -291,7 +292,7 @@ Official messages to everybody, on the form ICS 213. Search and read them here, 
 
 **Who has it?** Every bulletin shows how many of the open stations have it. There are three ways to count:
 
-- **ACK:** someone at the station reads it and presses **ACK**. This works offline too; it is sent later. A red dot at Bulletins in the sidebar means that your station still has to do this.
+- **ACK:** someone at the station reads it and presses **ACK**. This works offline too; it is sent later. A red dot at Bulletins in the sidebar means that your station still has to do this. Mobile Entry shows the bulletin itself, with the button.
 - **By radio:** net control reads it on the air, opens the bulletin, and presses the name of the station. **undo** takes that back.
 - **By text:** a station that answers with a message after it loaded a Station Data Update has the bulletins in that update. ECS counts it by itself.
 
@@ -319,6 +320,8 @@ Print these **before** the event. The station's name, frequencies, miles and clo
 | **Resource Requests** | Only requests, 25 to a page |
 | **Radio Log** | Messages sent and received, 27 to a page |
 | **When the connection is gone** | What to do, on one page, to keep with the radio |
+
+**Sheet** at the top of a form is only its page number. Number the sheets of each form yourself: 1, 2, 3 and so on, for every station from 1 again. A new day goes on counting. It is not a sheet code: those come from a phone (see [Words used in ECS](#words-used-in-ecs)).
 
 It also prints the **ICS forms**, filled in from ECS as it is at that moment: 201 Incident Briefing, 204 Assignment List, 205A Communications List, 213 General Message, 213RR Resource Requests and 309 Communications Log. Forms 201, 204 and 205A can be e-mailed to all operators.
 
@@ -352,7 +355,7 @@ For text, press **Load text or file**. The page fills itself, and nothing is sav
 
 #### Station Data Update (radio)
 
-The way back: makes a text for a station without internet. It has the runners who are due there, bulletins, messages for that station, the state of its requests, closing times, assignments, frequencies and the confirmation codes of its messages.
+The way back: makes a text for a station without internet. It has the participants who are due there, bulletins, messages for that station, the state of its requests, closing times, assignments, frequencies and the confirmation codes of its messages.
 
 Choose the station, **everything** or **only what changed**, and **Make update**. Send the text by radio. The station loads it on Data Exchange. When in doubt, send everything.
 
@@ -385,7 +388,7 @@ Choose **Keep NCO record** or **Keep device record**. Every decision is in the l
 
 #### Timing
 
-Who to check on. ECS works out when each runner should reach the next station, from their last sighting and their own pace, and compares that with the clock and with the closing times.
+Who to check on. ECS works out when each participant should reach the next station, from their last sighting and their own pace, and compares that with the clock and with the closing times.
 
 ```mermaid
 flowchart TB
@@ -401,9 +404,9 @@ flowchart TB
 
 - **Overdue**: should have been at the next station a while ago.
 - **Too long in a station**: logged IN more than 4 hours ago, and no OUT. Ask the station. If they left, press **Check**, **Has left**, and give the time. If they sleep there, press **Resting**.
-- **Behind**: not expected to make a closing gate. It also shows by when a runner in a station has to leave.
+- **Behind**: not expected to make a closing gate. It also shows by when a participant in a station has to leave.
 - **On the way** and **In a station**: everybody else.
-- **Check these entries**: a last entry that can not be right, or a bib that two or more stations on the way did not see although they logged others. Until you decide, the runner stays overdue. Press **Entry is right**, or delete it.
+- **Check these entries**: a last entry that can not be right, or a bib that two or more stations on the way did not see although they logged others. Until you decide, the participant stays overdue. Press **Entry is right**, or delete it.
 - **Check** records what you found out. "Seen near mile" starts the clock from there.
 - **Timing report**: the same for everybody, to print.
 
@@ -536,7 +539,7 @@ A connection that comes and goes is worse than none: every page waits. Press **W
 2. Read the sheet code, then the lines. Tap each line when it is read.
 3. Net control types it in and reads back a **confirmation code**. Enter it on the phone.
 
-From paper it is the same, without a sheet code. Write the confirmation code on the form.
+From paper it is the same, without a sheet code: net control leaves **Sheet code** empty. Say the number of the sheet, such as "sheet 2", so that both of you know which one it is. Write the confirmation code on the form.
 
 ### Text over the radio
 
@@ -630,7 +633,7 @@ flowchart TB
   e --> a
 ```
 
-Red dots show where something is waiting. Keep the **Communications Log** or **Timing** open, whichever is busier.
+Red dots show where something is waiting. The one at **Timing** flashes while somebody is late or overdue. It stops when you press **Check** and say that they are all right for now, or when they are seen again. Keep the **Communications Log** or **Timing** open, whichever is busier.
 
 | This happens | Do this |
 |---|---|
@@ -649,20 +652,20 @@ Red dots show where something is waiting. Keep the **Communications Log** or **T
 1. Handle it by voice. Clear the net, and call emergency services as your plan says.
 2. Log it in the Communications Log with the priority **Emergency**.
 3. Make a request if something has to be sent, and follow it there.
-4. If it is a runner: **Timing**, **Check**, *Needs help*. They stay on top of the list until you close it.
+4. If it is a participant: **Timing**, **Check**, *Needs help*. They stay on top of the list until you close it.
 
-### A runner is overdue
+### A participant is overdue
 
 1. Look at the card: last seen where and when, and at which pace they were expected.
 2. Call the **next** station: did they pass without being logged?
 3. Call the **last** station: did they really leave, or did they stop there?
 4. Press **Check** and record what you found, also when you found nothing.
-5. When several are overdue at one station, suspect the log first, not the runners.
+5. When several are overdue at one station, suspect the log first, not the participants.
 6. Follow your event's plan for a search. *Search started* keeps the bib on top.
 
-### A runner is in a station for too long
+### A participant is in a station for too long
 
-1. Call the station: is the runner there?
+1. Call the station: is the participant there?
 2. Yes: **Check**, **Resting**, for as long as they expect to stay.
 3. No: ask when they left. **Check**, **Has left**, with that time. The clock to the next station starts from there, so they may be overdue at once.
 4. Nobody knows: treat them as overdue.
@@ -716,22 +719,22 @@ You are the link between your station and net control. Your mode is **Station Op
 1. Check in with net control **by voice**, also when you have internet.
 2. Look at the top of ECS. No bar means that you are online.
 3. Help the volunteers sign in on Mobile Entry with the right station. A wrong station is the most common mistake.
-4. Agree who logs bibs: **one person for each direction or gate**, and not two for the same runner.
+4. Agree who logs bibs: **one person for each direction or gate**, and not two for the same participant.
 
 ### During the event
 
 | This happens | Do this |
 |---|---|
-| **A runner comes in or leaves** | Mobile Entry or Bib Entry: **IN** when they arrive, **OUT** when they leave. With *Seen only*, one tap |
-| **A runner stops** | **DNF**, with a comment. Make a **SAG** request if they need a ride |
+| **A participant comes in or leaves** | Mobile Entry or Bib Entry: **IN** when they arrive, **OUT** when they leave. With *Seen only*, one tap |
+| **A participant stops** | **DNF**, with a comment. Make a **SAG** request if they need a ride |
 | **You need something** | Resource Requests, **New Request**. For anything urgent, call too |
 | **A red dot at Bulletins** | Open Bulletins, read it, tell the crew, and press **ACK** |
 | **You hear traffic for your station** | Communications Log. Press **ACK** when you have seen a message |
 | **You logged something wrong** | Press **Undo** right away, or open the bib and correct its history |
-| **You missed a runner** | Bib Entry with the time you saw them, as well as you know it |
+| **You missed a participant** | Bib Entry with the time you saw them, as well as you know it |
 | **Net control asks about a bib** | **Lookup** or Bib Entry, then ask the crew. Answer by voice |
 
-**OUT matters as much as IN.** Timing starts the clock when a runner leaves. Without it, net control does not know that somebody is between stations, and only asks after 4 hours.
+**OUT matters as much as IN.** Timing starts the clock when a participant leaves. Without it, net control does not know that somebody is between stations, and only asks after 4 hours.
 
 ### Without a connection
 
@@ -771,7 +774,7 @@ flowchart TB
 
 ## Volunteer
 
-You log runners and ask for what your station needs. All you need is a phone. **You can not break anything**, and mistakes are easy to correct.
+You log participants and ask for what your station needs. All you need is a phone. **You can not break anything**, and mistakes are easy to correct.
 
 ### Start
 
@@ -780,7 +783,7 @@ You log runners and ask for what your station needs. All you need is a phone. **
 3. Wait until it says **Opens offline** under the event's name. Now it also works without coverage.
 4. Keep the page open, and keep your phone charged.
 
-### Log a runner
+### Log a participant
 
 1. Check that the name of **your station** is above the keypad.
 2. Type the bib number.
@@ -788,17 +791,17 @@ You log runners and ask for what your station needs. All you need is a phone. **
 
 | Button | When |
 |---|---|
-| **IN** | The runner arrives |
-| **OUT** | The runner leaves |
-| **DNF** | The runner stops and does not go on. Tell the radio operator |
-| **DNS** | The runner never started |
-| **FINISH** | The runner crosses the finish line |
+| **IN** | The participant arrives |
+| **OUT** | The participant leaves |
+| **DNF** | The participant stops and does not go on. Tell the radio operator |
+| **DNS** | The participant never started |
+| **FINISH** | The participant crosses the finish line |
 
-Is there one button **SEEN** instead of IN and OUT? Press it once for each runner.
+Is there one button **SEEN** instead of IN and OUT? Press it once for each participant.
 
 4. Look at the line that appears. Wrong number? Press **Undo**.
 
-You can not read the bib? Ask the runner. Do not guess. A bib that ECS does not know is saved too, and net control sorts it out.
+You can not read the bib? Ask the participant. Do not guess. A bib that ECS does not know is saved too, and net control sorts it out.
 
 ### Ask for something
 
@@ -830,7 +833,7 @@ You set up events and look after the server. Sign in on the **Admin** tab with t
 ```mermaid
 flowchart TB
   a["1. Event<br/>name, times, PIN"] --> b["2. Frequencies<br/>and positions"]
-  b --> c["3. Map, races<br/>and runners"]
+  b --> c["3. Map, races<br/>and participants"]
   c --> d["4. People<br/>and assignments"]
   d --> e["5. Briefing, plan<br/>and tasks"]
   e --> f["6. Test<br/>and print"]
@@ -849,7 +852,7 @@ Did you do this event before? **Duplicate** it in Events. Frequencies, positions
 | Start and End | The ICS forms and the schedule use them |
 | Timezone | Arizona has no daylight saving time, and has a choice of its own |
 | Net Control | The callsign of the net. Messages from it need no ACK, and it gets the NCO alerts |
-| Bib tracking | **In and out** tells you who is between stations. **Seen only** is quicker when runners do not stop |
+| Bib tracking | **In and out** tells you who is between stations. **Seen only** is quicker when participants do not stop |
 | Offline times | Standard: paper log after 15 minutes, read out after 60. Use shorter times for a short race |
 | Event PIN | Always set one. Without a PIN anybody with the address can open the event. Use a different one for each event |
 | Status | Planning, Active, Completed or Archived. NCO alerts work only when it is **Active** |
@@ -861,12 +864,12 @@ Did you do this event before? **Duplicate** it in Events. Frequencies, positions
 
 Enter the **Radio Frequencies** first, because positions refer to them. Then add each position, with a short and unique ID. Net control is a position too, of the type *Net Control*.
 
-#### 3. Races and runners
+#### 3. Races and participants
 
 1. Upload the course on the **Map**.
 2. **Races**, **Add race**: start time, expected pace, and the limits for *too fast* and *fastest reasonable*.
 3. **Draft from a track**, then check every stop, mile and cutoff. Press **Save course**.
-4. **Bib Entry**, **Import CSV** for the runners. A column `race` with the name or label of the race puts each runner in the right one.
+4. **Bib Entry**, **Import CSV** for the participants. A column `race` with the name or label of the race puts each participant in the right one.
 
 Without a race and a course, bibs can still be logged, but there is no Timing.
 
@@ -983,10 +986,10 @@ The server makes a backup each hour in `/var/backups/ecs`, and keeps them for 14
 | A page is missing | Another **Mode** may have it. Otherwise an admin switched it off for this event |
 | A page can only be read | Press the button on the page to switch mode. On a backup server a copy is always read only |
 | The callsign is not in the list | Choose **Someone else...** and type it. Add it under Personnel later |
-| A runner is at the wrong station | Open the bib on Bib Entry, and correct the entry with the wrong station or time |
+| A participant is at the wrong station | Open the bib on Bib Entry, and correct the entry with the wrong station or time |
 | The same bib is there twice | Bib Entry offers to merge them |
 | "Stations in between logged others, but not this bib" | Look at the bib again. If it is right, press **Entry is right** |
-| Many runners are overdue at once | The station stopped reporting, or the start time of the race is wrong |
+| Many participants are overdue at once | The station stopped reporting, or the start time of the race is wrong |
 | Timing is empty | The race needs a start time, an expected pace and a course, and the bibs have to be in that race |
 | Timing is closed | You are offline |
 | No alerts for net control | The event has to be Active, and the mode Net Control. The NCO Task Assistant says why |
@@ -1001,10 +1004,10 @@ The server makes a backup each hour in `/var/backups/ecs`, and keeps them for 14
 | Word | Meaning |
 |---|---|
 | **ACK** | Acknowledge: somebody has seen it |
-| **Bib** | The number of a runner |
+| **Bib** | The number of a participant |
 | **Confirmation code** | Three digits that net control reads back when a form is saved |
 | **Course** | The stops of a race in order, with miles and cutoffs |
-| **Cutoff, closing gate** | The time at which a station closes for runners |
+| **Cutoff, closing gate** | The time at which a station closes for participants |
 | **DNF, DNS** | Did not finish, did not start |
 | **Go local, Go back** | Net control moves to the backup server, and returns |
 | **ICS 201, 204, 205A, 213, 213RR, 309** | Standard forms of the Incident Command System |
@@ -1012,6 +1015,6 @@ The server makes a backup each hour in `/var/backups/ecs`, and keeps them for 14
 | **NCO, NCS** | Net control operator, net control station |
 | **Relay** | Passing on by radio what could not be sent over the internet |
 | **SAG** | A ride for somebody who stopped |
-| **Sheet code** | The name of one list on one device, such as `CB-A7` |
+| **Sheet code** | The name of one list on one device, such as `CB-A7`: station CB, phone A, list 7. ECS gives it by itself. Paper forms have none; they are numbered 1, 2, 3 by hand, for each station |
 | **Sighting** | One bib at one station at one time |
 | **Visit** | One pass of a station. A course can pass the same station more than once |
