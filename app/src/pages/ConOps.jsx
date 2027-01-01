@@ -1,7 +1,8 @@
 import { useEvent } from "@/components/EventContext";
 import { useAccess } from "@/lib/mode";
 import { BookOpen } from "lucide-react";
-import RichText, { RichView } from "@/components/RichText";
+import RichText from "@/components/RichText";
+import { RichView } from "@/components/RichView";
 import { SaveButton, SharedTextNotice } from "@/components/SharedTextStatus";
 import { useSharedText } from "@/lib/useSharedText";
 

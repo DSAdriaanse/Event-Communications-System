@@ -23,12 +23,18 @@ const LINKS = [
   { col: "bulletins", field: "event_log_id", parent: "event_logs", action: "clear" },
 ];
 
-// the collections that others point at (the hook is registered for exactly these)
-const PARENTS = LINKS.map((l) => l.parent).filter((p, i, a) => a.indexOf(p) === i);
-
 function apply(app, link, rec) {
   if (link.action === "delete") app.delete(rec);
   else { rec.set(link.field, ""); app.save(rec); }
+}
+
+/** The entries of a station that is deleted. All at once, and then each runner is worked out once, instead of again for every entry. */
+function leaveStation(app, stationId) {
+  const who = arrayOf(new DynamicModel({ id: "" }));
+  app.db().newQuery("SELECT DISTINCT participant_id AS id FROM participant_status_updates WHERE aide_station_id = {:s}").bind({ s: stationId }).all(who);
+  app.db().newQuery("UPDATE participant_status_updates SET aide_station_id = '', updated_date = {:t} WHERE aide_station_id = {:s}").bind({ s: stationId, t: new Date().toISOString().replace("T", " ") }).execute();
+  const { recompute } = require(`${__hooks}/lib/tracking.js`);
+  who.forEach((p) => recompute(app, p.id));
 }
 
 /** A record was deleted: fix everything that pointed at it. Never blocks the delete itself. */
@@ -41,6 +47,7 @@ function onDelete(app, record) {
   for (const link of LINKS) {
     if (link.parent !== parent) continue;
     try {
+      if (link.col === "participant_status_updates" && link.action === "clear") { leaveStation(app, record.id); continue; }
       const rows = app.findRecordsByFilter(link.col, `${link.field} = {:id}`, "", 0, 0, { id: record.id });
       for (const r of rows) apply(app, link, r);
     } catch (err) {
@@ -51,15 +58,11 @@ function onDelete(app, record) {
 }
 
 function deadLinks(app) {
-  const alive = {};
-  for (const p of PARENTS) alive[p] = new Set(app.findAllRecords(p).map((r) => r.id));
   const out = [];
   for (const link of LINKS) {
-    const rows = [];
-    for (const r of app.findRecordsByFilter(link.col, `${link.field} != ''`, "", 0, 0)) {
-      if (!alive[link.parent].has(r.getString(link.field))) rows.push(r);
-    }
-    if (rows.length) out.push({ link, rows });
+    const dead = arrayOf(new DynamicModel({ id: "" }));          // the names are from the list above, never from outside
+    app.db().newQuery(`SELECT c.id AS id FROM ${link.col} c WHERE c.${link.field} != '' AND NOT EXISTS (SELECT 1 FROM ${link.parent} p WHERE p.id = c.${link.field})`).all(dead);
+    if (dead.length) out.push({ link, rows: dead.map((d) => app.findRecordById(link.col, d.id)) });
   }
   return out;
 }
@@ -96,4 +99,4 @@ function guard(e) {
   throw new ForbiddenError("Admins only.");
 }
 
-module.exports = { LINKS, PARENTS, onDelete, find, clean, guard };
+module.exports = { onDelete, find, clean, guard };

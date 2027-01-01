@@ -34,10 +34,9 @@ export default function Frequencies() {
   const load = async () => {
     setLoading(true);
     let all;
-    try { all = await db.frequencies.list(); } catch { setLoading(false); return; }       // no connection: keep what is there
-    const filtered = activeEventId ? all.filter(f => f.event_id === activeEventId) : all;
-    filtered.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-    setFreqs(filtered);
+    try { all = await db.frequencies.filter(activeEventId ? { event_id: activeEventId } : {}); } catch { setLoading(false); return; }       // no connection: keep what is there
+    all.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    setFreqs(all);
     setLoading(false);
   };
 
