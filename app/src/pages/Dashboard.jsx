@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { useEvent } from "@/components/EventContext";
 import { Radio, Users, MapPin, ClipboardList, MessageSquare, Zap, AlertTriangle } from "lucide-react";
+import EventNumbers from "@/components/dashboard/EventNumbers";
 import StationDetailModal from "@/components/dashboard/StationDetailModal";
 import OperatorDetailModal from "@/components/dashboard/OperatorDetailModal";
 
@@ -25,7 +26,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [selectedStation, setSelectedStation] = useState(null);
   const [selectedOperator, setSelectedOperator] = useState(null);
-  const { activeEventId } = useEvent();
+  const { activeEventId, activeEvent } = useEvent();
 
   const loadData = useCallback(async () => {
     const [ops, sts, asgn, msgs, reqs, total, emergency] = await Promise.all([
@@ -126,6 +127,8 @@ export default function Dashboard() {
             </Link>
           ))}
         </div>
+
+        {activeEventId && <EventNumbers eventId={activeEventId} tz={activeEvent?.timezone || "America/Phoenix"} />}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           {/* Operator Status */}

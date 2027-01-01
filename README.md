@@ -221,6 +221,8 @@ The file is the only source; it is put in when ECS is built. After changing a di
 
 ### The report with everything
 
+**Dashboard** shows **The event so far** under its cards: participants, times logged, miles, the median pace, messages, requests, stations, the busiest station and who is out front (`GET /api/ecs/event-stats`, `pb_hooks/lib/stats.js`). It is worked out when asked for, and holds bib numbers, no names.
+
 **Data Export > Report with everything** opens all of an event that a person can read as one page, to read or to print: plans, people, courses, requests, bulletins, the log, every bib with its entries, what came by radio, reviews, changes and updates. No ids, keys or PIN. It needs a sign-in to the event. What is left out, and why, is listed in `pocketbase/pb_hooks/lib/everything.js`; `everything.smoke.mjs` fails when a field of the database is neither printed nor on that list.
 
 ### AI connector (MCP)

@@ -529,6 +529,8 @@ function back(e) {
   const first = rowOf($app, id);
   if (!works(first)) throw new BadRequestError("Net control does not work on this event here.");
   $app.store().set(busy, Date.now());
+  const at = (step, n, of) => { if (b.go) $app.store().set(stepOf(id), JSON.stringify({ step, n: n || 0, of: of || 0 })); };
+  at("prepare");
   try {
     let before = null;
     try { before = settleLast(src, id); } catch (err) { throw new BadRequestError(String(err.message || err)); }
@@ -552,12 +554,14 @@ function back(e) {
     const text = JSON.stringify(w), again = () => $app.runInTransaction((tx) => { const row = rowOf(tx, id); tx.db().newQuery("DELETE FROM backup_older WHERE event_id = {:e} AND kind = 'sent'").bind({ e: id }).execute(); row.set("package", ""); row.set("state", "local"); tx.save(row); });
     let out = null;
     try {
-      if (b.go) withFiles((fs) => files.forEach((f) => ask(src, "/api/ecs/backup/putfile", { eventId: id, c: f.c, id: f.id, name: f.name, size: sizeOf(fs, pathOf($app, f)), base64: transfer().fileOf($app, `${$app.findCollectionByNameOrId(f.c).baseFilesPath()}/${f.id}`, f.name).base64 }, 300)));
+      if (b.go) withFiles((fs) => files.forEach((f, i) => { at("files", i + 1, files.length); ask(src, "/api/ecs/backup/putfile", { eventId: id, c: f.c, id: f.id, name: f.name, size: sizeOf(fs, pathOf($app, f)), base64: transfer().fileOf($app, `${$app.findCollectionByNameOrId(f.c).baseFilesPath()}/${f.id}`, f.name).base64 }, 300); }));
+      at("send");
       out = ask(src, "/api/ecs/backup/work", { eventId: id, package: pack, after: first.getString("after") || rowOf($app, id).getString("after"), since: first.getString("local_at"), from: base, by: String(b.by || "").slice(0, 40), answers: b.answers || {}, sum: $security.sha256(text), work: text }, 300);
     } catch (err) {
       if (!b.go) throw new BadRequestError(String(err.message || err));
       if (err.refused) { again(); throw new BadRequestError(String(err.message || err)); }
       // no answer: it may have arrived all the same
+      at("confirm");
       // No connection: three tries. It answers, but is still busy with it: as long as that may take.
       for (let gone = 0, until = Date.now() + 5 * MINUTE; gone < 3 && Date.now() < until && !out;) {
         sleep(1500);
@@ -569,11 +573,20 @@ function back(e) {
     }
     if (!b.go) return e.json(200, out);
     if (!out.done) { again(); return e.json(200, out); }
+    at("copy");
     $app.runInTransaction((tx) => finish(tx, rowOf(tx, id)));
     copyAgain(id);
     return e.json(200, out);
-  } finally { $app.store().remove(busy); }
+  } finally { $app.store().remove(busy); $app.store().remove(stepOf(id)); }
 }
+const stepOf = (id) => `ecs_back_step_${id}`;
+/** GET /api/ecs/backup/step?eventId= { step, n, of }: what Go back is doing now, for the window that waits for it. "" when it is not going on */
+function step(e) {
+  const id = String(e.request.url.query().get("eventId") || "");
+  require(`${__hooks}/lib/tracking.js`).access(e, id);
+  return e.json(200, JSON.parse($app.store().get(stepOf(id)) || '{"step":"","n":0,"of":0}'));
+}
+
 /** At once, when there is no round going on. Otherwise that one, or the next, brings it. */
 const copyAgain = () => round();
 
@@ -758,4 +771,4 @@ function olderOne(e) {
   return e.json(200, { head: { format: "ecs-event", version: transfer().VERSION, exported_at: r.getString("at"), event: read("events")[0], collections: order.filter((n) => records[n]), fields, lists: d.lists }, records });
 }
 
-module.exports = { events, event, file, done, tick, goLocal, drop, back, putFile, work, took, mergedAt, net, servers, keepOn, copyOf, refuse, guard, forget, forgetOlder, status, key, source, run, olderOne };
+module.exports = { events, event, file, done, tick, goLocal, drop, back, putFile, work, took, mergedAt, net, servers, keepOn, copyOf, refuse, guard, forget, forgetOlder, status, step, key, source, run, olderOne };
