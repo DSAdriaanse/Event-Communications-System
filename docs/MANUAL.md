@@ -213,7 +213,7 @@ A new event starts with this table. An admin can change it for each event, so yo
 | Personnel Assignments | Modify | Read | Off |
 | Races | Modify | Read | Off |
 
-About is there for everybody. Events and API Interface are hidden in the Station Crew mode. ECS Configuration is for admins only.
+About is there for everybody. Events and API Interface are hidden in the Station Crew mode. The Event Data Editor is there in the Net Control mode, for the tables whose page that mode can modify. ECS Configuration is for admins only.
 
 ---
 
@@ -476,6 +476,20 @@ One race for each distance or start: name, label, color, start time, paces and l
 #### Events
 
 The list of events. Admins create, edit, duplicate and delete them here. See [Admin](#admin).
+
+#### Event Data Editor
+
+Personnel, assignments, frequencies and positions as tables, to enter or change a lot at once. The pages themselves are quicker for a single change. It is there in the Net Control mode and for admins, and needs a connection.
+
+- **Type** in any cell. The last row is always empty, for a new one. Enter goes down, Tab goes right, Ctrl+D copies the cell above, Esc takes a change back.
+- **Paste** from Excel or Google Sheets. With a line of headings, every column finds its place, and a callsign, name or ID that is in the table already is filled in, not added again. Without headings, the cells go where you paste them.
+- **Load CSV** does the same with a file, and **Download CSV** gives you one to work on in a spreadsheet. An empty cell in a file does not erase what ECS has.
+- **Select rows** to fill in one value for all of them, or to delete them.
+- **Nothing is changed until you press Save**, and then the whole table is saved, or nothing. What is not saved yet stays while you look at another page, but not when you close the browser.
+
+A yellow cell has a problem, with the reason under it. Save works again when there are none. If somebody else changed the same cell meanwhile, choose **Keep mine** or **Take theirs**.
+
+Times are in the time zone of the event, such as `2027-04-03 18:30` or `4/3/2027 6:30 PM`, with the month first. Fill in frequencies before positions, and personnel and positions before assignments, because those refer to them. When you change a callsign or the name of a position here, its assignments get the new name too.
 
 #### ECS Configuration
 
@@ -882,7 +896,7 @@ The quality of Timing depends on the miles, the start time and the paces. Check 
 
 #### 4. People
 
-Add operators under **Personnel**, with their phone number and e-mail. Set **Mode at sign-in** to Net Control for the net control operators. Then make the **Personnel Assignments**, or drag them in the **Schedule**.
+For a long list, paste it into the [Event Data Editor](#event-data-editor), which also has assignments, frequencies and positions. Or add operators one by one under **Personnel**, with their phone number and e-mail. Set **Mode at sign-in** to Net Control for the net control operators. Then make the **Personnel Assignments**, or drag them in the **Schedule**.
 
 #### 5. Briefing, plan and tasks
 

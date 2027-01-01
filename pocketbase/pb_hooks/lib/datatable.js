@@ -1,0 +1,86 @@
+// The Event Data Editor saves a whole table at once (app/src/lib/dataTable.js): all of it, or nothing.
+const FIELDS = {
+  operators: ["callsign", "full_name", "phone", "email", "license_class", "role", "status", "default_mode", "certifications", "position_source", "tracking_identifier", "latitude", "longitude", "notes"],
+  assignments: ["operator_callsign", "station_name", "role", "start_time", "end_time", "status", "notes"],
+  frequencies: ["name", "frequency_mhz", "repeater_offset", "tone", "mode", "use", "remarks", "notes"],
+  aide_stations: ["station_id", "name", "type", "status", "primary_frequency_id", "backup_frequency_id", "start_datetime", "end_datetime", "assets", "position_source", "waypoint_name", "tracking_identifier", "latitude", "longitude", "notes"],
+};
+// assignments hold these by name
+const NAMED = { operators: ["callsign", "operator_callsign", "operator_id"], aide_stations: ["name", "station_name", "station_id"] };
+// ECS changes these by itself (APRS, a waypoint that moved), so that is not somebody else's work
+const MOVES = ["latitude", "longitude"];
+const MOST = 1000;
+
+/**
+ * POST /api/ecs/data-table { eventId, table, rows: [{ key, id, set, was }], gone: [{ key, id, was }] } -> { added, changed, deleted, renamed }
+ * or 409 { conflicts: [{ key, field }] } when somebody saved something else in one of these cells since they were loaded. renamed: assignments that follow a new name
+ */
+function save(e) {
+  const b = e.requestInfo().body || {}, eventId = String(b.eventId || ""), table = String(b.table || ""), fields = FIELDS[table];
+  require(`${__hooks}/lib/tracking.js`).access(e, eventId);
+  const rows = Array.isArray(b.rows) ? b.rows : [], gone = Array.isArray(b.gone) ? b.gone : [];
+  if (!fields) throw new BadRequestError("There is no such table.");
+  if (!rows.length && !gone.length) throw new BadRequestError("There is nothing to save.");
+  if (rows.length + gone.length > MOST) throw new BadRequestError(`At most ${MOST} rows at once.`);
+  const label = e.auth ? e.auth.getString("label") : "", out = { added: 0, changed: 0, deleted: 0, renamed: 0 }, conflicts = [];
+  // as the browser got it: JSON, with "" for nothing
+  const plain = (v) => { const x = v === undefined || v === null ? "" : v; return JSON.stringify(Array.isArray(x) && !x.length ? "" : x); };
+  const nowOf = (rec, f) => { const v = JSON.parse(JSON.stringify(rec)); return v[f]; };
+  const find = (tx, id) => { try { const r = tx.findRecordById(table, id); return r.getString("event_id") === eventId ? r : null; } catch (_) { return null; } };
+  try {
+    $app.runInTransaction((tx) => {
+      gone.forEach((g) => {
+        const rec = find(tx, String(g.id || ""));
+        if (!rec) return;                                     // deleted already
+        const differ = fields.filter((f) => MOVES.indexOf(f) < 0 && plain(nowOf(rec, f)) !== plain((g.was || {})[f]));
+        if (differ.length) { differ.forEach((f) => conflicts.push({ key: g.key, field: f })); return; }
+        tx.delete(rec); out.deleted++;
+      });
+      const renames = [];
+      let last = -1;
+      if (["frequencies", "aide_stations"].indexOf(table) >= 0) tx.findRecordsByFilter(table, "event_id = {:e}", "-sort_order", 1, 0, { e: eventId }).forEach((r) => { last = r.getInt("sort_order"); });
+      const fill = (rec, set) => Object.keys(set).forEach((f) => { if (fields.indexOf(f) < 0) throw new BadRequestError(`There is no column ${f}.`); rec.set(f, set[f]); });
+      const keep = (rec, r) => {
+        try { tx.save(rec); }
+        catch (err) { const set = r.set || {}; throw new BadRequestError(`${rec.getString("callsign") || rec.getString("name") || rec.getString("operator_callsign") || "A new row"} could not be saved: ${String(err.message || err).replace(/^.*?Error: /, "")}${Object.keys(set).length ? "" : " (nothing in it)"}`); }
+      };
+      rows.forEach((r) => {
+        const set = r.set || {}, was = r.was || {};
+        if (!r.id) {
+          // it has its id from the browser: sent again after the answer was lost, it is there already
+          if (!/^[a-z0-9]{15}$/.test(String(r.key || ""))) throw new BadRequestError("A new row has no id.");
+          if (find(tx, r.key)) return;
+          const rec = new Record(tx.findCollectionByNameOrId(table));
+          rec.set("id", r.key); rec.set("event_id", eventId); rec.set("created_by", label);
+          fill(rec, set);
+          if (last >= -1 && ["frequencies", "aide_stations"].indexOf(table) >= 0) rec.set("sort_order", ++last);
+          keep(rec, r); out.added++;
+          return;
+        }
+        const rec = find(tx, String(r.id));
+        if (!rec) { conflicts.push({ key: r.key, field: "" }); return; }
+        const differ = Object.keys(was).filter((f) => MOVES.indexOf(f) < 0 && plain(nowOf(rec, f)) !== plain(was[f]) && plain(nowOf(rec, f)) !== plain(set[f]));
+        if (differ.length) { differ.forEach((f) => conflicts.push({ key: r.key, field: f })); return; }
+        const n = NAMED[table], old = n ? rec.getString(n[0]) : "";
+        fill(rec, set);
+        keep(rec, r); out.changed++;
+        if (n && old && rec.getString(n[0]) !== old) renames.push([old, rec.getString(n[0]), rec.id]);
+      });
+      if (conflicts.length) throw new Error("conflicts");
+      // all at once, so that two names can be swapped
+      if (renames.length) {
+        const [, field, link] = NAMED[table], left = {};
+        tx.findRecordsByFilter(table, "event_id = {:e}", "", 0, 0, { e: eventId }).forEach((x) => { left[x.getString(NAMED[table][0]).toLowerCase()] = x.id; });
+        tx.findRecordsByFilter("assignments", "event_id = {:e}", "", 0, 0, { e: eventId }).forEach((a) => {
+          const hit = renames.find(([old, , id]) => (a.getString(link) ? a.getString(link) === id : true) && a.getString(field).toLowerCase() === old.toLowerCase());
+          // another one still has the old name, and this was perhaps about that one
+          if (!hit || (!a.getString(link) && left[hit[0].toLowerCase()] && !renames.some((x) => x[1].toLowerCase() === hit[0].toLowerCase()))) return;
+          a.set(field, hit[1]); tx.save(a); out.renamed++;
+        });
+      }
+    });
+  } catch (err) { if (conflicts.length) return e.json(409, { message: "Somebody else changed some of this meanwhile.", conflicts }); throw err; }
+  return e.json(200, out);
+}
+
+module.exports = { save, FIELDS };
