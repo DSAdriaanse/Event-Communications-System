@@ -45,7 +45,7 @@ jobs:
       - name: Start PocketBase the way the systemd unit does
         run: |
           "$PB" superuser upsert ci@test.local ci-test-pass-1234 --dir ./ci-data --migrationsDir pocketbase/pb_migrations
-          ECS_ADMIN_PIN=246810 ECS_BREVO_URL=http://127.0.0.1:18199 "$PB" serve --http 127.0.0.1:8090 --dir ./ci-data \
+          ECS_ADMIN_PIN=246810 "$PB" serve --http 127.0.0.1:8090 --dir ./ci-data \
             --migrationsDir pocketbase/pb_migrations --hooksDir pocketbase/pb_hooks --indexFallback=true > serve.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8090/api/health >/dev/null && break; sleep 1; done
       - name: Health, PIN seeding and settings script
@@ -76,7 +76,7 @@ jobs:
       - name: Start PocketBase
         run: |
           "$PB" superuser upsert ci@test.local ci-test-pass-1234 --dir ./ci-data --migrationsDir pocketbase/pb_migrations
-          ECS_ADMIN_PIN=246810 "$PB" serve --http 127.0.0.1:8090 --dir ./ci-data \
+          ECS_ADMIN_PIN=246810 ECS_BREVO_URL=http://127.0.0.1:18199 "$PB" serve --http 127.0.0.1:8090 --dir ./ci-data \
             --migrationsDir pocketbase/pb_migrations --hooksDir pocketbase/pb_hooks --indexFallback=true > serve.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8090/api/health >/dev/null && break; sleep 1; done
       - name: Orphan handling (delete hooks, report, repair, event cascade)
