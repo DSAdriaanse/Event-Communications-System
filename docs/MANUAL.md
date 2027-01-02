@@ -936,13 +936,24 @@ Set the status to **Active**. Send the address and the PIN to the team, and the 
 | **Branding** | Names and logo in the app, on reports and in e-mails |
 | **Sidebar** | Sections and order for everybody. Saving replaces what people arranged for themselves |
 | **Lists** | Roles, types, statuses and the like. The first one is filled in on new records. Renaming also changes existing records |
+| **E-mail and text messages** | Which service sends them, its key, and the sender. **Send test** tries it. See below |
 | **aprs.fi position tracking** | The API key. **Poll now** tests it |
 | **Map tile server** | Another background, or your own tile server for an event without internet |
 | **Backup server** | Keys, copies and states. See below |
 | **Admin PIN** | Change it here. Everybody signed in as admin has to sign in again |
 | **Data check** | **Check now** finds and repairs links to records that no longer exist |
 
-E-mail is set up in the database admin, at `/_/`, under Settings, Mail settings.
+**E-mail** goes through [Brevo](https://www.brevo.com), or through the mail server that is set up in the database admin (`/_/`, Settings, Mail settings). Until somebody chooses otherwise, it is the second. **Text messages** go through Brevo, and are off until you turn them on. So far ECS sends a text only as a test.
+
+For Brevo:
+
+1. In your Brevo account, verify the address that mail is to come from, and make an API key.
+2. Paste the key under **ECS Configuration**, choose Brevo, enter the sender, and **Save**.
+3. **Send test** to your own address.
+
+For text messages to numbers in the US and Canada, Brevo first wants a toll-free number registered and approved, and they cost credits. Allow time for the approval.
+
+The key is kept on the server and is not shown again. It is not in event files or on a backup server, so a backup server sends nothing by itself.
 
 ### Set up a backup server
 

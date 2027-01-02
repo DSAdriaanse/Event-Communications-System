@@ -313,6 +313,12 @@ export async function adminRequest(method, path) {
   return data;
 }
 
+// ---------------------------------------------------------------- e-mail and text messages (lib/notify.js, admins)
+
+export const notifySettings = () => ask('/api/ecs/notify');
+export const saveNotifySettings = (v) => ask('/api/ecs/notify', v);
+export const sendTestMessage = (channel, to) => ask('/api/ecs/notify/test', { channel, to });
+
 // ---------------------------------------------------------------- a whole event as a file (lib/transfer.js)
 
 async function ask(path, body) {

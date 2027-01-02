@@ -1,6 +1,7 @@
 import AdminPin from "@/components/configuration/AdminPin";
 import BackupServer from "@/components/configuration/BackupServer";
 import BrandingSettings from "@/components/configuration/BrandingSettings";
+import NotificationSettings from "@/components/configuration/NotificationSettings";
 import ListSettings from "@/components/configuration/ListSettings";
 import SidebarSettings from "@/components/configuration/SidebarSettings";
 import IntegrationSettings from "@/components/IntegrationSettings";
@@ -18,6 +19,7 @@ export default function Configuration() {
         <BrandingSettings />
         <SidebarSettings />
         <ListSettings />
+        <NotificationSettings />
         <IntegrationSettings />
         <BackupServer />
         <AdminPin />
