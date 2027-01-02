@@ -959,6 +959,8 @@ The key is kept on the server and is not shown again. It is not in event files o
 
 ### Who is told
 
+**Edit** on an event, and **New Event**, open a page of their own. **Save** and **Cancel** stay at the top, and ECS asks before leaving with changes that are not saved.
+
 Under **Events**, **Edit**, an admin sets who is e-mailed or texted, under **Notifications**.
 
 | List | Goes out | To start with |
