@@ -415,8 +415,10 @@ Waypoints are not turned into positions on their own, so a course file that also
 An event's export and import include its overlays. Behind your own reverse proxy allow request bodies of at least 8 MB.
 
 ### E-mail
-Bulletins and ICS forms are sent with PocketBase's mailer (**Settings → Mail settings** in `/_/`, or `--smtp-*` at install).
-Without SMTP the UI reports that mail is not configured; nothing else is affected.
+Bulletins and ICS forms are sent through the service an admin chooses under **ECS Configuration**: Brevo's API, or PocketBase's
+mailer (**Settings → Mail settings** in `/_/`, or `--smtp-*` at install), which is the default. Text messages use Brevo or Textbelt. With neither
+set up, the UI reports that mail is not configured; nothing else is affected. Another service is one entry in
+`pocketbase/pb_hooks/lib/notify.js`.
 
 ### APRS.fi
 An admin enters the aprs.fi API key in the app: **ECS Configuration > aprs.fi position tracking**. The key is stored on the server and

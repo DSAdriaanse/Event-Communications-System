@@ -32,6 +32,20 @@ routerAdd("POST", "/api/ecs/lists", (e) => {
   return require(`${__hooks}/lib/lists.js`).save(e);
 });
 
+// how e-mail and text messages are sent (lib/notify.js)
+routerAdd("GET", "/api/ecs/notify", (e) => {
+  if (!e.auth || e.auth.getString("role") !== "admin") throw new ForbiddenError("Admins only.");
+  return e.json(200, require(`${__hooks}/lib/notify.js`).view());
+});
+routerAdd("POST", "/api/ecs/notify", (e) => {
+  if (!e.auth || e.auth.getString("role") !== "admin") throw new ForbiddenError("Admins only.");
+  return require(`${__hooks}/lib/notify.js`).save(e);
+});
+routerAdd("POST", "/api/ecs/notify/test", (e) => {
+  if (!e.auth || e.auth.getString("role") !== "admin") throw new ForbiddenError("Admins only.");
+  return require(`${__hooks}/lib/notify.js`).test(e);
+});
+
 routerAdd("POST", "/api/ecs/login", (e) => require(`${__hooks}/lib/auth.js`).login(e));
 
 // The app itself runs only its own script files. Reports and PocketBase's admin UI (/_/) are left alone.

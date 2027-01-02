@@ -164,39 +164,10 @@ function aprsFiTracker() {
 
 // ------------------------------------------------------------------ sendICSEmail
 
-function sender() {
-  const meta = $app.settings().meta;
-  return {
-    name: $os.getenv("ECS_MAIL_FROM_NAME") || meta.senderName || brand.who(),
-    address: $os.getenv("ECS_MAIL_FROM_ADDRESS") || meta.senderAddress || "no-reply@localhost",
-  };
-}
-
-/** Send one HTML mail per recipient (no address leakage between operators). */
+/** One HTML mail per recipient, through the service chosen under ECS Configuration (lib/notify.js). */
 function sendToAll(recipients, subject, page) {
   const html = require(`${__hooks}/lib/copyright.js`).withCopyright(page);
-  if (!$app.settings().smtp.enabled) {
-    const msg = "Email is not configured: enable SMTP in the PocketBase admin (Settings > Mail settings).";
-    return { sent: 0, recipients: recipients.map((o) => o.email), errors: [{ error: msg }], success: false, error: msg };
-  }
-  const from = sender();
-  const mailer = $app.newMailClient();
-  const sentTo = [];
-  const errors = [];
-  recipients.forEach((op) => {
-    try {
-      mailer.send(new MailerMessage({
-        from: { address: from.address, name: from.name },
-        to: [{ address: op.email, name: op.full_name || op.callsign }],
-        subject,
-        html,
-      }));
-      sentTo.push(op.email);
-    } catch (ex) {
-      errors.push({ email: op.email, error: String(ex) });
-    }
-  });
-  return { sent: sentTo.length, recipients: recipients.map((o) => o.email), errors, success: errors.length === 0 };
+  return require(`${__hooks}/lib/notify.js`).sendEmails(recipients.map((o) => ({ email: o.email, name: o.full_name || o.callsign })), subject, html);
 }
 
 function sendICSEmail(e) {
