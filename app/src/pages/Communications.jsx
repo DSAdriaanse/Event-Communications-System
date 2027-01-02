@@ -11,6 +11,7 @@ import { History } from "lucide-react";
 import { useAuth } from "@/components/PinGate";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { db } from "@/api/ecs";
+import { useLinkedItem } from "@/lib/linked";
 import { useEvent } from "@/components/EventContext";
 import { Send, CheckCheck, Radio, StickyNote, CheckSquare, Zap, Pencil } from "lucide-react";
 import { formatEventTime } from "@/lib/eventTime";
@@ -55,6 +56,7 @@ export default function Communications() {
   const bottomRef = useRef(null);
   const me = useWho(), outbox = useOutbox().entries;
   const { activeEventId, activeEvent } = useEvent();
+  useLinkedItem("data-entry");
   // with what is still on this device, so that a message shows in the log at once
   const entries = useMemo(() => withEntries("event_logs", records, outbox, activeEventId, activeEvent?.timezone), [records, outbox, activeEventId, activeEvent?.timezone]), waiting = entries.filter(e => e.waiting).length;
   const tz = activeEvent?.timezone || "America/Phoenix";
@@ -273,7 +275,7 @@ export default function Communications() {
             // Default: communication
             const colors = PRIORITY_COLORS[entry.priority] || PRIORITY_COLORS.Routine;
             return (
-              <div key={entry.id} className={`rounded-xl px-4 py-3 border ${colors.bg} ${entry.waiting ? "border-dashed border-amber-500/50" : colors.border} transition-all`}>
+              <div key={entry.id} data-entry={entry.id} className={`rounded-xl px-4 py-3 border ${colors.bg} ${entry.waiting ? "border-dashed border-amber-500/50" : colors.border} transition-all`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-white font-bold font-mono text-sm">{entry.from_callsign || entry.from_station}</span>

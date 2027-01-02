@@ -58,13 +58,16 @@ function saveUnlocked(ids) {
   sessionStorage.setItem(UNLOCKED_KEY, JSON.stringify(ids));
 }
 
+/** The event a link from an alert is about (?event=<id>). */
+const linkedEvent = () => new URLSearchParams(window.location.search).get("event");
+
 // ─── LOGIN SCREEN ─────────────────────────────────────────────────────────────
 export const SIGNED_OUT = "You were signed out because the PIN changed or the session expired. Please sign in again.";
 
 function LoginScreen({ events, onAuth, notice }) {
   const [mode, setMode] = useState("event");
   const [selectedEventId, setSelectedEventId] = useState(() => {
-    const active = events.find(e => e.status === "Active") || events[0];
+    const active = events.find(e => e.id === linkedEvent()) || events.find(e => e.status === "Active") || events[0];
     return active?.id || "";
   });
   const [pin, setPin] = useState("");
@@ -291,6 +294,7 @@ export function PinGateProvider({ children }) {
   // A restored event session is always bound to its own event.
   useEffect(() => {
     if (auth?.role === "user" && auth.eventId) selectEvent(auth.eventId);
+    else if (auth?.role === "admin" && linkedEvent()) selectEvent(linkedEvent());
   }, [auth]);
 
   // Token expired / revoked (e.g. the PIN was changed) -> back to the login screen.

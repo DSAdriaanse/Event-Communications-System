@@ -117,6 +117,10 @@ jobs:
             node pocketbase/test/back.smoke.mjs || { cat serve2.log; exit 1; }
       - name: E-mail and text settings (against a pretend Brevo)
         run: PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/notify.smoke.mjs
+      - name: Who is told about what
+        run: |
+          PB_URL=http://127.0.0.1:8090 PB_SUPERUSER_EMAIL=ci@test.local PB_SUPERUSER_PASSWORD=ci-test-pass-1234 ECS_ADMIN_PIN=246810 \
+            node pocketbase/test/alerts.smoke.mjs
       - name: Races and courses
         run: PB_URL=http://127.0.0.1:8090 ECS_ADMIN_PIN=246810 node pocketbase/test/races.smoke.mjs
       - name: Runner tracking

@@ -1,3 +1,4 @@
+import AlertSettings from "@/components/events/AlertSettings";
 import AccessTable from "@/components/events/AccessTable";
 import { useEffect, useState } from "react";
 import { isCopy } from "@/lib/modules";
@@ -48,6 +49,7 @@ export default function Events() {
     // edited on their own pages, maybe by somebody else since this form was opened
     if (editing) { delete data.discussion; delete data.conops_comms; }
     if (!backup) { delete data.backup; delete data.backup_primary; }
+    if (!isAdmin) delete data.notify;
     if (editing) await db.events.update(editing, data);
     else {
       const created = await db.events.create(data);
@@ -114,6 +116,11 @@ export default function Events() {
       freqIdMap[f.id] = newFreq.id;
     }
     for (const o of operators) opIdMap[o.id] = (await db.operators.create({ ...strip(o), event_id: newId })).id;
+    // who is alerted points at operators, which are new ones here
+    if (isAdmin && ev.notify) {
+      const lists = Object.fromEntries(Object.entries(ev.notify.lists || {}).map(([k, l]) => [k, { ...l, who: Object.fromEntries(Object.entries(l.who || {}).filter(([id]) => opIdMap[id]).map(([id, how]) => [opIdMap[id], how])) }]));
+      await db.events.update(newId, { notify: { ...ev.notify, lists } });
+    }
     // Remap frequency IDs on stations so they reference the new event's frequencies
     for (const s of stations) {
       stationIdMap[s.id] = (await db.aideStations.create({
@@ -310,6 +317,7 @@ export default function Events() {
               {isAdmin && (
                 <AccessTable event={form} onChange={(x) => setForm(f => ({ ...f, ...x }))} />
               )}
+              {isAdmin && editing && <AlertSettings eventId={editing} value={form.notify} onChange={(notify) => setForm(f => ({ ...f, notify }))} />}
             </div>
             <div className="px-6 py-4 border-t border-gray-800 flex justify-end gap-3">
               <button onClick={() => setShowForm(false)} className="px-4 py-2 text-sm text-gray-400 hover:text-white">Cancel</button>

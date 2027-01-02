@@ -61,6 +61,20 @@ function save(e) {
       tx.db().newQuery(`SELECT DISTINCT ${field} AS v FROM ${collection} WHERE ${field} != ''`).all(used);
       accept([...now, ...used.map((x) => x.v)]);
     });
+    // the notification lists of the events name roles too (lib/alerts.js)
+    if (key === "role" && renamed.length) tx.findRecordsByFilter("events", "id != ''", "", 0, 0).forEach((ev) => {
+      let v = null;
+      try { v = JSON.parse(ev.getString("notify") || "null"); } catch (_) { /* as not set */ }
+      const lists = Object.values((v && v.lists) || {}).filter((l) => l.roles);
+      if (!lists.length) return;
+      lists.forEach((l) => {
+        const next = {};
+        Object.keys(l.roles).forEach((name) => { const x = renamed.filter((r) => r.was === name)[0]; next[x ? x.name : name] = l.roles[name]; });
+        l.roles = next;
+      });
+      ev.set("notify", v);
+      tx.save(ev);
+    });
     const own = stored(tx);
     own[key] = now;
     let rec;
