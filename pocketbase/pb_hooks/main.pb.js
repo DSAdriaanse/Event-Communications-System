@@ -32,6 +32,24 @@ routerAdd("POST", "/api/ecs/lists", (e) => {
   return require(`${__hooks}/lib/lists.js`).save(e);
 });
 
+// who is told about radio messages and resource requests (lib/alerts.js). A problem here must never stop an entry.
+onRecordCreate((e) => {
+  e.next();
+  try { require(`${__hooks}/lib/alerts.js`).consider(e.app, e.record); } catch (err) { console.log("[ecs] alerts:", String(err)); }
+}, "event_logs", "resource_requests");
+onRecordUpdate((e) => {
+  const was = e.record.original(), changed = ["type", "priority", "message_type"].some((k) => e.record.getString(k) !== was.getString(k));
+  e.next();
+  if (changed) try { require(`${__hooks}/lib/alerts.js`).consider(e.app, e.record); } catch (err) { console.log("[ecs] alerts:", String(err)); }
+}, "event_logs", "resource_requests");
+cronAdd("ecs_alerts", "* * * * *", () => {
+  try { require(`${__hooks}/lib/alerts.js`).send(); } catch (err) { console.log("[ecs] alerts cron:", String(err)); }
+});
+routerAdd("GET", "/api/ecs/alerts", (e) => {
+  if (!e.auth || e.auth.getString("role") !== "admin") throw new ForbiddenError("Admins only.");
+  return require(`${__hooks}/lib/alerts.js`).view(e);
+});
+
 // how e-mail and text messages are sent (lib/notify.js)
 routerAdd("GET", "/api/ecs/notify", (e) => {
   if (!e.auth || e.auth.getString("role") !== "admin") throw new ForbiddenError("Admins only.");

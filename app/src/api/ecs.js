@@ -317,6 +317,7 @@ export async function adminRequest(method, path) {
 
 export const notifySettings = () => ask('/api/ecs/notify');
 export const saveNotifySettings = (v) => ask('/api/ecs/notify', v);
+export const alertSettings = (eventId) => ask(`/api/ecs/alerts?eventId=${encodeURIComponent(eventId)}`);
 export const sendTestMessage = (channel, to) => ask('/api/ecs/notify/test', { channel, to });
 
 // ---------------------------------------------------------------- a whole event as a file (lib/transfer.js)

@@ -11,7 +11,8 @@
 const brand = require(`${__hooks}/lib/branding.js`);
 const CHANNELS = ["email", "sms"];
 
-function fail(message, all) { const e = new Error(message); e.all = !!all; return e; }
+// later: certainly not sent, and worth another try once the cause is gone (a key, credits, too many at once)
+function fail(message, all, later) { const e = new Error(message); e.all = !!all; e.later = !!later; return e; }
 
 function brevo(path, key, payload) {
   const base = $os.getenv("ECS_BREVO_URL") || "https://api.brevo.com/v3";          // another address is for tests
@@ -22,7 +23,8 @@ function brevo(path, key, payload) {
   if (res.statusCode >= 200 && res.statusCode < 300) return;
   const j = res.json || {};
   const why = String(j.message || j.code || `answered ${res.statusCode}`).split(key).join("(key)").slice(0, 300);
-  throw fail(`Brevo: ${why}`, res.statusCode === 401 || res.statusCode === 403 || res.statusCode === 429 || j.code === "not_enough_credits");
+  const later = res.statusCode === 401 || res.statusCode === 403 || res.statusCode === 429 || j.code === "not_enough_credits";
+  throw fail(`Brevo: ${why}`, later, later);
 }
 
 function textbelt(m) {
@@ -34,7 +36,8 @@ function textbelt(m) {
   const j = res.json || {};
   if (j.success === true) return { left: j.quotaRemaining };
   const why = String(j.error || `answered ${res.statusCode}`).split(m.creds.key).join("(key)").slice(0, 300);
-  throw fail(`Textbelt: ${why}`, j.quotaRemaining === 0 || /quota|key/i.test(why) || res.statusCode === 429);
+  const later = j.quotaRemaining === 0 || /quota|key/i.test(why) || res.statusCode === 429;
+  throw fail(`Textbelt: ${why}`, later, later);
 }
 
 const SERVICES = {
@@ -202,4 +205,4 @@ function test(e) {
   return e.json(200, Object.assign({ ok: true }, info));
 }
 
-module.exports = { SERVICES, sendEmails, toNumber, view, save, test };
+module.exports = { SERVICES, sendEmails, toNumber, stored, channel, view, save, test };

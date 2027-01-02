@@ -42,7 +42,11 @@ function merge(tx, eventId, w, answers) {
   const list = (c) => col(c).map((k) => `\`${k}\``).join(", ");
   const now = (c, id) => all(`SELECT json_array(${list(c)}) AS j FROM \`${c}\` WHERE id = {:i} AND ${key(c)} = {:e}`, { i: id, e: eventId })[0] || null;
   const set = (c, id, k, v) => run(`UPDATE \`${c}\` SET \`${k}\` = json_extract({:v}, '$[0]') WHERE id = {:i} AND ${key(c)} = {:e}`, { v: JSON.stringify([v]), i: id, e: eventId });
-  const insert = (c, row) => run(`INSERT INTO \`${c}\` (${list(c)}) SELECT ${col(c).map((_, i) => `json_extract({:r}, '$[${i}]')`).join(", ")}`, { r: JSON.stringify(row) });
+  const fresh = [];          // what arrives new: somebody may have to be told (lib/alerts.js)
+  const insert = (c, row) => {
+    if (c === "event_logs" || c === "resource_requests") fresh.push([c, row[at(c, "id")]]);
+    run(`INSERT INTO \`${c}\` (${list(c)}) SELECT ${col(c).map((_, i) => `json_extract({:r}, '$[${i}]')`).join(", ")}`, { r: JSON.stringify(row) });
+  };
   const remove = (c, id) => run(`DELETE FROM \`${c}\` WHERE id = {:i} AND ${key(c)} = {:e}`, { i: id, e: eventId });
   const val = (c, row, k) => row[at(c, k)];
   const has = (c, filter, bind) => tx.findRecordsByFilter(c, `event_id = {:e} && ${filter}`, "", 1, 0, { e: eventId, ...bind })[0] || null;
@@ -244,6 +248,7 @@ function merge(tx, eventId, w, answers) {
   const ev = tx.findRecordById("events", eventId);
   if (course || (w.rows.events && w.rows.events.changed.length)) tracking.recomputeEvent(tx, eventId); else Object.keys(touched).forEach((id) => tracking.recompute(tx, id));
   tx.save(ev);                                                       // also tells the pages that are open
+  fresh.forEach(([c, id]) => { try { require(`${__hooks}/lib/alerts.js`).consider(tx, tx.findRecordById(c, id)); } catch (err) { console.log("[ecs] alerts:", String(err)); } });
   return out;
 }
 

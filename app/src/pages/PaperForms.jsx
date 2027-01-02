@@ -58,8 +58,9 @@ export default function PaperForms() {
   const make = (stations, n, ids) => paperForms({ event: activeEvent, stations, forms, copies: n, inOut: tracksInOut(activeEvent), frequencies: data.frequencies, races, stops: data.stops, ics: ids, data: records });
   const ready = !filled || !!records, what = [pages > 0 && `${pages} ${pages === 1 ? "page" : "pages"}`, filled && `${ics.length} ICS ${ics.length === 1 ? "form" : "forms"}`].filter(Boolean).join(" and ");
   const mail = async (f) => {
-    const n = (await db.operators.filter({ event_id: activeEventId }).catch(() => [])).filter((o) => o.email).length;
-    if (!n) { alert("No operator of this event has an e-mail address."); return; }
+    const rule = activeEvent.notify?.lists?.reports, everyone = rule?.all !== false;
+    const n = (await db.operators.filter({ event_id: activeEventId }).catch(() => [])).filter((o) => o.email && (everyone || rule.who?.[o.id]?.includes("e"))).length;
+    if (!n) { alert(everyone ? "No operator of this event has an e-mail address." : "Nobody on this event's list for reports has an e-mail address (Events, Edit)."); return; }
     if (!confirm(`E-mail ${f.name} to ${n} ${n === 1 ? "operator" : "operators"} of this event now?`)) return;
     setSending(f.id);
     try {

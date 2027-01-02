@@ -943,7 +943,7 @@ Set the status to **Active**. Send the address and the PIN to the team, and the 
 | **Admin PIN** | Change it here. Everybody signed in as admin has to sign in again |
 | **Data check** | **Check now** finds and repairs links to records that no longer exist |
 
-**E-mail** goes through [Brevo](https://www.brevo.com), or through the mail server that is set up in the database admin (`/_/`, Settings, Mail settings). Until somebody chooses otherwise, it is the second. **Text messages** go through Brevo or [Textbelt](https://textbelt.com), and are off until you turn them on. So far ECS sends a text only as a test.
+**E-mail** goes through [Brevo](https://www.brevo.com), or through the mail server that is set up in the database admin (`/_/`, Settings, Mail settings). Until somebody chooses otherwise, it is the second. **Text messages** go through Brevo or [Textbelt](https://textbelt.com), and are off until you turn them on. Who gets what is set per event: see [Who is told](#who-is-told).
 
 For Brevo:
 
@@ -956,6 +956,26 @@ For Brevo:
 For text messages to numbers in the US and Canada, Brevo first wants a toll-free number registered and approved, and they cost credits. Allow time for the approval.
 
 The key is kept on the server and is not shown again. It is not in event files or on a backup server, so a backup server sends nothing by itself.
+
+### Who is told
+
+Under **Events**, **Edit**, an admin sets who is e-mailed or texted, under **Notifications**.
+
+| List | Goes out | To start with |
+|---|---|---|
+| **Anything marked Emergency** | Radio messages and requests with that priority | Nobody |
+| **Medical** | Radio messages and requests of that type | Nobody |
+| **Resource requests** | Every new request, medical ones too | Nobody |
+| **Bulletins** | When one is issued | Everyone with an address |
+| **Reports and forms** | ICS forms mailed from Paper Forms | Everyone with an address |
+
+- Choose **Only these people** to make a list, and tick **Email**, **Text** or both for each. Addresses and numbers are those under Personnel.
+- **Wording** sets the subject and the text. `{message}` stands for the whole entry. Also: `{event}`, `{type}`, `{priority}`, `{station}`, `{from}`, `{to}`, `{time}`, and for bulletins `{subject}` and `{number}`. A line like `Station: {station}` is left out when there is none.
+- Alerts go out within a minute, once per entry and person. Editing the entry later does not send it again.
+- They come from the main server, so what a station entered offline goes out when it arrives. **Nothing goes out about something more than an hour old.**
+- **Recent** at the bottom shows what was sent and what failed, and why.
+- The alert has the whole entry in it, which for a medical one may be private. Choose the list with that in mind.
+- A backup server sends nothing. Do not count on alerts for an emergency: they need the internet. Call it in by radio.
 
 ### Set up a backup server
 
