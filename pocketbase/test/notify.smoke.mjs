@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // E-mail and text settings (lib/notify.js), against a pretend Brevo that this script runs. Nothing leaves the computer.
 // Env: PB_URL, ECS_ADMIN_PIN. PocketBase must have been started with ECS_BREVO_URL=http://127.0.0.1:18199
+// and ECS_TEXTBELT_URL=http://127.0.0.1:18199/text
 import { createServer } from "node:http";
 const U = process.env.PB_URL || "http://127.0.0.1:8090", R = (c) => `/api/collections/${c}/records`, PORT = 18199;
 let failed = 0;
@@ -45,6 +46,20 @@ m = got.at(-1);
 check(r.s === 200 && m.path.endsWith("/transactionalSMS/send") && m.body.recipient === "15205550101" && m.body.sender === "18885550100" && m.body.type === "transactional", "a test text, with the country code", { r: r.j, m });
 const n = got.length;
 check((await test("sms", "call me")).s === 400 && got.length === n, "no number, nothing sent");
+
+// Textbelt, texts only
+const TB = "made-up-textbelt-key-wxyz";
+check((await save({ email: { service: "textbelt" } })).s === 400, "refused: e-mail by Textbelt");
+r = await save({ sms: { service: "textbelt" }, services: { textbelt: { key: TB } } });
+check(r.s === 200 && r.j.services.find((s) => s.id === "textbelt").fields[0].hint === "wxyz" && !JSON.stringify(r.j).includes(TB) && key(r.j).hint === "abcd", "its key is kept beside the other one", r.j);
+answer = () => [200, { success: true, textId: "1", quotaRemaining: 39 }];
+r = await test("sms", "520 555 0101");
+m = got.at(-1);
+check(r.s === 200 && r.j.left === 39 && m.path === "/text" && m.body.phone === "+15205550101" && m.body.key === TB && m.body.message, "a test text, and how many are left", { r: r.j, m });
+answer = () => [200, { success: false, quotaRemaining: 0, error: `Out of quota ${TB}` }];
+r = await test("sms", "520 555 0101");
+check(r.s === 400 && /Textbelt: Out of quota/.test(r.j.message) && !r.j.message.includes(TB), "Textbelt says no with 200: still a failure, without the key", r.j);
+answer = () => [201, { messageId: 1 }];
 
 // bulletins and forms go the same way
 for (const i of [1, 2, 3]) await call("POST", R("operators"), op, { event_id: ev.id, callsign: `T${i}`, full_name: `Test ${i}`, email: `t${i}@example.org` });

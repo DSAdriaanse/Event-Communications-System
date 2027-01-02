@@ -943,13 +943,15 @@ Set the status to **Active**. Send the address and the PIN to the team, and the 
 | **Admin PIN** | Change it here. Everybody signed in as admin has to sign in again |
 | **Data check** | **Check now** finds and repairs links to records that no longer exist |
 
-**E-mail** goes through [Brevo](https://www.brevo.com), or through the mail server that is set up in the database admin (`/_/`, Settings, Mail settings). Until somebody chooses otherwise, it is the second. **Text messages** go through Brevo, and are off until you turn them on. So far ECS sends a text only as a test.
+**E-mail** goes through [Brevo](https://www.brevo.com), or through the mail server that is set up in the database admin (`/_/`, Settings, Mail settings). Until somebody chooses otherwise, it is the second. **Text messages** go through Brevo or [Textbelt](https://textbelt.com), and are off until you turn them on. So far ECS sends a text only as a test.
 
 For Brevo:
 
 1. In your Brevo account, verify the address that mail is to come from, and make an API key.
 2. Paste the key under **ECS Configuration**, choose Brevo, enter the sender, and **Save**.
 3. **Send test** to your own address.
+
+**Textbelt** needs no registration: buy a key there, paste it in, choose Textbelt for text messages, **Save**, and **Send test**. The test says how many texts are left. Texts come from numbers that Textbelt shares between its customers, and a text with a web address needs their permission first. Text only people who agreed to it.
 
 For text messages to numbers in the US and Canada, Brevo first wants a toll-free number registered and approved, and they cost credits. Allow time for the approval.
 

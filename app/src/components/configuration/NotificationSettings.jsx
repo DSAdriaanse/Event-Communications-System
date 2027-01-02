@@ -22,7 +22,7 @@ export default function NotificationSettings() {
 
   const run = async (job, done) => {
     setBusy(true); setMsg(null);
-    try { await job(); setMsg({ ok: true, text: done }); } catch (e) { setMsg({ ok: false, text: e.message }); }
+    try { const said = await job(); setMsg({ ok: true, text: typeof done === "function" ? done(said) : done }); } catch (e) { setMsg({ ok: false, text: e.message }); }
     setBusy(false);
   };
   const save = (services = keys, done = "Saved.") => run(async () => show(await saveNotifySettings({ ...form, services })), done);
@@ -62,13 +62,13 @@ export default function NotificationSettings() {
                 <label className="text-xs text-gray-400">From name<input value={form.email.fromName} onChange={(e) => set("email", "fromName", e.target.value)} placeholder={saved.from.name} className={`${input} mt-1`} /></label>
                 <label className="text-xs text-gray-400">From address<input value={form.email.fromAddress} onChange={(e) => set("email", "fromAddress", e.target.value)} placeholder={saved.from.address} className={`${input} mt-1`} /></label>
               </div>
-            ) : (
+            ) : !saved.services.find((s) => s.id === form.sms.service)?.noSender && (
               <label className="block text-xs text-gray-400">From (your registered number, or a short name)<input value={form.sms.sender} onChange={(e) => set("sms", "sender", e.target.value)} className={`${input} mt-1`} /></label>
             )}
             {form[channel].service !== "off" && saved[channel].service === form[channel].service && saved.problems[channel] && <p className="text-xs text-amber-400">{saved.problems[channel]}</p>}
             <div className="flex gap-2">
               <input value={to[channel]} onChange={(e) => setTo((t) => ({ ...t, [channel]: e.target.value }))} placeholder={channel === "email" ? "you@example.org" : "520 555 0100"} aria-label={`Test ${title} to`} className={input} />
-              <button onClick={() => run(() => sendTestMessage(channel, to[channel]), `Test sent to ${to[channel]}. Look whether it arrives.`)} disabled={busy || changed || !to[channel].trim() || saved[channel].service === "off"}
+              <button onClick={() => run(() => sendTestMessage(channel, to[channel]), (r) => `Test sent to ${to[channel]}. Look whether it arrives.${r.left === undefined ? "" : ` Texts left: ${r.left}.`}`)} disabled={busy || changed || !to[channel].trim() || saved[channel].service === "off"}
                 title={changed ? "Save first" : ""} className={`${btn} bg-gray-800 hover:bg-gray-700 text-white whitespace-nowrap`}><Send className="w-4 h-4" />Send test</button>
             </div>
           </div>

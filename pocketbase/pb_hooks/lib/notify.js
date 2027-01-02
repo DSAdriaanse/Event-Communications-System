@@ -6,6 +6,7 @@
 //   email({ creds, from: { name, address }, to: { name, address }, subject, html })
 //   sms({ creds, sender, to: "15205551234", text })
 // Both throw when it was not sent. With `all` set on the error, the others will fail too and are not tried.
+// sms may return { left } when the service says how many texts are paid for. noSender: it does not take a sender.
 
 const brand = require(`${__hooks}/lib/branding.js`);
 const CHANNELS = ["email", "sms"];
@@ -24,6 +25,18 @@ function brevo(path, key, payload) {
   throw fail(`Brevo: ${why}`, res.statusCode === 401 || res.statusCode === 403 || res.statusCode === 429 || j.code === "not_enough_credits");
 }
 
+function textbelt(m) {
+  const url = $os.getenv("ECS_TEXTBELT_URL") || "https://textbelt.com/text";          // another address is for tests
+  let res;
+  try {
+    res = $http.send({ url, method: "POST", timeout: 20, headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: "+" + m.to, message: m.text, key: m.creds.key }) });
+  } catch (_) { throw fail("No answer from Textbelt, so it is not known whether it went out.", true); }
+  const j = res.json || {};
+  if (j.success === true) return { left: j.quotaRemaining };
+  const why = String(j.error || `answered ${res.statusCode}`).split(m.creds.key).join("(key)").slice(0, 300);
+  throw fail(`Textbelt: ${why}`, j.quotaRemaining === 0 || /quota|key/i.test(why) || res.statusCode === 429);
+}
+
 const SERVICES = {
   server: {
     title: "This server's mail settings (SMTP)", fields: [],
@@ -35,6 +48,11 @@ const SERVICES = {
     missing: (c) => (c.key ? "" : "The Brevo API key is not entered (ECS Configuration)."),
     email: (m) => brevo("/smtp/email", m.creds.key, { sender: { name: m.from.name, email: m.from.address }, to: [{ email: m.to.address, name: m.to.name || m.to.address }], subject: m.subject, htmlContent: m.html }),
     sms: (m) => brevo("/transactionalSMS/send", m.creds.key, { sender: m.sender, recipient: m.to, content: m.text, type: "transactional" }),
+  },
+  textbelt: {
+    title: "Textbelt", fields: [{ name: "key", label: "API key", secret: true }], noSender: true,
+    missing: (c) => (c.key ? "" : "The Textbelt API key is not entered (ECS Configuration)."),
+    sms: textbelt,
   },
 };
 
@@ -106,7 +124,7 @@ function view() {
   return {
     email: cfg.email, sms: cfg.sms, from: from(cfg),
     services: Object.keys(SERVICES).map((id) => ({
-      id, title: SERVICES[id].title, channels: CHANNELS.filter((c) => SERVICES[id][c]),
+      id, title: SERVICES[id].title, noSender: !!SERVICES[id].noSender, channels: CHANNELS.filter((c) => SERVICES[id][c]),
       fields: SERVICES[id].fields.map((f) => { const v = String((cfg.services[id] || {})[f.name] || ""); return { name: f.name, label: f.label, secret: !!f.secret, set: !!v, ...(f.secret ? { hint: v.slice(-4) } : { value: v }) }; }),
     })),
     problems: { email: channel("email", cfg).problem || "", sms: channel("sms", cfg).problem || "" },
@@ -170,6 +188,7 @@ function test(e) {
   const c = channel(name, stored());
   if (c.problem) throw new BadRequestError(c.problem);
   const who = brand.who();
+  let info;
   try {
     if (name === "email") {
       if (!/^[^@\s<>]+@[^@\s<>]+$/.test(to)) throw fail("Enter an e-mail address.");
@@ -177,10 +196,10 @@ function test(e) {
     } else {
       const number = toNumber(to);
       if (!number) throw fail("Enter a phone number, such as 520 555 0100.");
-      c.send(number, `${who}: test message from ECS.`);
+      info = c.send(number, `${who}: test message from ECS.`);
     }
   } catch (ex) { throw new BadRequestError(String((ex.value && ex.value.message) || ex.message || ex)); }
-  return e.json(200, { ok: true });
+  return e.json(200, Object.assign({ ok: true }, info));
 }
 
 module.exports = { SERVICES, sendEmails, toNumber, view, save, test };
