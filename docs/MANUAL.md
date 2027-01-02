@@ -489,7 +489,7 @@ Personnel, assignments, frequencies and positions as tables, to enter or change 
 
 A yellow cell has a problem, with the reason under it. Save works again when there are none. If somebody else changed the same cell meanwhile, choose **Keep mine** or **Take theirs**.
 
-Times are in the time zone of the event, such as `2027-04-03 18:30` or `4/3/2027 6:30 PM`, with the month first. Fill in frequencies before positions, and personnel and positions before assignments, because those refer to them. When you change a callsign or the name of a position, here or on its own page, its assignments get the new name too. Requests and messages keep the name that they were made with.
+Times are in the time zone of the event, such as `2027-04-03 18:30` or `4/3/2027 6:30 PM`, with the month first. Fill in frequencies before positions, and personnel and positions before assignments, because those refer to them. When you change a callsign or the name of a position, here or on its own page, its assignments get the new name too. So do a position's open resource requests, and the event's net control callsign. Messages, and requests already fulfilled or cancelled, keep the name that they were made with.
 
 #### ECS Configuration
 

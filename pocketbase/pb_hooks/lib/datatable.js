@@ -73,7 +73,8 @@ function save(e) {
   return e.json(200, out);
 }
 
-/** Assignments go along when a callsign or the name of a position changes. renames: [[old, new, id]], all at once, so that two names can be swapped. Returns how many. */
+/** What else says a callsign or the name of a position in words goes along when it changes: assignments, and for a position its open
+ *  resource requests, for a callsign the event's net control. The log keeps what was said. renames: [[old, new, id]], all at once, so that two names can be swapped. Returns how many assignments. */
 function follow(tx, table, eventId, renames) {
   if (!NAMED[table] || !renames.length) return 0;
   const [name, field, link] = NAMED[table], low = (x) => String(x).trim().toLowerCase(), left = {};
@@ -85,6 +86,16 @@ function follow(tx, table, eventId, renames) {
     if (!hit || (!id && left[low(hit[0])])) return;
     a.set(field, hit[1]); tx.save(a); n++;
   });
+  // these have no link to go by, so only a name that nobody else still has
+  const renamedTo = (said) => renames.find((r) => low(r[0]) === low(said) && !left[low(r[0])]);
+  if (table === "aide_stations") tx.findRecordsByFilter("resource_requests", "event_id = {:e}", "", 0, 0, { e: eventId }).forEach((q) => {
+    const hit = renamedTo(q.getString("station_name"));
+    if (hit && ["Fulfilled", "Cancelled"].indexOf(q.getString("status")) < 0) { q.set("station_name", hit[1]); tx.save(q); }
+  });
+  if (table === "operators") {
+    const event = tx.findRecordById("events", eventId), hit = renamedTo(event.getString("net_control_callsign"));
+    if (hit) { event.set("net_control_callsign", hit[1]); tx.save(event); }
+  }
   return n;
 }
 

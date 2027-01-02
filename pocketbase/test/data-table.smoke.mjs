@@ -44,6 +44,13 @@ r = await save("operators", [], [{ key: o3.id, id: o3.id, was: { ...o3 } }]); ch
   x = await call("PATCH", R("operators", op.id), A.t, { callsign: "REN3", status: "Nonsense" }); check(x.s === 400 && await look(as1) === "REN2|New Name", "a change that is refused changes no assignment", [x, await look(as1)]);
   const twin = await make("operators", { callsign: "REN2", full_name: "Twin" }); await call("PATCH", R("operators", twin.id), A.t, { callsign: "REN4" }); check(await look(as1) === "REN2|New Name", "two with the same callsign: the assignment stays with the one who keeps it", await look(as1));
   x = await call("PATCH", R("operators", op.id), A.t, { notes: "n" }); check(x.s === 200 && await look(as1) === "REN2|New Name", "nothing else moves it");
+  const ask = (status) => make("resource_requests", { type: "Water", item: status, priority: "Routine", status, station_name: "New Name" }), open = await ask("En Route"), done = await ask("Fulfilled");
+  const where = async (q) => (await call("GET", R("resource_requests", q.id), A.t)).j.station_name, control = async () => (await call("GET", R("events", A.id), t)).j.net_control_callsign;
+  await call("PATCH", R("events", A.id), t, { net_control_callsign: "ren9" }); const nc = await make("operators", { callsign: "REN9", full_name: "Net" });
+  await call("PATCH", R("aide_stations", po.id), A.t, { name: "Newer Name" });
+  check(await where(open) === "Newer Name" && await where(done) === "New Name", "a position's open requests go along, finished ones keep the name", [await where(open), await where(done)]);
+  x = await call("PATCH", R("operators", nc.id), A.t, { callsign: "REN8" });
+  check(x.s === 200 && await control() === "REN8", "and the event's net control callsign", [x, await control()]);
 }
 check((await save("operators", [add({ callsign: "X", full_name: "X" })], [], A, B.t)).s >= 400 && (await save("operators", [add({ callsign: "X", full_name: "X" })], [], A, null)).s >= 400, "not for another event, or without signing in");
 r = await save("operators", [change(o3, { notes: "stolen" }, {})], [], B, B.t); check(r.s === 409 && by(await list("operators"), "id", o3.id).notes === "x", "and not a record of another event", r);
