@@ -1,3 +1,4 @@
+import { REQUEST_PRIORITIES, REQUEST_STATUSES } from "@/lib/choices";
 import { knownStations, setWho, who } from "@/lib/who";
 import { copyInfo, copyNow, copyTables, openedFromCopy } from "@/api/copy";
 import { loadSession } from "@/components/PinGate";
@@ -33,7 +34,6 @@ const TABS = [
   { id: "lookup",   label: "Lookup",     icon: Search },
 ];
 
-const REQ_PRIORITIES = ["Routine", "Urgent", "Emergency"];
 
 const STATUS_COLOR = {
   Pending: "text-yellow-400", Approved: "text-blue-400",
@@ -204,7 +204,7 @@ function ResourceRequestTab({ stations, operators, activeEventId, lockedStationI
       <div>
         <label className="text-xs text-gray-500 mb-1.5 block">Priority</label>
         <div className="flex gap-2">
-          {REQ_PRIORITIES.map(p => (
+          {REQUEST_PRIORITIES.map(p => (
             <button key={p} onClick={() => setForm(f => ({...f, priority: p}))}
               className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all ${
                 form.priority === p
@@ -259,7 +259,6 @@ function ResourceRequestTab({ stations, operators, activeEventId, lockedStationI
 }
 
 // ─── VIEW REQUESTS TAB ────────────────────────────────────────────────────────
-const REQUEST_STATUSES = ["Pending", "Approved", "En Route", "Fulfilled", "Cancelled"];
 
 function RequestCard({ request, onStatusChange }) {
   const [expanded, setExpanded] = useState(false);

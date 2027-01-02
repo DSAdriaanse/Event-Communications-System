@@ -1,3 +1,4 @@
+import { EVENT_STATUSES } from "@/lib/choices";
 import AlertSettings from "@/components/events/AlertSettings";
 import AccessTable from "@/components/events/AccessTable";
 import { useEffect, useState } from "react";
@@ -296,7 +297,7 @@ export default function Events() {
                 <label className="text-xs text-gray-400 mb-1 block">Status</label>
                 <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-                  {["Planning","Active","Completed","Archived"].map(v => <option key={v} value={v}>{v}</option>)}
+                  {EVENT_STATUSES.map(v => <option key={v} value={v}>{v}</option>)}
                 </select>
               </div>
               <div>

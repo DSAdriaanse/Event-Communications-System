@@ -1,3 +1,4 @@
+import { LOG_PRIORITIES } from "@/lib/choices";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Ban, Check, ChevronDown, ChevronRight, Megaphone, Plus, Printer, RadioTower, Replace } from "lucide-react";
@@ -17,7 +18,6 @@ import { enterOther } from "@/lib/sightings";
 import { steady } from "@/lib/steady";
 import { stationIn, useWho } from "@/lib/who";
 
-export const PRIORITIES = ["Routine", "Welfare", "Priority", "Emergency"];
 const BADGE = { Routine: "bg-gray-800 text-gray-400", Welfare: "bg-blue-500/15 text-blue-400", Priority: "bg-amber-500/15 text-amber-400", Emergency: "bg-red-500/15 text-red-400" };
 const button = "flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap disabled:opacity-40";
 const gray = `${button} bg-gray-800 hover:bg-gray-700 text-gray-200`;
@@ -111,7 +111,7 @@ function List({ event }) {
         {sorted.length > 0 && (
           <div className="flex flex-wrap gap-2">
             <input aria-label="Search bulletins" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search number, subject, sender, text" className="flex-1 min-w-[12rem] bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-cyan-500/50" />
-            <select aria-label="Priority" value={priority} onChange={(e) => setPriority(e.target.value)} className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none"><option value="">All priorities</option>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select>
+            <select aria-label="Priority" value={priority} onChange={(e) => setPriority(e.target.value)} className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none"><option value="">All priorities</option>{LOG_PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select>
           </div>)}
         {all === null && !error ? <p className="text-sm text-gray-500">Loading…</p> : all && !shown.length ? (
           <div className="text-center text-gray-600 py-16"><Megaphone className="w-10 h-10 mx-auto mb-3 opacity-30" /><p className="text-sm">{sorted.length ? "No bulletin matches this." : "No bulletins were issued."}</p></div>

@@ -1,7 +1,7 @@
 // The tables of the Event Data Editor: what is in each column, how a cell is read and written, and what came from a spreadsheet. Pure.
+import { ASSIGNMENT_STATUSES, POSITION_SOURCES } from "./choices.js";
 import { fromEventLocalInput, toEventLocalInput } from "./eventTime.js";
 
-const SOURCES = ["None", "Manual", "APRS.fi"];
 const MODE_WORDS = { nco: "Net Control", operator: "Station Operator", crew: "Station Crew" };
 /** kind: text | upper | number | list (of ECS Configuration) | choice (fixed) | words (several, with commas) | time | operator | station | frequency | waypoint. also: other headings that a spreadsheet may have */
 const PLACE = (sources) => [
@@ -23,14 +23,14 @@ export const TABLES = [
     { f: "status", label: "Status", kind: "list", list: "operator_status", w: 120 },
     { f: "default_mode", label: "Mode at sign-in", kind: "choice", options: Object.keys(MODE_WORDS), words: MODE_WORDS, w: 150, also: ["mode"] },
     { f: "certifications", label: "Certifications", kind: "words", w: 180, also: ["certs"] },
-    ...PLACE(SOURCES), NOTES] },
+    ...PLACE(POSITION_SOURCES), NOTES] },
   { key: "assignments", entity: "assignments", page: "Assignments", label: "Assignments", one: "assignment", id: "operator_callsign", unique: [], columns: [
     { f: "operator_callsign", label: "Operator", kind: "operator", must: true, w: 150, also: ["callsign", "call", "operator callsign"] },
     { f: "station_name", label: "Station", kind: "station", must: true, w: 190, also: ["position", "station name", "location"] },
     { f: "role", label: "Role", kind: "list", list: "role", w: 180 },
     { f: "start_time", label: "Start", kind: "time", w: 160, also: ["start time", "from", "on"] },
     { f: "end_time", label: "End", kind: "time", w: 160, also: ["end time", "until", "to", "off"] },
-    { f: "status", label: "Status", kind: "choice", options: ["Scheduled", "Active", "Completed", "Cancelled"], w: 130 }, NOTES] },
+    { f: "status", label: "Status", kind: "choice", options: ASSIGNMENT_STATUSES, w: 130 }, NOTES] },
   { key: "frequencies", entity: "frequencies", page: "Frequencies", label: "Frequencies", one: "frequency", id: "name", unique: ["name"], columns: [
     { f: "name", label: "Name", kind: "text", must: true, max: 5000, w: 180, also: ["channel", "channel name"] },
     { f: "frequency_mhz", label: "MHz", kind: "number", min: 0, max: 300000, w: 110, also: ["frequency", "freq", "frequency mhz", "rx", "output"] },
@@ -49,7 +49,7 @@ export const TABLES = [
     { f: "start_datetime", label: "Opens", kind: "time", w: 160, also: ["start", "open", "start date/time"] },
     { f: "end_datetime", label: "Closes", kind: "time", w: 160, also: ["end", "close", "end date/time"] },
     { f: "assets", label: "Assets", kind: "words", w: 180, also: ["equipment"] },
-    ...PLACE([...SOURCES, "Waypoint"]), NOTES] },
+    ...PLACE([...POSITION_SOURCES, "Waypoint"]), NOTES] },
 ];
 export const tableOf = (key) => TABLES.find((t) => t.key === key);
 

@@ -1,10 +1,10 @@
+import { LOG_PRIORITIES } from "@/lib/choices";
 import { useList } from "@/lib/site";
 import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Trash2, Save } from "lucide-react";
 
-const PRIORITIES = ["Routine", "Welfare", "Priority", "Emergency"];
 
 export default function EditLogEntryDialog({ entry, stations, operators, onClose, onSave, onDelete }) {
   const messageTypes = useList("message_type");
@@ -93,7 +93,7 @@ export default function EditLogEntryDialog({ entry, stations, operators, onClose
                 <label className="text-xs text-gray-500 mb-1 block">Priority</label>
                 <select value={form.priority} onChange={(e) => setForm(f => ({ ...f, priority: e.target.value }))}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
-                  {PRIORITIES.map(p => <option key={p}>{p}</option>)}
+                  {LOG_PRIORITIES.map(p => <option key={p}>{p}</option>)}
                 </select>
               </div>
               <div>

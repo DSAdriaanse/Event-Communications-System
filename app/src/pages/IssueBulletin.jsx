@@ -1,3 +1,4 @@
+import { LOG_PRIORITIES } from "@/lib/choices";
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import RichText from "@/components/RichText";
@@ -11,7 +12,6 @@ import { openPrint } from "@/lib/safeHtml";
 import { newId } from "@/lib/sightings";
 import { now as rightNow } from "@/lib/clock";
 import { who } from "@/lib/who";
-import { PRIORITIES } from "@/pages/Bulletins";
 
 const PRIORITY_COLORS = {
   Routine: "border-gray-700",
@@ -199,7 +199,7 @@ export default function IssueBulletin() {
                 <label className="text-xs text-gray-400 mb-1 block">6. Priority</label>
                 <select value={form.priority} onChange={e => set("priority", e.target.value)}
                   className={`w-full bg-gray-800 border rounded-lg px-3 py-2 text-sm text-white focus:outline-none ${PRIORITY_COLORS[form.priority]}`}>
-                  {PRIORITIES.map(p => <option key={p}>{p}</option>)}
+                  {LOG_PRIORITIES.map(p => <option key={p}>{p}</option>)}
                 </select>
               </div>
             </div>

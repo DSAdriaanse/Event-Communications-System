@@ -138,6 +138,7 @@ jobs:
           node pocketbase/test/exchange.test.mjs
           node pocketbase/test/update.test.mjs
           node pocketbase/test/net-rows.test.mjs
+          node pocketbase/test/choices.test.mjs
           node pocketbase/test/sidebar.test.mjs
           node pocketbase/test/modes.test.mjs
           node pocketbase/test/ics-forms.test.mjs
