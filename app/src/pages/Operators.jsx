@@ -1,3 +1,4 @@
+import { POSITION_SOURCES } from "@/lib/choices";
 import { MODES } from "@/lib/modules";
 import { onResync } from "@/api/live";
 import { useList } from "@/lib/site";
@@ -253,9 +254,7 @@ export default function Operators() {
                   <label className="text-xs text-gray-400 mb-1 block">Position Source</label>
                   <select value={form.position_source || "None"} onChange={e => setForm(f => ({ ...f, position_source: e.target.value }))}
                     className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50">
-                    <option value="None">None</option>
-                    <option value="Manual">Manual</option>
-                    <option value="APRS.fi">APRS.fi</option>
+                    {POSITION_SOURCES.map(v => <option key={v} value={v}>{v}</option>)}
                   </select>
                 </div>
                 {form.position_source === "APRS.fi" && (

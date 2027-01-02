@@ -11,13 +11,14 @@
 // 02-A7 is the sheet code (lib/relay.js), K7QXP the event. Times are on the event's clock. Every line ends with a check code over the sheet
 // code, its own number and its text, so a line that was garbled, or belongs to another message, is not taken. Capitals, spaces and where the
 // text is broken off do not matter, because mail programs change those. Participants are only ever a bib number.
+import { LOG_PRIORITIES, REQUEST_PRIORITIES } from "./choices.js";
 import { fromEventLocalInput, toEventLocalInput } from "./eventTime.js";
 import { priorityOf, relayList } from "./relay.js";
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 export const WORD = { Seen: "SEEN", In: "IN", Out: "OUT", DNF: "DNF", DNS: "DNS", Completed: "FINISH", Withdrawn: "WITHDRAWN", Comment: "COMMENT" };
 const TYPE = Object.fromEntries(Object.entries(WORD).map(([k, v]) => [v, k]));
-const PRIORITIES = ["Routine", "Urgent", "Emergency", "Welfare", "Priority"];
+const PRIORITIES = [...new Set([...REQUEST_PRIORITIES, ...LOG_PRIORITIES])];
 const DIGITS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";       // no I, L, O and U, which are misread
 const WIDTH = 70, BIBS = 7, DAY = 24 * 3600 * 1000;
 export const MAX_ENTRIES = 250;                           // on one sheet; the server takes 300 lines at once

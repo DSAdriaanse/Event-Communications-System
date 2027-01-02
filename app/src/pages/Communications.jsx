@@ -1,3 +1,4 @@
+import { LOG_PRIORITIES } from "@/lib/choices";
 import Waiting from "@/components/Waiting";
 import { useOutbox } from "@/lib/outbox";
 import { withEntries } from "@/lib/waitingRows";
@@ -31,7 +32,6 @@ const TYPE_STYLES = {
   system_event: { icon: Zap, color: "text-violet-400", bg: "bg-violet-500/10", label: "System" },
 };
 
-const PRIORITIES = ["Routine", "Welfare", "Priority", "Emergency"];
 
 
 /** What came in on Station Data Entry: ECS writes the line, but it is radio traffic. */
@@ -393,7 +393,7 @@ export default function Communications() {
                   <label className="text-xs text-gray-500 mb-1 block">Priority</label>
                   <select value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}
                     className={`w-full bg-gray-800 border rounded-lg px-2 sm:px-3 py-2 text-xs text-white focus:outline-none ${form.priority === "Emergency" ? "border-red-600" : form.priority === "Priority" ? "border-amber-600" : "border-gray-700"}`}>
-                    {PRIORITIES.map(p => <option key={p}>{p}</option>)}
+                    {LOG_PRIORITIES.map(p => <option key={p}>{p}</option>)}
                   </select>
                 </div>
               </div>

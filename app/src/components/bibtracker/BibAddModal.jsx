@@ -1,3 +1,4 @@
+import { PARTICIPANT_STATUSES } from "@/lib/choices";
 import { useState } from "react";
 import { db } from "@/api/ecs";
 import { X, Save } from "lucide-react";
@@ -49,7 +50,7 @@ export default function BibAddModal({ eventId, races = [], onClose, onSaved }) {
             <label className="text-xs text-gray-400 mb-1 block">Status</label>
             <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-              {["Active", "DNS", "DNF", "Completed", "Withdrawn"].map(v => <option key={v}>{v}</option>)}
+              {PARTICIPANT_STATUSES.map(v => <option key={v}>{v}</option>)}
             </select>
           </div>
           <div>

@@ -1,3 +1,4 @@
+import { LOG_PRIORITIES, REQUEST_PRIORITIES } from "@/lib/choices";
 import { steady } from "@/lib/steady";
 import { useList } from "@/lib/site";
 import { useEffect, useRef, useState } from "react";
@@ -179,9 +180,9 @@ function Sheet({ event }) {
   const select = (r, name, label, options, className) => <select name={name} aria-label={label} value={r[name]} disabled={busy} onChange={(e) => edit(r, name, e.target.value)} className={`${field} ${className}`}>{(options.includes(r[name]) ? options : [r[name], ...options]).map((o) => <option key={o} value={o}>{typeLabel(o) || "Type"}</option>)}</select>;
   const time = (r) => input(r, "time", "Time", "w-20 font-mono", { inputMode: "numeric", maxLength: 5 });
   const CELLS = {
-    request: (r) => <>{select(r, "type", "Type", ["", ...types], "w-32")}{input(r, "item", "What do they need?", "flex-1 min-w-[12rem]")}{select(r, "priority", "Priority", ["Routine", "Urgent", "Emergency"], "w-28")}{time(r)}{input(r, "notes", "Notes", "flex-1 min-w-[8rem]")}</>,
+    request: (r) => <>{select(r, "type", "Type", ["", ...types], "w-32")}{input(r, "item", "What do they need?", "flex-1 min-w-[12rem]")}{select(r, "priority", "Priority", REQUEST_PRIORITIES, "w-28")}{time(r)}{input(r, "notes", "Notes", "flex-1 min-w-[8rem]")}</>,
     bib: (r) => <>{select(r, "type", "Entry", [...(inOut ? ["In", "Out"] : ["Seen"]), "DNF", "DNS", "Completed"], "w-24")}{input(r, "bib", "Bib", "w-24 font-mono")}{time(r)}{input(r, "comment", "Comment", "flex-1 min-w-[10rem]")}</>,
-    message: (r) => <>{input(r, "text", "Message", "flex-1 min-w-[14rem]")}{select(r, "priority", "Priority", ["Routine", "Welfare", "Priority", "Emergency"], "w-28")}{time(r)}</>,
+    message: (r) => <>{input(r, "text", "Message", "flex-1 min-w-[14rem]")}{select(r, "priority", "Priority", LOG_PRIORITIES, "w-28")}{time(r)}</>,
   };
   const showRow = (r) => {
     const c = check(r), note = r.note || c?.text;

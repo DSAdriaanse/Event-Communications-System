@@ -1,12 +1,12 @@
 // Lays what a station heard from net control (lib/update.js) over the lists that it has, for reading only. Pure.
 // The result is made each time a page asks, while there is no connection. It is never stored, and never goes to the waiting entries
 // (lib/outbox.js) or to the copy (api/copy.js), so nothing in it can be sent back to net control.
+import { LOG_PRIORITIES, REQUEST_PRIORITIES, REQUEST_STATUSES } from "./choices.js";
 import { plain, when, WORD } from "./exchange.js";
 import { toEventLocalInput } from "./eventTime.js";
 import { stationCode } from "./relay.js";
 import { bibName, OFF, requestParts } from "./update.js";
 
-const STATUS = ["Pending", "Approved", "En Route", "Fulfilled", "Cancelled"], URGENCY = ["Routine", "Urgent", "Emergency"], PRIORITY = ["Routine", "Welfare", "Priority", "Emergency"];
 const ENDED = { DNF: "DNF", DNS: "DNS", FINISH: "Completed", WITHDRAWN: "Withdrawn" };
 const TYPE = Object.fromEntries(Object.entries(WORD).map(([k, v]) => [v, k]));
 const word = (list, s) => list.find((x) => x.toUpperCase() === String(s || "").toUpperCase());
@@ -26,7 +26,7 @@ function matcher(rows, keyOf) {
 /** The bulletins of an update: [{ ms, priority, from, number, to, subject, text }] */
 export const bulletinsOf = (state, c) => (state?.BUL || []).map((line) => {
   const [head, from, number, to, subject, ...text] = line.split(" | ").map((x) => (x === "-" ? "" : x)), [d, t, urgency] = head.split(" ");
-  return { line, ms: time(`${d} ${t}`, c), priority: word(PRIORITY, urgency) || "Routine", from, number, to, subject, text: text.join(" | ") };
+  return { line, ms: time(`${d} ${t}`, c), priority: word(LOG_PRIORITIES, urgency) || "Routine", from, number, to, subject, text: text.join(" | ") };
 });
 const html = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const same = (s) => plain(s).toUpperCase();
@@ -51,9 +51,9 @@ const RULES = {
     const out = [...rows], key = (what, at) => `${what}|${at}`.toUpperCase(), mine = rows.map((r) => (r.station_name === c.station.name ? requestParts(r, c.tz) : null));
     const find = matcher(rows.map((_, i) => i), (i) => (mine[i] ? key(mine[i][0], mine[i][1]) : `-${i}`));
     c.state.REQ.forEach((line, n) => {
-      const [status, what = "", at, urgency] = line.split(" | "), i = find(key(what, at || "")), known = word(STATUS, status) || status, ms = time(at, c), cut = what.indexOf(": ");
-      if (i !== undefined) { out[i] = { ...rows[i], status: known, priority: word(URGENCY, urgency) || rows[i].priority, from_net: c.at }; return; }
-      out.push({ id: `net-r${n}`, event_id: c.eventId, type: cut > 0 ? what.slice(0, cut) : "Other", item: cut > 0 ? what.slice(cut + 2) : what, quantity: 0, unit: "", status: known, priority: word(URGENCY, urgency) || "Routine", station_name: c.station.name, requested_by: "", notes: "", acknowledged: true, made_at: ms ? iso(ms) : "", created_date: iso(ms || c.at), from_net: c.at });
+      const [status, what = "", at, urgency] = line.split(" | "), i = find(key(what, at || "")), known = word(REQUEST_STATUSES, status) || status, ms = time(at, c), cut = what.indexOf(": ");
+      if (i !== undefined) { out[i] = { ...rows[i], status: known, priority: word(REQUEST_PRIORITIES, urgency) || rows[i].priority, from_net: c.at }; return; }
+      out.push({ id: `net-r${n}`, event_id: c.eventId, type: cut > 0 ? what.slice(0, cut) : "Other", item: cut > 0 ? what.slice(cut + 2) : what, quantity: 0, unit: "", status: known, priority: word(REQUEST_PRIORITIES, urgency) || "Routine", station_name: c.station.name, requested_by: "", notes: "", acknowledged: true, made_at: ms ? iso(ms) : "", created_date: iso(ms || c.at), from_net: c.at });
     });
     return out;
   },
@@ -75,7 +75,7 @@ const RULES = {
     c.state.MSG.forEach((line, n) => {
       const [head, from, ...text] = line.split(" | "), [d, t, urgency] = head.split(" "), ms = time(`${d} ${t}`, c), content = text.join(" | ");
       if (find(key(Math.floor(ms / 60000), content)) !== undefined) return;
-      out.push({ id: `net-m${n}`, event_id: c.eventId, type: "communication", from_station: from, from_callsign: "", to_station: c.station.name, priority: word(PRIORITY, urgency) || "Routine", message_type: "General", content, acknowledged: true, created_date: iso(ms || c.at), from_net: c.at });
+      out.push({ id: `net-m${n}`, event_id: c.eventId, type: "communication", from_station: from, from_callsign: "", to_station: c.station.name, priority: word(LOG_PRIORITIES, urgency) || "Routine", message_type: "General", content, acknowledged: true, created_date: iso(ms || c.at), from_net: c.at });
     });
     // whole, because there may be no page to open for it here. Not when its own line in the log is here already
     const issued = rows.filter((r) => r.type === "system_event").map((r) => same(r.content));

@@ -1,3 +1,4 @@
+import { ASSIGNMENT_STATUSES } from "@/lib/choices";
 import NetNote, { FromNet } from "@/components/NetNote";
 import { onResync } from "@/api/live";
 import { useList } from "@/lib/site";
@@ -135,7 +136,7 @@ export default function Assignments() {
         {/* Filter + Group toggle */}
         <div className="flex flex-wrap items-center gap-2 justify-between">
           <div className="flex gap-2 flex-wrap">
-            {["All", "Scheduled", "Active", "Completed", "Cancelled"].map(s => (
+            {["All", ...ASSIGNMENT_STATUSES].map(s => (
               <button key={s} onClick={() => setFilterStatus(s)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${filterStatus === s ? "bg-cyan-500/20 text-cyan-400 border border-cyan-500/30" : "bg-gray-800 text-gray-400 hover:text-white"}`}>
                 {s}
@@ -318,7 +319,7 @@ export default function Assignments() {
                   <label className="text-xs text-gray-400 mb-1 block">Status</label>
                   <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
                     className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-                    {["Scheduled","Active","Completed","Cancelled"].map(v => <option key={v}>{v}</option>)}
+                    {ASSIGNMENT_STATUSES.map(v => <option key={v}>{v}</option>)}
                   </select>
                 </div>
               </div>

@@ -1,3 +1,4 @@
+import { REQUEST_PRIORITIES, REQUEST_STATUSES } from "@/lib/choices";
 import Waiting from "@/components/Waiting";
 import { useOutbox } from "@/lib/outbox";
 import { withEntries } from "@/lib/waitingRows";
@@ -22,7 +23,6 @@ import { formatEventDateTime, formatEventTime } from "@/lib/eventTime";
 // small dark check mark drawn inside the selected checkbox
 const CHECK_SVG = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23030712' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5'/%3E%3C/svg%3E")`;
 
-const STATUSES = ["Pending", "Approved", "En Route", "Fulfilled", "Cancelled"];
 
 const TYPE_COLORS = {
   SAG: "bg-orange-500/20 text-orange-300 border-orange-500/30",
@@ -113,7 +113,7 @@ function RequestRow({ req, openEdit, deleteReq, updateStatus, showStation, tz, b
         {!req.acknowledged && <button onClick={() => onAck([req])} className="edit-only text-xs font-semibold text-red-400 hover:text-white border border-red-500/50 hover:bg-red-500/20 px-2 py-1 rounded">ACK</button>}
         <select value={req.status} onChange={e => updateStatus(req, e.target.value)}
           className="edit-only bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-xs text-gray-300 focus:outline-none focus:border-cyan-500/50">
-          {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+          {REQUEST_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
         <button onClick={() => openEdit(req)} className="edit-only text-gray-600 hover:text-cyan-400 transition-colors text-xs px-2 py-1 bg-gray-800 rounded">Edit</button>
         <button onClick={() => deleteReq(req.id)} title="Delete request" aria-label="Delete request" className="edit-only text-gray-600 hover:text-red-400 transition-colors"><X className="w-4 h-4" /></button>
@@ -362,7 +362,7 @@ export default function ResourceRequests() {
               <span className="text-xs text-gray-500">Set status to</span>
               <select value={bulkStatus} onChange={e => setBulkStatus(e.target.value)} data-bulk-status
                 className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-cyan-500/50">
-                {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                {REQUEST_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
               <button onClick={applyBulk} disabled={!selected.length || bulkBusy} data-bulk-apply
                 className="px-4 py-1.5 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-gray-950 font-semibold rounded-lg text-xs flex items-center gap-1.5">
@@ -393,7 +393,7 @@ export default function ResourceRequests() {
         <div className="flex flex-wrap gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-gray-500">Status:</span>
-            {["All", "Pending", "Approved", "En Route", "Fulfilled", "Cancelled"].map(s => (
+            {["All", ...REQUEST_STATUSES].map(s => (
               <button key={s} onClick={() => setFilterStatus(s)}
                 className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${filterStatus === s ? "bg-cyan-500 text-gray-950" : "bg-gray-800 text-gray-400 hover:bg-gray-700"}`}>
                 {s}
@@ -503,7 +503,7 @@ export default function ResourceRequests() {
                 <label className="text-xs text-gray-500 mb-1 block">Priority</label>
                 <select value={form.priority} onChange={e => setForm(p => ({...p, priority: e.target.value}))}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50">
-                  {["Routine", "Urgent", "Emergency"].map(p => <option key={p}>{p}</option>)}
+                  {REQUEST_PRIORITIES.map(p => <option key={p}>{p}</option>)}
                 </select>
               </div>
               <div>
@@ -537,7 +537,7 @@ export default function ResourceRequests() {
                 <label className="text-xs text-gray-500 mb-1 block">Status</label>
                 <select value={form.status} onChange={e => setForm(p => ({...p, status: e.target.value}))}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50">
-                  {["Pending", "Approved", "En Route", "Fulfilled", "Cancelled"].map(s => <option key={s}>{s}</option>)}
+                  {REQUEST_STATUSES.map(s => <option key={s}>{s}</option>)}
                 </select>
               </div>
               <div>
