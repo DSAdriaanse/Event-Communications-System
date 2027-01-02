@@ -19,8 +19,10 @@ export default function AlertSettings({ eventId, value, onChange }) {
 
   const lists = value?.lists || {}, text = value?.text || {};
   const rule = (k) => ({ all: lists[k.id]?.all ?? k.all, who: lists[k.id]?.who || {} });
-  const setRule = (k, v) => onChange({ ...value, lists: { ...lists, [k.id]: { ...rule(k), ...v } } });
-  const setText = (k, field, v) => onChange({ ...value, text: { ...text, [k.id]: { ...text[k.id], [field]: v } } });
+  // the address the lists are set up from, for {link} on a server without a public one
+  const change = (v) => onChange({ ...v, site: window.location.origin });
+  const setRule = (k, v) => change({ ...value, lists: { ...lists, [k.id]: { ...rule(k), ...v } } });
+  const setText = (k, field, v) => change({ ...value, text: { ...text, [k.id]: { ...text[k.id], [field]: v } } });
 
   return (
     <div className="border-t border-gray-800 pt-4 space-y-3" data-alerts>
@@ -60,7 +62,7 @@ export default function AlertSettings({ eventId, value, onChange }) {
               <div className="mt-2 space-y-2">
                 <input aria-label={`${k.title}: subject`} value={text[k.id]?.subject ?? ""} onChange={(e) => setText(k, "subject", e.target.value)} placeholder={k.subject} className={input} />
                 <textarea aria-label={`${k.title}: text`} rows={5} value={text[k.id]?.body ?? ""} onChange={(e) => setText(k, "body", e.target.value)} placeholder={k.body} className={input} />
-                <p className="text-xs text-gray-500">Empty: the grey wording. <code>{"{message}"}</code> is the whole {k.id === "bulletin" ? "bulletin" : k.id === "reports" ? "form" : "entry"}. Also {"{event} {type} {priority} {station} {from} {to} {time}"}{k.id === "bulletin" ? " {subject} {number}" : ""}.</p>
+                <p className="text-xs text-gray-500">Empty: the grey wording. <code>{"{message}"}</code> is the whole {k.id === "bulletin" ? "bulletin" : k.id === "reports" ? "form" : "entry"}. Also {"{link}"} opens it in ECS (left out of Textbelt texts). Also {"{event} {type} {priority} {station} {from} {to} {time}"}{k.id === "bulletin" ? " {subject} {number}" : ""}.</p>
               </div>
             </details>
           </div>

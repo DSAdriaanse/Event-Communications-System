@@ -29,9 +29,11 @@ function brevo(path, key, payload) {
 
 function textbelt(m) {
   const url = $os.getenv("ECS_TEXTBELT_URL") || "https://textbelt.com/text";          // another address is for tests
+  // Textbelt refuses a text with an address in it unless the key was approved for that, so it is left out
+  const text = m.text.split("\n").filter((l) => !/^[^:\n]{0,40}:\s*https?:\/\/\S+$/.test(l)).join("\n").replace(/https?:\/\/\S+/g, "(link)").trim();
   let res;
   try {
-    res = $http.send({ url, method: "POST", timeout: 20, headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: "+" + m.to, message: m.text, key: m.creds.key }) });
+    res = $http.send({ url, method: "POST", timeout: 20, headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: "+" + m.to, message: text, key: m.creds.key }) });
   } catch (_) { throw fail("No answer from Textbelt, so it is not known whether it went out.", true); }
   const j = res.json || {};
   if (j.success === true) return { left: j.quotaRemaining };

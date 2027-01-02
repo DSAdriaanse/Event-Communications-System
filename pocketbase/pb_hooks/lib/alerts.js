@@ -9,13 +9,13 @@
 const notify = require(`${__hooks}/lib/notify.js`), tzlib = require(`${__hooks}/lib/tz.js`), brand = require(`${__hooks}/lib/branding.js`);
 const OLD_MS = 60 * 60000, STUCK_MS = 10 * 60000;
 
-const LINES = "{priority} {type}\nStation: {station}\nFrom: {from}\nTime: {time}\n\n{message}", SUBJECT = "{event}: {priority} {type} {station}";
+const LINES = "{priority} {type}\nStation: {station}\nFrom: {from}\nTime: {time}\n\n{message}\n\nOpen in ECS: {link}", SUBJECT = "{event}: {priority} {type} {station}";
 // the order is the order of preference for the words, when an entry is of several kinds
 const KINDS = [
   { id: "emergency", title: "Anything marked Emergency", about: "Radio messages and resource requests with the priority Emergency.", all: false, subject: SUBJECT, body: LINES },
   { id: "medical", title: "Medical", about: "Radio messages and resource requests of the type Medical.", all: false, subject: SUBJECT, body: LINES },
   { id: "request", title: "Resource requests", about: "Every new resource request, medical ones too.", all: false, subject: SUBJECT, body: LINES },
-  { id: "bulletin", title: "Bulletins", about: "When a bulletin is issued.", all: true, subject: "{event}: [BULLETIN] {subject}", body: "{message}" },
+  { id: "bulletin", title: "Bulletins", about: "When a bulletin is issued.", all: true, subject: "{event}: [BULLETIN] {subject}", body: "{message}\n\nOpen in ECS: {link}" },
   { id: "reports", title: "Reports and forms", about: "ICS forms mailed from Paper Forms.", all: true, subject: "{event}: {type}", body: "{message}", noText: true },
 ];
 const kind = (id) => KINDS.find((k) => k.id === id);
@@ -53,7 +53,20 @@ function words(event, id, vars) {
     before: lines(parts[0]), after: lines(parts.slice(1).join("{message}")), whole: parts.length > 1,
   };
 }
-const htmlOf = (s) => brand.esc(s).replace(/\n/g, "<br>");
+/** Text as HTML. link: the one address in it that becomes clickable (what people typed stays as it is). */
+function htmlOf(s, link) {
+  const html = brand.esc(s).replace(/\n/g, "<br>");
+  return link ? html.split(brand.esc(link)).join(`<a href="${brand.esc(link)}">${brand.esc(link)}</a>`) : html;
+}
+
+/** The address of an entry in ECS: the public one of this server, or else the one the lists were set up from. "" when neither is known. */
+function linkTo(event, page, params, origin) {
+  const here = (u) => /^https?:\/\/[^\s"'<>]+$/.test(u) && !/\/\/(localhost|127\.)/.test(u);
+  const base = [String($app.settings().meta.appURL || ""), String(settings(event).site || ""), String(origin || "")].filter(here)[0];
+  if (!base) return "";
+  const query = Object.keys(params).filter((k) => params[k]).map((k) => `${k}=${encodeURIComponent(params[k])}`).join("&");
+  return `${base.replace(/\/+$/, "")}/${page}?${query}`;
+}
 
 // ------------------------------------------------------------- the queue
 
@@ -66,12 +79,14 @@ function queue(app, row) {
 }
 
 /** One alert for each person and channel of these. what: id of the entry. text, html: the whole alert. */
-function add(app, event, who, what, subject, text, html, late) {
+function add(app, event, who, what, subject, text, html, late, link) {
+  // a long text is cut short, but not the address in it
+  const short = text.length <= 900 ? text : link && text.indexOf(link) >= 0 ? `${text.split(link).join("").slice(0, 899 - link.length)}\n${link}` : text.slice(0, 900);
   const at = new Date().toISOString(), base = { event_id: event.id, at, status: late ? "late" : "waiting", error: late ? "More than an hour old when it arrived." : "" };
   who.forEach((p) => {
     const name = p.op.getString("full_name") || p.op.getString("callsign"), email = p.op.getString("email").trim(), number = notify.toNumber(p.op.getString("phone"));
     if (p.e && email && html !== null) queue(app, Object.assign({ key: `${what}:email:${email.toLowerCase()}`, channel: "email", to: email, name, subject, body: html }, base));
-    if (p.t && number) queue(app, Object.assign({ key: `${what}:sms:${number}`, channel: "sms", to: number, name, subject, body: text.slice(0, 900) }, base));
+    if (p.t && number) queue(app, Object.assign({ key: `${what}:sms:${number}`, channel: "sms", to: number, name, subject, body: short }, base));
   });
 }
 
@@ -99,14 +114,16 @@ function consider(app, rec) {
     : rec.getString("content");
   // the words of the first kind that somebody on its list gets
   const first = ids.find((id) => people(app, event, [id]).length);
+  const link = linkTo(event, request ? "ResourceRequests" : "Communications", { event: event.id, item: rec.id });
   const w = words(event, first, {
+    link,
     event: event.getString("incident_name") || event.getString("name"), type: request ? `${type} request` : `${type || "General"} message`, priority, station,
     from: request ? rec.getString("requested_by") : rec.getString("from_callsign") || station, to: request ? "" : rec.getString("to_station"),
     time: tzlib.fmtShort(new Date(said).toISOString(), event.getString("timezone") || "America/Phoenix"), subject: "", number: "",
   });
   const text = (w.before + (w.whole ? message : "") + w.after).trim();
-  const html = require(`${__hooks}/lib/copyright.js`).withCopyright(`<p>${htmlOf(text)}</p>`);
-  add(app, event, who, rec.id, w.subject, text, html, Date.now() - said > OLD_MS);
+  const html = require(`${__hooks}/lib/copyright.js`).withCopyright(`<p>${htmlOf(text, link)}</p>`);
+  add(app, event, who, rec.id, w.subject, text, html, Date.now() - said > OLD_MS, link);
 }
 
 /** Send what is waiting. Called every minute. */
@@ -151,4 +168,4 @@ function view(e) {
   return e.json(200, { kinds: KINDS.map((k) => ({ id: k.id, title: k.title, about: k.about, all: k.all, subject: k.subject, body: k.body, noText: !!k.noText })), recent });
 }
 
-module.exports = { people, words, htmlOf, add, consider, send, view };
+module.exports = { linkTo, people, words, htmlOf, add, consider, send, view };

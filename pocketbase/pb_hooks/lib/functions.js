@@ -188,22 +188,24 @@ function sendICSEmail(e) {
   // who, and in which words: the event's lists (lib/alerts.js)
   const kindId = bulletin ? "bulletin" : "reports", who = alerts.people($app, record, [kindId]);
   const recipients = who.filter((p) => p.e && p.op.getString("email")).map((p) => ({ email: p.op.getString("email"), full_name: p.op.getString("full_name"), callsign: p.op.getString("callsign") }));
+  const origin = String(e.request.header.get("Origin") || ""), link = alerts.linkTo(record, bulletin ? "Bulletins" : "PaperForms", bulletin ? { event: eventId, open: String(b.bulletin_id || "") } : { event: eventId, ics: form.id }, origin);
   const w = alerts.words(record, kindId, {
+    link,
     event: incidentName, type: bulletin ? "Bulletin" : form.name, priority: String(b.priority || ""), station: "", from: String(b.from_name || authLabel(e)), to: String(b.to || ""),
     time: tzlib.fmtShort(new Date().toISOString(), tz), subject: bulletin ? String(b.subject || "General Message") : form.name, number: String(b.message_number || ""),
   });
   if (bulletin) {
     const plainBody = String(b.message || "").replace(/<(br|\/p|\/div|\/li|\/h[1-6])[^>]*>/gi, "\n").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
     const short = `${w.before}${w.whole ? `BULLETIN ${b.message_number || ""}: ${b.subject || ""}\n${plainBody}` : ""}${w.after}`.trim();
-    try { alerts.add($app, record, who, String(b.bulletin_id || $security.randomString(15)), w.subject, short, null, false); } catch (ex) { console.log("[ecs] bulletin texts:", String(ex)); }
+    try { alerts.add($app, record, who, String(b.bulletin_id || $security.randomString(15)), w.subject, short, null, false, link); } catch (ex) { console.log("[ecs] bulletin texts:", String(ex)); }
   }
   if (recipients.length === 0) return e.json(200, empty);
   let html = "";
   if (w.whole) {
     html = bulletin ? icsDocument("ICS213", event, `Sent by ${brand.esc(brand.who())}`, [Object.assign({}, b, { from_name: b.from_name || authLabel(e) })]) : icsDocument(form.id, event, `Sent by ${brand.esc(brand.who())}`);
-    if (w.before.trim()) html = html.replace(/<body[^>]*>/i, (m) => `${m}<p>${alerts.htmlOf(w.before.trim())}</p>`);
-    if (w.after.trim()) html = html.replace(/<\/body>/i, () => `<p>${alerts.htmlOf(w.after.trim())}</p></body>`);
-  } else html = `<p>${alerts.htmlOf(w.before.trim())}</p>`;
+    if (w.before.trim()) html = html.replace(/<body[^>]*>/i, (m) => `${m}<p>${alerts.htmlOf(w.before.trim(), link)}</p>`);
+    if (w.after.trim()) html = html.replace(/<\/body>/i, () => `<p>${alerts.htmlOf(w.after.trim(), link)}</p></body>`);
+  } else html = `<p>${alerts.htmlOf(w.before.trim(), link)}</p>`;
   return e.json(200, sendToAll(recipients, w.subject, html));
 }
 

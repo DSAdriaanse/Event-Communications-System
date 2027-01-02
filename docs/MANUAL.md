@@ -970,7 +970,9 @@ Under **Events**, **Edit**, an admin sets who is e-mailed or texted, under **Not
 | **Reports and forms** | ICS forms mailed from Paper Forms | Everyone with an address |
 
 - Choose **Only these people** to make a list, and tick **Email**, **Text** or both for each. Addresses and numbers are those under Personnel.
-- **Wording** sets the subject and the text. `{message}` stands for the whole entry. Also: `{event}`, `{type}`, `{priority}`, `{station}`, `{from}`, `{to}`, `{time}`, and for bulletins `{subject}` and `{number}`. A line like `Station: {station}` is left out when there is none.
+- **Wording** sets the subject and the text. `{message}` stands for the whole entry. Also: `{event}`, `{type}`, `{priority}`, `{station}`, `{from}`, `{to}`, `{time}`, `{link}`, and for bulletins `{subject}` and `{number}`. A line like `Station: {station}` is left out when there is none.
+- `{link}` opens the request, message or bulletin in ECS. Whoever follows it signs in as usual, with the event's PIN. The default wording of alerts and bulletins has it. On a server without a public address it is the address the lists were set up from.
+- Textbelt sends no links without its approval, so ECS leaves them out of its texts. Textbelt also does not allow its service to be used for emergencies or anything that affects life safety: do not use it for those lists.
 - Alerts go out within a minute, once per entry and person. Editing the entry later does not send it again.
 - They come from the main server, so what a station entered offline goes out when it arrives. **Nothing goes out about something more than an hour old.**
 - **Recent** at the bottom shows what was sent and what failed, and why.

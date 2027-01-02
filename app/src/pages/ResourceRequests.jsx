@@ -13,6 +13,7 @@ import ListSelect from "@/components/ListSelect";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { db, reconcileRequest } from "@/api/ecs";
+import { useLinkedItem } from "@/lib/linked";
 import { useEvent } from "@/components/EventContext";
 import { Plus, Loader2, X, ListChecks } from "lucide-react";
 import { knownOperators, knownStations, useWho, useWhoChange, who } from "@/lib/who";
@@ -181,6 +182,7 @@ export default function ResourceRequests() {
   }, [activeEventId]);
 
   // "Needs help" on Timing opens a request that is already filled in
+  useLinkedItem("data-request");
   const location = useLocation(), navigate = useNavigate();
   useEffect(() => {
     if (!location.state?.draft) return;
