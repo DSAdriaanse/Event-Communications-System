@@ -1,3 +1,4 @@
+import { mailedBy } from "@/lib/notifyRoles";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Printer, Send } from "lucide-react";
@@ -59,7 +60,8 @@ export default function PaperForms() {
   const ready = !filled || !!records, what = [pages > 0 && `${pages} ${pages === 1 ? "page" : "pages"}`, filled && `${ics.length} ICS ${ics.length === 1 ? "form" : "forms"}`].filter(Boolean).join(" and ");
   const mail = async (f) => {
     const rule = activeEvent.notify?.lists?.reports, everyone = rule?.all !== false;
-    const n = (await db.operators.filter({ event_id: activeEventId }).catch(() => [])).filter((o) => o.email && (everyone || rule.who?.[o.id]?.includes("e"))).length;
+    const [ops, shifts] = await Promise.all([db.operators, db.assignments].map((c) => c.filter({ event_id: activeEventId }).catch(() => [])));
+    const n = new Set(ops.filter((o) => o.email && (everyone || mailedBy(rule, o, shifts))).map((o) => o.email.trim().toLowerCase())).size;
     if (!n) { alert(everyone ? "No operator of this event has an e-mail address." : "Nobody on this event's list for reports has an e-mail address (Events, Edit)."); return; }
     if (!confirm(`E-mail ${f.name} to ${n} ${n === 1 ? "operator" : "operators"} of this event now?`)) return;
     setSending(f.id);

@@ -1,5 +1,5 @@
 // Who is told about what. Each event has a list per kind (events.notify, set by an admin under Events):
-//   { lists: { <kind>: { all: true|false, who: { <operator id>: "e" | "t" | "et" } } }, text: { <kind>: { subject, body } } }
+//   { lists: { <kind>: { all: true|false, roles: { <role name>: "e" | "t" | "et" }, who: { <operator id>: the same } } }, text: { <kind>: { subject, body } } }
 //
 // Radio messages and resource requests are looked at when they are saved, also when they come from a phone that was
 // offline or back from the backup server. What is to go out is put in notify_queue and sent within a minute. Once per
@@ -24,13 +24,21 @@ function settings(event) {
   try { return JSON.parse(event.getString("notify") || "null") || {}; } catch (_) { return {}; }
 }
 
-/** [{ op, e, t }] for these kinds together, each person once. all: every operator, by e-mail. */
+/** The roles somebody holds: on the operator, and on their shifts that are not over or cancelled. */
+function rolesOf(op, shifts) {
+  const call = op.getString("callsign").trim().toUpperCase();
+  const own = shifts.filter((a) => call && a.getString("operator_callsign").trim().toUpperCase() === call && ["Cancelled", "Completed"].indexOf(a.getString("status")) < 0);
+  return [op.getString("role")].concat(own.map((a) => a.getString("role"))).filter(Boolean);
+}
+
+/** [{ op, e, t }] for these kinds together, each person once, however many ways they are on them. all: every operator, by e-mail. */
 function people(app, event, ids) {
   const lists = settings(event).lists || {}, ops = app.findRecordsByFilter("operators", "event_id = {:e}", "", 0, 0, { e: event.id }), out = {};
+  const shifts = app.findRecordsByFilter("assignments", "event_id = {:e}", "", 0, 0, { e: event.id });
   ids.forEach((id) => {
     const rule = lists[id] || {}, all = rule.all === undefined ? kind(id).all : !!rule.all;
     ops.forEach((op) => {
-      const how = all ? "e" : String((rule.who || {})[op.id] || "");
+      const how = all ? "e" : [(rule.who || {})[op.id]].concat(rolesOf(op, shifts).map((r) => (rule.roles || {})[r])).filter(Boolean).join("");
       if (!how) return;
       const p = (out[op.id] = out[op.id] || { op, e: false, t: false });
       p.e = p.e || how.indexOf("e") >= 0;

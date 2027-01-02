@@ -969,7 +969,9 @@ Under **Events**, **Edit**, an admin sets who is e-mailed or texted, under **Not
 | **Bulletins** | When one is issued | Everyone with an address |
 | **Reports and forms** | ICS forms mailed from Paper Forms | Everyone with an address |
 
-- Choose **Only these people** to make a list, and tick **Email**, **Text** or both for each. Addresses and numbers are those under Personnel.
+- Choose **Only these roles and people** to make a list. Add roles, people or both, and tick **Email**, **Text** or both for each. Addresses and numbers are those under Personnel.
+- A role means whoever has it at the time something is sent: on their Personnel record, or on a shift under Assignments that is not completed or cancelled. Shift times are not looked at.
+- Somebody who is on a list more than one way gets one e-mail, and one text if Text is ticked anywhere for them.
 - **Wording** sets the subject and the text. `{message}` stands for the whole entry. Also: `{event}`, `{type}`, `{priority}`, `{station}`, `{from}`, `{to}`, `{time}`, `{link}`, and for bulletins `{subject}` and `{number}`. A line like `Station: {station}` is left out when there is none.
 - `{link}` opens the request, message or bulletin in ECS. Whoever follows it signs in as usual, with the event's PIN. The default wording of alerts and bulletins has it. On a server without a public address it is the address the lists were set up from.
 - Textbelt sends no links without its approval, so ECS leaves them out of its texts. Textbelt also does not allow its service to be used for emergencies or anything that affects life safety: do not use it for those lists.

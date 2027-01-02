@@ -187,7 +187,8 @@ function sendICSEmail(e) {
   if (!bulletin && !form) return err(e, 400, "Unknown form_type");
   // who, and in which words: the event's lists (lib/alerts.js)
   const kindId = bulletin ? "bulletin" : "reports", who = alerts.people($app, record, [kindId]);
-  const recipients = who.filter((p) => p.e && p.op.getString("email")).map((p) => ({ email: p.op.getString("email"), full_name: p.op.getString("full_name"), callsign: p.op.getString("callsign") }));
+  const recipients = who.filter((p) => p.e && p.op.getString("email")).map((p) => ({ email: p.op.getString("email"), full_name: p.op.getString("full_name"), callsign: p.op.getString("callsign") }))
+    .filter((r, i, a) => a.findIndex((x) => x.email.trim().toLowerCase() === r.email.trim().toLowerCase()) === i);          // one to an address
   const origin = String(e.request.header.get("Origin") || ""), link = alerts.linkTo(record, bulletin ? "Bulletins" : "PaperForms", bulletin ? { event: eventId, open: String(b.bulletin_id || "") } : { event: eventId, ics: form.id }, origin);
   const w = alerts.words(record, kindId, {
     link,

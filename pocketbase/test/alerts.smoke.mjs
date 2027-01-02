@@ -75,6 +75,31 @@ check(m.length === 1 && !/https?:|Open in ECS/.test(m[0].text) && /see \(link\)/
 await call("POST", "/api/ecs/notify", admin, { sms: { service: "brevo" } });
 await call("PATCH", R("events", ev.id), admin, { notify });
 
+// roles: on the operator, or on a shift
+await call("PATCH", R("operators", a), op, { role: "Logistics" });
+const shift = (await make("assignments", { operator_callsign: "t2", station_name: "Freeman", role: "Liaison", status: "Scheduled" })).id;
+const byRole = (roles, who = {}) => call("PATCH", R("events", ev.id), admin, { notify: { ...notify, lists: { request: { all: false, roles, who } } } });
+await byRole({ Logistics: "e", Liaison: "e" }, { [a]: "t", [b]: "e" });
+await request({ item: "By role" });
+m = await round();
+check(who(m) === "mail t1@example.org, mail t2@example.org, text 15205550101", "a role and a name: one e-mail each, and the text that was ticked", who(m));
+await call("PATCH", R("assignments", shift), op, { status: "Cancelled" });
+await byRole({ Liaison: "e" });
+await request({ item: "Cancelled shift" });
+check((await round()).length === 0, "a cancelled shift gives no role");
+const rename = (from, to) => call("GET", "/api/ecs/site", admin).then(async () => {
+  const names = ["Station Operator", "Net Control Operator", "Aide Station Captain", "Aide Station Volunteer", "Logistics", "Liaison", "Floater", "Backup"];
+  return call("POST", "/api/ecs/lists", admin, { key: "role", items: names.map((n) => (n === from ? { name: to, was: from } : { name: n === to ? from : n, was: n === to ? from : n })) });
+});
+await byRole({ Logistics: "e" });
+check((await rename("Logistics", "Supply")).s === 200, "a role is renamed");
+check(Object.keys((await call("GET", R("events", ev.id), admin)).j.notify.lists.request.roles).join() === "Supply", "and the list follows");
+await request({ item: "Renamed" });
+m = await round();
+check(who(m) === "mail t1@example.org", "and still reaches its holder", who(m));
+await rename("Supply", "Logistics");
+await call("PATCH", R("events", ev.id), admin, { notify });
+
 // from a phone that was offline
 const entry = (ago, n) => call("POST", "/api/ecs/entry", op, { kind: "request", clientId: `alert${n}`.padEnd(30, "x"), eventId: ev.id, at: new Date(Date.now() - ago).toISOString(), callsign: "T9", device: "devalerttest", data: { type: "Food", item: `Soup number ${n}`, priority: "Routine", station_name: "Casa Blanca" } });
 await entry(10 * 60000, 1);
